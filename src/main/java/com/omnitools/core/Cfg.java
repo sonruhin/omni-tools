@@ -15,22 +15,22 @@ public final class Cfg {
     public String locale = "en";
     public String prefix = "<gradient:#7ef9ff:#a86bff>OmniTools</gradient> &8» &7";
     public boolean debug = false;
-    public final Modules modules = new Modules();
+    public Modules modules = new Modules();
 
     // ---- sections ----
-    public final Pack pack = new Pack();
-    public final Acoustic acoustic = new Acoustic();
-    public final Fonts fonts = new Fonts();
-    public final Admin admin = new Admin();
-    public final Lobby lobby = new Lobby();
-    public final Worlds worlds = new Worlds();
-    public final Holiday holiday = new Holiday();
-    public final Economy economy = new Economy();
-    public final Social social = new Social();
-    public final Combat combat = new Combat();
-    public final Progression progression = new Progression();
+    public Pack pack = new Pack();
+    public Acoustic acoustic = new Acoustic();
+    public Fonts fonts = new Fonts();
+    public Admin admin = new Admin();
+    public Lobby lobby = new Lobby();
+    public Worlds worlds = new Worlds();
+    public Holiday holiday = new Holiday();
+    public Economy economy = new Economy();
+    public Social social = new Social();
+    public Combat combat = new Combat();
+    public Progression progression = new Progression();
     public final AntiCheat anticheat = new AntiCheat();
-    public final Perf perf = new Perf();
+    public Perf perf = new Perf();
 
     public static final class Modules {
         public boolean resources = true;

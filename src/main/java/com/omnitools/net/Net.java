@@ -16,7 +16,7 @@ public final class Net {
         public static final CustomPacketPayload.Type<ClientHello> TYPE =
                 CustomPacketPayload.createType("omnitools:hello");
         public static final StreamCodec<RegistryFriendlyByteBuf, ClientHello> CODEC = CustomPacketPayload.codec(
-                (RegistryFriendlyByteBuf buf, ClientHello value) -> buf.writeVarInt(value.version()),
+                (ClientHello value, RegistryFriendlyByteBuf buf) -> buf.writeVarInt(value.version()),
                 (RegistryFriendlyByteBuf buf) -> new ClientHello(buf.readVarInt()));
 
         @Override

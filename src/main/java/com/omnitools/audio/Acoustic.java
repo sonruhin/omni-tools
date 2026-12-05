@@ -40,7 +40,7 @@ public final class Acoustic {
         if (last != null && now - last < c.cooldownMs) return;
         LAST.put(p.getUUID(), now);
         float pitchBase = themePitch(c.theme);
-        double vol = c.volume;
+        float vol = (float) c.volume;
         switch (cue) {
             case MENU_OPEN -> {
                 tone(p, SoundEvents.AMETHYST_BLOCK_CHIME, vol * 0.6f, pitchBase * 1.35f);

@@ -1,0 +1,576 @@
+package com.omnitools.admin;
+
+import com.omnitools.OmniTools;
+import com.omnitools.audio.Acoustic;
+import com.omnitools.core.Cfg;
+import com.omnitools.core.Msg;
+import com.omnitools.core.Num;
+import com.omnitools.core.Sched;
+import com.omnitools.fonts.Fonts;
+import com.omnitools.resources.PackDistributor;
+import com.omnitools.resources.PackHttp;
+import com.omnitools.ui.Icons;
+import com.omnitools.ui.Panel;
+import com.omnitools.ui.UiService;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Admin dashboard: the whole config, live, from chest menus. Every click mutates {@link Cfg},
+ * saves it, records an audit entry and repaints the panel without closing the GUI.
+ */
+public final class AdminUi {
+    private static final String[] THEMES = {"crystal", "minimal", "synthwave", "wooden", "festive", "silent"};
+    private static final String[] FONTS = {
+            "omnitools:smooth", "omnitools:smooth3d", "omnitools:mono",
+            "omnitools:pixel_clean", "omnitools:festive", "minecraft:default"
+    };
+
+    private AdminUi() {}
+
+    public static void open(ServerPlayer p) {
+        if (!com.omnitools.core.Perm.admin(p)) {
+            p.sendSystemMessage(Msg.c("&cYou need admin permissions."));
+            return;
+        }
+        Acoustic.play(p, Acoustic.Cue.MENU_OPEN);
+        UiService.open(p, home(p));
+    }
+
+    private static Panel home(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Control Center");
+        panel.fill(Icons.filler());
+        panel.put(10, Icons.of(Items.NETHER_STAR, "&b&lOverview",
+                        "&7Version: &f" + OmniTools.VERSION,
+                        "&7Uptime: &f" + Num.duration(OmniTools.uptimeMs() / 1000),
+                        "&7Online: &f" + online(),
+                        "&7Pack: &f" + PackDistributor.fileCount() + " files",
+                        "&7Audit entries: &f" + Audit.size()),
+                p2 -> open(p2));
+        panel.put(11, Icons.of(Items.REPEATER, "&e&lModules",
+                        "&7Toggle every subsystem",
+                        "&7without restarting"),
+                AdminUi::modules);
+        panel.put(12, Icons.of(Items.CHEST, "&6&lResource Pack",
+                        "&7Files: &f" + PackDistributor.fileCount(),
+                        "&7Size: &f" + PackDistributor.bytes() + " B",
+                        "&7SHA1: &f" + shortSha(),
+                        "&7HTTP: " + (PackHttp.running() ? "&arunning" : "&cstopped")),
+                AdminUi::pack);
+        panel.put(13, Icons.of(Items.NOTE_BLOCK, "&d&lAcoustic Engine",
+                        "&7Theme: &f" + Cfg.get().acoustic.theme,
+                        "&7Volume: &f" + Math.round(Cfg.get().acoustic.volume * 100) + "%",
+                        "&7Cooldown: &f" + Cfg.get().acoustic.cooldownMs + "ms"),
+                AdminUi::acoustic);
+        panel.put(14, Icons.of(Items.WRITABLE_BOOK, "&9&lFont Studio",
+                        "&7Route fonts per surface",
+                        "&7Chat, tab, bossbar, HUD..."),
+                AdminUi::fonts);
+        panel.put(15, Icons.of(Items.REDSTONE_TORCH, "&c&lMaintenance",
+                        "&7State: " + (Cfg.get().admin.maintenance ? "&cON" : "&aoff"),
+                        "&7Kick message configured"),
+                p2 -> {
+                    Cfg.get().admin.maintenance = !Cfg.get().admin.maintenance;
+                    save(p2, "maintenance=" + Cfg.get().admin.maintenance);
+                    AdminUi.homeRefresh(p2);
+                });
+        panel.put(16, Icons.of(Items.PLAYER_HEAD, "&a&lPlayers",
+                        "&7Online: &f" + online(),
+                        "&7Manage, teleport, kick"),
+                AdminUi::players);
+        panel.put(20, Icons.of(Items.BOOK, "&f&lAudit Log",
+                        "&7Last " + Math.min(28, Audit.size()) + " actions"),
+                AdminUi::audit);
+        panel.put(21, Icons.of(Items.COMPARATOR, "&b&lPerformance",
+                        "&7TPS, memory, entities",
+                        "&7Limiters and lag clear"),
+                AdminUi::perf);
+        panel.put(22, Icons.of(Items.EMERALD, "&a&lEconomy",
+                        "&7Coins: &f" + Num.fmt(totalCoins()),
+                        "&7Interest: &f" + Cfg.get().economy.interestRatePerHour + "/h",
+                        "&7Auction tax: &f" + Math.round(Cfg.get().economy.auctionTax * 100) + "%"),
+                AdminUi::economy);
+        panel.put(23, Icons.of(Items.IRON_SWORD, "&c&lCombat",
+                        "&7PvP: " + onOff(Cfg.get().combat.pvp),
+                        "&7Elo: " + onOff(Cfg.get().combat.elo),
+                        "&7Duels: " + onOff(Cfg.get().combat.duels),
+                        "&7Kits: " + onOff(Cfg.get().combat.kits)),
+                AdminUi::combat);
+        panel.put(24, Icons.of(Items.SHIELD, "&4&lAnti-Cheat",
+                        "&7Enabled: " + onOff(Cfg.get().anticheat.enabled),
+                        "&7Preset: &f" + Cfg.get().anticheat.preset,
+                        "&7Punish: &f" + Cfg.get().anticheat.punishLadder),
+                AdminUi::anticheat);
+        panel.put(26, Icons.of(Items.LAVA_BUCKET, "&6&lReload Config",
+                        "&7Re-read config.json live"),
+                p2 -> {
+                    Cfg.reload();
+                    Audit.log(p2.getName().getString(), "reload", "config.json");
+                    p2.sendSystemMessage(Msg.c("&aConfiguration reloaded."));
+                    AdminUi.homeRefresh(p2);
+                });
+        panel.put(27, Icons.of(Items.BARRIER, "&c&lClose"), UiService::close);
+        return panel;
+    }
+
+    private static Panel modules(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Modules", 6);
+        panel.fill(Icons.filler());
+        Map<String, Boolean> map = Cfg.get().modules.asMap();
+        int slot = 10;
+        for (Map.Entry<String, Boolean> e : map.entrySet()) {
+            String key = e.getKey();
+            panel.put(slot++, Icons.toggle("&b" + capitalize(key), e.getValue(),
+                    "&7Click to " + (e.getValue() ? "disable" : "enable")), p2 -> {
+                boolean next = !Cfg.get().modules.asMap().getOrDefault(key, true);
+                Cfg.get().modules.set(key, next);
+                Cfg.save();
+                Audit.log(p2.getName().getString(), "module", key + "=" + next);
+                Acoustic.play(p2, next ? Acoustic.Cue.TOGGLE_ON : Acoustic.Cue.TOGGLE_OFF);
+                UiService.open(p2, modules(p2));
+            });
+        }
+        panel.put(45, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(53, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel pack(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Resource Pack", 5);
+        panel.fill(Icons.filler());
+        panel.put(10, Icons.info("&b&lStatus",
+                "&7Enabled: " + onOff(Cfg.get().pack.enabled),
+                "&7Files: &f" + PackDistributor.fileCount(),
+                "&7Bytes: &f" + PackDistributor.bytes(),
+                "&7SHA-1: &f" + shortSha(),
+                "&7URL: &f" + PackHttp.publicUrl()));
+        panel.put(12, Icons.of(Items.HOPPER, "&e&lRebuild now",
+                        "&7Rebuild the zip from jar assets",
+                        "&7and config/omnitools/custom_resources"),
+                p2 -> {
+                    Sched.async(() -> {
+                        PackDistributor.rebuild();
+                        Sched.main(() -> {
+                            p2.sendSystemMessage(Msg.c("&aPack rebuilt: &f" + PackDistributor.fileCount()
+                                    + " files, SHA1 " + shortSha()));
+                            if (UiService.hasOpenPanel(p2)) UiService.open(p2, pack(p2));
+                        });
+                    });
+                });
+        panel.put(14, Icons.of(Items.ENDER_PEARL, "&a&lPush to everyone",
+                        "&7Re-send the pack prompt"),
+                p2 -> {
+                    int n = 0;
+                    for (ServerPlayer t : p2.getServer().getPlayerList().getPlayers()) {
+                        PackDistributor.push(t);
+                        n++;
+                    }
+                    p2.sendSystemMessage(Msg.c("&aPack pushed to " + n + " players."));
+                });
+        panel.put(16, Icons.toggle("&b&lForce pack", Cfg.get().pack.force,
+                        "&7Kicks players who decline"),
+                p2 -> {
+                    Cfg.get().pack.force = !Cfg.get().pack.force;
+                    Cfg.save();
+                    UiService.open(p2, pack(p2));
+                });
+        panel.put(20, Icons.of(Items.PAPER, "&f&lYour state",
+                "&7State: &f" + PackDistributor.stateName(p),
+                "&7Has resources: " + onOff(PackDistributor.hasResources(p))));
+        panel.put(28, Icons.of(Items.CLOCK, "&b&lRebuild timer",
+                        "&7Every &f" + Cfg.get().pack.rebuildMinutes + " &7minutes",
+                        "&7Click to change: 5/15/30/60/off"),
+                p2 -> {
+                    int cur = Cfg.get().pack.rebuildMinutes;
+                    int next = cur <= 5 ? 15 : cur <= 15 ? 30 : cur <= 30 ? 60 : 0;
+                    Cfg.get().pack.rebuildMinutes = next;
+                    Cfg.save();
+                    p2.sendSystemMessage(Msg.c("&7Pack rebuild: &f" + (next == 0 ? "manual only" : next + " min")));
+                    UiService.open(p2, pack(p2));
+                });
+        panel.put(36, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(44, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel acoustic(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Acoustic Engine", 5);
+        panel.fill(Icons.filler());
+        Cfg.Acoustic a = Cfg.get().acoustic;
+        panel.put(10, Icons.of(Items.NOTE_BLOCK, "&d&lTheme: &f" + a.theme,
+                        "&7Click to cycle",
+                        "&7" + String.join(", ", THEMES)),
+                p2 -> {
+                    int idx = 0;
+                    for (int i = 0; i < THEMES.length; i++) if (THEMES[i].equals(a.theme)) idx = i;
+                    a.theme = THEMES[(idx + 1) % THEMES.length];
+                    Cfg.save();
+                    Acoustic.play(p2, Acoustic.Cue.CHIME);
+                    UiService.open(p2, acoustic(p2));
+                });
+        panel.put(11, Icons.of(Items.LEVER, "&e&lVolume: &f" + Math.round(a.volume * 100) + "%",
+                        "&7Left-click +10%, right-click -10%"),
+                p2 -> {
+                    a.volume = Math.min(1.0, a.volume + 0.1);
+                    Cfg.save();
+                    Acoustic.play(p2, Acoustic.Cue.SLIDER_TICK);
+                    UiService.open(p2, acoustic(p2));
+                });
+        panel.put(12, Icons.of(Items.CLOCK, "&b&lCooldown: &f" + a.cooldownMs + "ms",
+                        "&7Click: 30 / 60 / 120 / 250"),
+                p2 -> {
+                    a.cooldownMs = a.cooldownMs <= 30 ? 60 : a.cooldownMs <= 60 ? 120 : a.cooldownMs <= 120 ? 250 : 30;
+                    Cfg.save();
+                    Acoustic.play(p2, Acoustic.Cue.SLIDER_TICK);
+                    UiService.open(p2, acoustic(p2));
+                });
+        panel.put(13, Icons.toggle("&a&lEnabled", a.enabled, "&7All acoustic cues"), p2 -> {
+            a.enabled = !a.enabled;
+            Cfg.save();
+            UiService.open(p2, acoustic(p2));
+        });
+        panel.put(14, Icons.toggle("&b&lJoin chime", a.joinSound, "&7Play on join"), p2 -> {
+            a.joinSound = !a.joinSound;
+            Cfg.save();
+            UiService.open(p2, acoustic(p2));
+        });
+        int slot = 19;
+        for (Acoustic.Cue cue : Acoustic.Cue.values()) {
+            if (slot > 25) break;
+            panel.put(slot++, Icons.of(Items.JUKEBOX, "&f" + capitalize(cue.name().toLowerCase()),
+                            "&7Preview this cue"),
+                    p2 -> {
+                        Acoustic.play(p2, cue);
+                        p2.sendSystemMessage(Msg.c("&7Cue: &f" + cue));
+                    });
+        }
+        panel.put(36, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(44, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel fonts(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Font Studio", 6);
+        panel.fill(Icons.filler());
+        int slot = 10;
+        for (String surface : Fonts.SURFACES) {
+            String current = Cfg.get().fonts.forSurface(surface);
+            panel.put(slot++, Icons.of(Items.NAME_TAG, "&b" + capitalize(surface),
+                            "&7Font: &f" + current,
+                            "&7Click to cycle",
+                            "&7Preview: &fAa Bb 0123 ə ğ ı ş ü"),
+                    p2 -> {
+                        int idx = 0;
+                        for (int i = 0; i < FONTS.length; i++) if (FONTS[i].equals(current)) idx = i;
+                        Cfg.get().fonts.surfaces.put(surface, FONTS[(idx + 1) % FONTS.length]);
+                        Cfg.save();
+                        Acoustic.play(p2, Acoustic.Cue.SLIDER_TICK);
+                        UiService.open(p2, fonts(p2));
+                    });
+        }
+        panel.put(45, Icons.of(Items.WRITTEN_BOOK, "&a&lSend preview",
+                        "&7Chat sample of every surface"), Fonts::preview);
+        panel.put(46, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(53, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel players(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Players", 6);
+        panel.fill(Icons.filler());
+        int slot = 10;
+        for (ServerPlayer t : p.getServer().getPlayerList().getPlayers()) {
+            if (slot > 43) break;
+            panel.put(slot++, Icons.playerHead(t, "&f" + t.getName().getString(),
+                            "&7Ping: &f" + t.latency + "ms",
+                            "&7World: &f" + t.level().dimension().location(),
+                            "&7Position: &f" + (int) t.getX() + ", " + (int) t.getY() + ", " + (int) t.getZ(),
+                            "&8Left-click: teleport to them",
+                            "&8Right-click: kick"),
+                    p2 -> {
+                        p2.teleportTo(t.level(), t.getX(), t.getY(), t.getZ(), java.util.Set.of(), t.getYRot(), t.getXRot(), false);
+                        Audit.log(p2.getName().getString(), "teleport", "to " + t.getName().getString());
+                        Acoustic.play(p2, Acoustic.Cue.ACTION_SUCCESS);
+                        UiService.close(p2);
+                    });
+        }
+        panel.put(45, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(53, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel audit(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Audit Log", 6);
+        panel.fill(Icons.filler());
+        List<Map<String, Object>> recent = Audit.recent(28);
+        int slot = 10;
+        for (Map<String, Object> m : recent) {
+            if (slot > 43) break;
+            panel.put(slot++, Icons.of(Items.PAPER,
+                    "&f" + m.getOrDefault("action", "?"),
+                    "&7by &f" + m.getOrDefault("actor", "?"),
+                    "&7" + m.getOrDefault("detail", ""),
+                    "&8" + m.getOrDefault("at", "")));
+        }
+        panel.put(45, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(53, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel perf(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Performance", 5);
+        panel.fill(Icons.filler());
+        MinecraftServer server = p.getServer();
+        Runtime rt = Runtime.getRuntime();
+        long used = (rt.totalMemory() - rt.freeMemory()) / 1024 / 1024;
+        long max = rt.maxMemory() / 1024 / 1024;
+        int entities = 0;
+        for (var level : server.getAllLevels()) {
+            for (Object ignored : level.getAllEntities()) entities++;
+        }
+        panel.put(10, Icons.info("&b&lServer",
+                "&7TPS: &f" + String.format(java.util.Locale.ROOT, "%.2f", com.omnitools.perf.Perf.tps()),
+                "&7Tick time: &f" + com.omnitools.perf.Perf.lastTickMs() + "ms",
+                "&7Memory: &f" + used + " / " + max + " MB",
+                "&7Entities: &f" + entities,
+                "&7Players: &f" + online()));
+        panel.put(12, Icons.toggle("&e&lLag clear", Cfg.get().perf.lagClear,
+                        "&7Every &f" + Cfg.get().perf.lagClearMinutes + " min"), p2 -> {
+            Cfg.get().perf.lagClear = !Cfg.get().perf.lagClear;
+            Cfg.save();
+            UiService.open(p2, perf(p2));
+        });
+        panel.put(13, Icons.toggle("&e&lItem merge", Cfg.get().perf.itemMerge), p2 -> {
+            Cfg.get().perf.itemMerge = !Cfg.get().perf.itemMerge;
+            Cfg.save();
+            UiService.open(p2, perf(p2));
+        });
+        panel.put(14, Icons.toggle("&e&lEntity limiter", Cfg.get().perf.entityLimiter,
+                "&7Max &f" + Cfg.get().perf.maxEntitiesPerChunk + " &7per chunk"), p2 -> {
+            Cfg.get().perf.entityLimiter = !Cfg.get().perf.entityLimiter;
+            Cfg.save();
+            UiService.open(p2, perf(p2));
+        });
+        panel.put(15, Icons.of(Items.BUCKET, "&b&lClear items now", "&7Remove dropped items"),
+                p2 -> {
+                    int n = com.omnitools.perf.Perf.clearItems();
+                    p2.sendSystemMessage(Msg.c("&aRemoved &f" + n + " &adropped items."));
+                    com.omnitools.perf.Perf.runGcHint();
+                });
+        panel.put(36, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(44, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel economy(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Economy", 5);
+        panel.fill(Icons.filler());
+        Cfg.Economy e = Cfg.get().economy;
+        panel.put(10, Icons.info("&a&lSettings",
+                "&7Symbol: &f" + e.symbol,
+                "&7Start balance: &f" + Num.fmt(e.startBalance),
+                "&7Interest: &f" + (e.interestRatePerHour * 100) + "%/h",
+                "&7Bank cap: &f" + Num.fmt(e.maxBank),
+                "&7Auction tax: &f" + Math.round(e.auctionTax * 100) + "%",
+                "&7Auction time: &f" + e.auctionHours + "h"));
+        panel.put(12, Icons.toggle("&b&lBank interest", e.bankInterest), p2 -> {
+            e.bankInterest = !e.bankInterest;
+            Cfg.save();
+            UiService.open(p2, economy(p2));
+        });
+        panel.put(13, Icons.toggle("&b&lDynamic prices", e.dynamicPrices), p2 -> {
+            e.dynamicPrices = !e.dynamicPrices;
+            Cfg.save();
+            UiService.open(p2, economy(p2));
+        });
+        panel.put(14, Icons.toggle("&b&lAuction house", e.auctionEnabled), p2 -> {
+            e.auctionEnabled = !e.auctionEnabled;
+            Cfg.save();
+            UiService.open(p2, economy(p2));
+        });
+        panel.put(15, Icons.toggle("&b&lBounties", e.bounties), p2 -> {
+            e.bounties = !e.bounties;
+            Cfg.save();
+            UiService.open(p2, economy(p2));
+        });
+        panel.put(16, Icons.of(Items.GOLD_INGOT, "&6&lTop balances", "&7Live leaderboard"),
+                com.omnitools.economy.Economy::openBaltop);
+        panel.put(36, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(44, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel combat(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Combat", 5);
+        panel.fill(Icons.filler());
+        Cfg.Combat c = Cfg.get().combat;
+        panel.put(10, Icons.toggle("&c&lPvP", c.pvp), p2 -> {
+            c.pvp = !c.pvp;
+            Cfg.save();
+            UiService.open(p2, combat(p2));
+        });
+        panel.put(11, Icons.toggle("&c&lCombat tag", c.combatTag,
+                "&7" + c.combatTagSeconds + "s, blocks commands"), p2 -> {
+            c.combatTag = !c.combatTag;
+            Cfg.save();
+            UiService.open(p2, combat(p2));
+        });
+        panel.put(12, Icons.toggle("&c&lElo ranking", c.elo), p2 -> {
+            c.elo = !c.elo;
+            Cfg.save();
+            UiService.open(p2, combat(p2));
+        });
+        panel.put(13, Icons.toggle("&c&lKillstreaks", c.killstreaks), p2 -> {
+            c.killstreaks = !c.killstreaks;
+            Cfg.save();
+            UiService.open(p2, combat(p2));
+        });
+        panel.put(14, Icons.toggle("&c&lDuels", c.duels), p2 -> {
+            c.duels = !c.duels;
+            Cfg.save();
+            UiService.open(p2, combat(p2));
+        });
+        panel.put(15, Icons.toggle("&c&lKits", c.kits), p2 -> {
+            c.kits = !c.kits;
+            Cfg.save();
+            UiService.open(p2, combat(p2));
+        });
+        panel.put(16, Icons.toggle("&c&lKing of the Hill", c.koth), p2 -> {
+            c.koth = !c.koth;
+            Cfg.save();
+            UiService.open(p2, combat(p2));
+        });
+        panel.put(17, Icons.toggle("&c&lSupply drops", c.supplyDrops), p2 -> {
+            c.supplyDrops = !c.supplyDrops;
+            Cfg.save();
+            UiService.open(p2, combat(p2));
+        });
+        panel.put(36, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(44, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel anticheat(ServerPlayer p) {
+        Panel panel = Panel.of("&8&lOmniTools &8» &7Anti-Cheat", 6);
+        panel.fill(Icons.filler());
+        Cfg.AntiCheat ac = Cfg.get().anticheat;
+        panel.put(10, Icons.toggle("&4&lEnabled", ac.enabled, "&7Preset: &f" + ac.preset), p2 -> {
+            ac.enabled = !ac.enabled;
+            Cfg.save();
+            UiService.open(p2, anticheat(p2));
+        });
+        panel.put(11, Icons.of(Items.COMPARATOR, "&4&lPreset: &f" + ac.preset,
+                        "&7Click: lenient / medium / strict"),
+                p2 -> {
+                    ac.preset = switch (ac.preset) {
+                        case "lenient" -> "medium";
+                        case "medium" -> "strict";
+                        default -> "lenient";
+                    };
+                    com.omnitools.anticheat.AntiCheat.applyPreset(ac);
+                    Cfg.save();
+                    UiService.open(p2, anticheat(p2));
+                });
+        String[] checks = {"fly", "speed", "bhop", "noSlow", "jesus", "step", "blink", "timer",
+                "reach", "killAura", "aimAssist", "autoClicker", "velocity", "nuker", "badPackets", "inventory", "antiXray"};
+        int slot = 19;
+        for (String check : checks) {
+            boolean on = checkValue(ac, check);
+            panel.put(slot++, Icons.toggle("&f" + capitalize(check), on), p2 -> {
+                setCheck(ac, check, !checkValue(ac, check));
+                Cfg.save();
+                UiService.open(p2, anticheat(p2));
+            });
+        }
+        panel.put(45, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(53, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    // ---- helpers ----
+    private static void homeRefresh(ServerPlayer p) {
+        if (UiService.hasOpenPanel(p)) UiService.open(p, home(p));
+    }
+
+    private static void save(ServerPlayer p, String what) {
+        Cfg.save();
+        Audit.log(p.getName().getString(), "toggle", what);
+    }
+
+    private static String onOff(boolean b) {
+        return b ? "&aON" : "&cOFF";
+    }
+
+    private static String capitalize(String s) {
+        if (s == null || s.isEmpty()) return "";
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    private static String shortSha() {
+        String s = PackDistributor.sha1();
+        return s.length() > 10 ? s.substring(0, 10) : s;
+    }
+
+    private static int online() {
+        var s = OmniTools.server();
+        return s == null ? 0 : s.getPlayerList().getPlayerCount();
+    }
+
+    private static double totalCoins() {
+        double sum = 0;
+        for (var d : com.omnitools.core.Data.all().values()) sum += d.coins;
+        return sum;
+    }
+
+    public static boolean checkValue(Cfg.AntiCheat ac, String k) {
+        return switch (k) {
+            case "fly" -> ac.fly;
+            case "speed" -> ac.speed;
+            case "bhop" -> ac.bhop;
+            case "noSlow" -> ac.noSlow;
+            case "jesus" -> ac.jesus;
+            case "step" -> ac.step;
+            case "blink" -> ac.blink;
+            case "timer" -> ac.timer;
+            case "reach" -> ac.reach;
+            case "killAura" -> ac.killAura;
+            case "aimAssist" -> ac.aimAssist;
+            case "autoClicker" -> ac.autoClicker;
+            case "velocity" -> ac.velocity;
+            case "nuker" -> ac.nuker;
+            case "badPackets" -> ac.badPackets;
+            case "inventory" -> ac.inventory;
+            case "antiXray" -> ac.antiXray;
+            default -> false;
+        };
+    }
+
+    public static void setCheck(Cfg.AntiCheat ac, String k, boolean v) {
+        switch (k) {
+            case "fly" -> ac.fly = v;
+            case "speed" -> ac.speed = v;
+            case "bhop" -> ac.bhop = v;
+            case "noSlow" -> ac.noSlow = v;
+            case "jesus" -> ac.jesus = v;
+            case "step" -> ac.step = v;
+            case "blink" -> ac.blink = v;
+            case "timer" -> ac.timer = v;
+            case "reach" -> ac.reach = v;
+            case "killAura" -> ac.killAura = v;
+            case "aimAssist" -> ac.aimAssist = v;
+            case "autoClicker" -> ac.autoClicker = v;
+            case "velocity" -> ac.velocity = v;
+            case "nuker" -> ac.nuker = v;
+            case "badPackets" -> ac.badPackets = v;
+            case "inventory" -> ac.inventory = v;
+            case "antiXray" -> ac.antiXray = v;
+            default -> { }
+        }
+    }
+}

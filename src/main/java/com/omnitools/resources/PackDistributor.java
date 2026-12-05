@@ -45,7 +45,7 @@ public final class PackDistributor {
         ClientboundResourcePackPushPacket packet = new ClientboundResourcePackPushPacket(
                 built.id(), url, built.sha1(), Cfg.get().pack.force, prompt);
         player.connection.send(packet);
-        Log.debug("Pushed pack to " + player.getGameProfile().getName() + " -> " + url);
+        Log.debug("Pushed pack to " + player.getName().getString() + " -> " + url);
     }
 
     /** Called from the packet mixin for every resource pack status the client reports. */
@@ -55,7 +55,7 @@ public final class PackDistributor {
         if (action == ServerboundResourcePackPacket.Action.DECLINED
                 || action == ServerboundResourcePackPacket.Action.FAILED_DOWNLOAD
                 || action == ServerboundResourcePackPacket.Action.INVALID_URL) {
-            Log.info("Pack " + action + " for " + player.getGameProfile().getName());
+            Log.info("Pack " + action + " for " + player.getName().getString());
             if (Cfg.get().pack.force) {
                 player.sendSystemMessage(Msg.c("&cPlease accept the OmniTools resource pack to play."));
                 com.omnitools.core.Sched.mainLater(() -> push(player), 40);
