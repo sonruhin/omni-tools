@@ -16,10 +16,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.0'
-      - name: Test
-        run: gradle test --no-daemon --stacktrace
       - name: Build
         run: gradle build -x test --no-daemon --stacktrace
+      - name: Test
+        if: always()
+        run: gradle test --no-daemon --stacktrace
       - name: Dump Minecraft API hints
         if: failure()
         run: |

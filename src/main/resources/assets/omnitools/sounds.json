@@ -1,6 +1,0 @@
-{
-  "ui.open": { "sounds": [ "omnitools:ui/open" ] },
-  "ui.close": { "sounds": [ "omnitools:ui/close" ] },
-  "ui.toggle": { "sounds": [ "omnitools:ui/toggle" ] },
-  "ui.success": { "sounds": [ "omnitools:ui/success" ] }
-}

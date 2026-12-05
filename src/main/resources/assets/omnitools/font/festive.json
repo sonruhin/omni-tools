@@ -1,6 +1,0 @@
-{
-  "providers": [
-    { "type": "reference", "id": "omnitools:smooth3d" },
-    { "type": "reference", "id": "minecraft:default" }
-  ]
-}

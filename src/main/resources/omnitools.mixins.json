@@ -1,10 +1,22 @@
 {
-  "required": true,
+  "required": false,
   "minVersion": "0.8",
-  "package": "com.omnitools.mixin",
+  "package": "com.example.omni_tools.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ServerCommonPacketListenerMixin"
+    "ServerSendMixin",
+    "ServerClickMixin",
+    "ServerRecvMixin",
+    "XrayChunkMixin",
+    "XrayWorldMixin",
+    "XrayTrackMixin",
+    "ProtocolMixin",
+    "SpawnHelperMixin",
+    "PhantomSpawnerMixin",
+    "PatrolSpawnerMixin",
+    "CatSpawnerMixin",
+    "FarmlandBlockMixin",
+    "ServerWorldSpawnMixin"
   ],
   "injectors": {
     "defaultRequire": 0

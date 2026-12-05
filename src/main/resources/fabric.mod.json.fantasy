@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "omnitools",
+  "version": "2.4.0",
+  "name": "OmniTools",
+  "description": "Kits, chest menus, aliases, economy, market, PvP, minigames, scoreboards and dimensions for Fabric servers.",
+  "authors": [
+    "@sonruhin"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": {
+    "128": "assets/omnitools/icon_128.png",
+    "512": "assets/omnitools/icon_512.png"
+  },
+  "environment": "*",
+  "mixins": [
+    "omnitools.mixins.json"
+  ],
+  "entrypoints": {
+    "main": [
+      "com.example.omni_tools.OmniTools"
+    ],
+    "client": [
+      "com.example.omni_tools.OmniToolsClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "breaks": {
+    "kitmod": "*"
+  },
+  "custom": {
+    "omnitools:build-id": "44d99c14-c90d-4717-88d5-01d0e75d419a",
+    "omnitools:build-number": 22
+  },
+  "jars": [
+    {
+      "file": "META-INF/jars/fantasy.jar"
+    }
+  ]
+}
