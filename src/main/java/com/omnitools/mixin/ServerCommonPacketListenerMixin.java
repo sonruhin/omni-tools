@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class ServerCommonPacketListenerMixin {
     @Inject(method = "handleResourcePackResponse", at = @At("TAIL"), require = 0)
     private void omni$onPackResponse(ServerboundResourcePackPacket packet, CallbackInfo ci) {
-        if (!(this instanceof ServerGamePacketListenerImpl game) || game.player == null) return;
+        if (!((Object) this instanceof ServerGamePacketListenerImpl game) || game.player == null) return;
         try {
             PackStatusBridge.fire(game.player, packet.action());
         } catch (Throwable ignored) {
