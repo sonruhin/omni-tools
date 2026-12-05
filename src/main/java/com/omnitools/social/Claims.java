@@ -158,7 +158,7 @@ public final class Claims {
     }
 
     public static void open(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Your claims", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bYour claims", 6);
         panel.fill(Icons.filler());
         ChunkPos cp = p.chunkPosition();
         Claim here = at(p.level().dimension().identifier().toString(), cp.x, cp.z);

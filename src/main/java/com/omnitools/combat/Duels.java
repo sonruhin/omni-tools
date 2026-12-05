@@ -273,7 +273,7 @@ public final class Duels {
     }
 
     public static void open(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Duels", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bDuels", 5);
         panel.fill(Icons.filler());
         panel.put(4, Icons.info("&c&lDuels",
                 "&7Challenge: &f/duel <player> [wager]",

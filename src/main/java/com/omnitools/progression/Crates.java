@@ -102,7 +102,7 @@ public final class Crates {
     private static void animate(ServerPlayer p, String crate, List<Loot> table, int step) {
         if (step < 12) {
             Loot fake = table.get(RNG.nextInt(table.size()));
-            Panel panel = Panel.of("&8&lOmniTools &8» &7Opening " + crate + " crate...", 3);
+            Panel panel = Panel.of("&f&lOMNITOOLS &8» &bOpening " + crate + " crate...", 3);
             panel.fill(Icons.filler());
             panel.put(13, Icons.of(Items.CHEST, "&6&l" + crate.toUpperCase() + " &7crate",
                     "&7Rolling...", "&8" + fake.label));

@@ -85,6 +85,10 @@ public final class OmniCommand {
                             send(c.getSource(), "&bServer running: &f" + PackHttp.running());
                             return 1;
                         })))
+                .then(Commands.literal("menu").executes(c -> {
+                    com.omnitools.ui.PlayerUi.open(c.getSource().getPlayerOrException());
+                    return 1;
+                }))
                 .then(Commands.literal("admin").requires(Perm::admin).executes(c -> {
                     com.omnitools.admin.AdminUi.open(c.getSource().getPlayerOrException());
                     return 1;
@@ -132,6 +136,14 @@ public final class OmniCommand {
                         })));
 
         dispatcher.register(root);
+        dispatcher.register(Commands.literal("menu").executes(c -> {
+            com.omnitools.ui.PlayerUi.open(c.getSource().getPlayerOrException());
+            return 1;
+        }));
+        dispatcher.register(Commands.literal("hub").executes(c -> {
+            com.omnitools.ui.PlayerUi.open(c.getSource().getPlayerOrException());
+            return 1;
+        }));
         PlayerCommands.register(dispatcher);
         AdminCommands.register(dispatcher);
     }
@@ -151,6 +163,7 @@ public final class OmniCommand {
 
     private static int help(CommandSourceStack src) {
         send(src, "&b&lOmniTools &f" + OmniTools.VERSION);
+        send(src, "&b/menu &8- &fopen the OmniTools player menu");
         send(src, "&7/omni pack &8- &fresource pack status, rebuild, push");
         send(src, "&7/omni font &8- &ffont studio preview");
         send(src, "&7/omni reload &8- &freload config");

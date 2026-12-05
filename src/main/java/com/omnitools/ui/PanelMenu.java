@@ -14,7 +14,9 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>This is the real fix for "menu clicks act like a normal chest": the click is handled by this
  * menu itself (server side), so no item can ever be picked up, shift-clicked, thrown or dragged out
- * of an OmniTools panel. Only the button bound to the clicked slot runs.</p>
+ * of an OmniTools panel. Only the button bound to the clicked slot runs. The client's predicted
+ * click is discarded a tick later by {@link UiService#resyncLater(Player)}, so the cursor never
+ * keeps a ghost item.</p>
  */
 public final class PanelMenu extends ChestMenu {
     private final Panel panel;
@@ -29,15 +31,25 @@ public final class PanelMenu extends ChestMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        // -999 is a click outside the window; anything below 0 is not a real slot.
+        if (slotId < 0) {
+            UiService.resyncLater(player);
+            return;
+        }
+        // Clicks inside the player's own inventory do nothing at all: this menu is not for storage.
+        if (slotId >= panel.rows() * 9) {
+            UiService.resyncLater(player);
+            return;
+        }
         if (player instanceof ServerPlayer sp) {
             UiService.dispatch(sp, slotId);
         }
-        // Deliberately no super.clicked(): the panel is read-only and the cursor is reset below.
         UiService.resyncLater(player);
     }
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
+        UiService.resyncLater(player);
         return ItemStack.EMPTY;
     }
 

@@ -115,7 +115,7 @@ public final class Auction {
     }
 
     public static void open(ServerPlayer p, int page) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Auction House", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bAuction House", 6);
         panel.fill(Icons.filler());
         Data.PlayerData d = Data.get(p);
         panel.put(4, Icons.of(Items.GOLD_INGOT, "&6&lBalance: &f" + Num.fmt(d.coins),

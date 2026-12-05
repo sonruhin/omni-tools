@@ -371,11 +371,18 @@ public final class Cfg {
 
     public static void init(Path dataDir) {
         FILE = dataDir.resolve("config.json");
-        INSTANCE = sanitize(JsonFile.load(FILE, Cfg.class, Cfg::new));
+        Cfg loaded = JsonFile.load(FILE, Cfg.class, Cfg::new);
+        boolean migrate = loaded.configVersion < 2;
+        INSTANCE = sanitize(loaded);
+        if (migrate) save();
     }
 
     public static void reload() {
-        if (FILE != null) INSTANCE = sanitize(JsonFile.load(FILE, Cfg.class, Cfg::new));
+        if (FILE == null) return;
+        Cfg loaded = JsonFile.load(FILE, Cfg.class, Cfg::new);
+        boolean migrate = loaded.configVersion < 2;
+        INSTANCE = sanitize(loaded);
+        if (migrate) save();
     }
 
     /** Gson bypasses constructors; make sure object-typed sections are never null. */

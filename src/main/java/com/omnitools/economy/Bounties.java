@@ -77,7 +77,7 @@ public final class Bounties {
     }
 
     public static void open(ServerPlayer p, int page) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Bounties", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bBounties", 5);
         panel.fill(Icons.filler());
         panel.put(4, Icons.of(Items.GOLD_INGOT, "&6&lYour balance: &f" + Num.fmt(Data.get(p).coins),
                 "&7Use &f/bounty <player> <amount>", "&7The killer of the target claims the pot."));

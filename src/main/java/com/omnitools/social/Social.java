@@ -105,7 +105,7 @@ public final class Social {
     }
 
     public static void openMail(ServerPlayer p, int page) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Mailbox", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bMailbox", 6);
         panel.fill(Icons.filler());
         List<String> mail = Data.get(p).mail;
         int perPage = 45;
@@ -193,7 +193,7 @@ public final class Social {
     }
 
     public static void openFriends(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Friends", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bFriends", 6);
         panel.fill(Icons.filler());
         Data.PlayerData d = Data.get(p);
         int slot = 10;

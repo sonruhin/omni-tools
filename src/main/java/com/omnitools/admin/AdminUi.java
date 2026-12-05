@@ -44,35 +44,35 @@ public final class AdminUi {
     }
 
     private static Panel home(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Control Center");
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bControl Center");
         panel.fill(Icons.filler());
-        panel.put(10, Icons.of(Items.NETHER_STAR, "&b&lOverview",
+        panel.put(10, Icons.icon("overview", "&f&lOverview",
                         "&7Version: &f" + OmniTools.VERSION,
                         "&7Uptime: &f" + Num.duration(OmniTools.uptimeMs() / 1000),
                         "&7Online: &f" + online(),
                         "&7Pack: &f" + PackDistributor.fileCount() + " files",
                         "&7Audit entries: &f" + Audit.size()),
                 p2 -> open(p2));
-        panel.put(11, Icons.of(Items.REPEATER, "&e&lModules",
+        panel.put(11, Icons.icon("modules", "&e&lModules",
                         "&7Toggle every subsystem",
                         "&7without restarting"),
                 AdminUi::modules);
-        panel.put(12, Icons.of(Items.CHEST, "&6&lResource Pack",
+        panel.put(12, Icons.icon("pack", "&6&lResource Pack",
                         "&7Files: &f" + PackDistributor.fileCount(),
                         "&7Size: &f" + PackDistributor.bytes() + " B",
                         "&7SHA1: &f" + shortSha(),
                         "&7HTTP: " + (PackHttp.running() ? "&arunning" : "&cstopped")),
                 AdminUi::pack);
-        panel.put(13, Icons.of(Items.NOTE_BLOCK, "&d&lAcoustic Engine",
+        panel.put(13, Icons.icon("audio", "&d&lAcoustic Engine",
                         "&7Theme: &f" + Cfg.get().acoustic.theme,
                         "&7Volume: &f" + Math.round(Cfg.get().acoustic.volume * 100) + "%",
                         "&7Cooldown: &f" + Cfg.get().acoustic.cooldownMs + "ms"),
                 AdminUi::acoustic);
-        panel.put(14, Icons.of(Items.WRITABLE_BOOK, "&9&lFont Studio",
+        panel.put(14, Icons.icon("font", "&9&lFont Studio",
                         "&7Route fonts per surface",
                         "&7Chat, tab, bossbar, HUD..."),
                 AdminUi::fonts);
-        panel.put(15, Icons.of(Items.REDSTONE_TORCH, "&c&lMaintenance",
+        panel.put(15, Icons.icon("warning", "&c&lMaintenance",
                         "&7State: " + (Cfg.get().admin.maintenance ? "&cON" : "&aoff"),
                         "&7Kick message configured"),
                 p2 -> {
@@ -80,34 +80,34 @@ public final class AdminUi {
                     save(p2, "maintenance=" + Cfg.get().admin.maintenance);
                     AdminUi.homeRefresh(p2);
                 });
-        panel.put(16, Icons.of(Items.PLAYER_HEAD, "&a&lPlayers",
+        panel.put(16, Icons.icon("players", "&a&lPlayers",
                         "&7Online: &f" + online(),
                         "&7Manage, teleport, kick"),
                 AdminUi::players);
-        panel.put(20, Icons.of(Items.BOOK, "&f&lAudit Log",
+        panel.put(20, Icons.icon("audit", "&f&lAudit Log",
                         "&7Last " + Math.min(28, Audit.size()) + " actions"),
                 AdminUi::audit);
-        panel.put(21, Icons.of(Items.COMPARATOR, "&b&lPerformance",
+        panel.put(21, Icons.icon("performance", "&b&lPerformance",
                         "&7TPS, memory, entities",
                         "&7Limiters and lag clear"),
                 AdminUi::perf);
-        panel.put(22, Icons.of(Items.EMERALD, "&a&lEconomy",
+        panel.put(22, Icons.icon("economy", "&a&lEconomy",
                         "&7Coins: &f" + Num.fmt(totalCoins()),
                         "&7Interest: &f" + Cfg.get().economy.interestRatePerHour + "/h",
                         "&7Auction tax: &f" + Math.round(Cfg.get().economy.auctionTax * 100) + "%"),
                 AdminUi::economy);
-        panel.put(23, Icons.of(Items.IRON_SWORD, "&c&lCombat",
+        panel.put(23, Icons.icon("combat", "&c&lCombat",
                         "&7PvP: " + onOff(Cfg.get().combat.pvp),
                         "&7Elo: " + onOff(Cfg.get().combat.elo),
                         "&7Duels: " + onOff(Cfg.get().combat.duels),
                         "&7Kits: " + onOff(Cfg.get().combat.kits)),
                 AdminUi::combat);
-        panel.put(24, Icons.of(Items.SHIELD, "&4&lAnti-Cheat",
+        panel.put(24, Icons.icon("anticheat", "&4&lAnti-Cheat",
                         "&7Enabled: " + onOff(Cfg.get().anticheat.enabled),
                         "&7Preset: &f" + Cfg.get().anticheat.preset,
                         "&7Punish: &f" + Cfg.get().anticheat.punishLadder),
                 AdminUi::anticheat);
-        panel.put(26, Icons.of(Items.LAVA_BUCKET, "&6&lReload Config",
+        panel.put(26, Icons.icon("reload", "&6&lReload Config",
                         "&7Re-read config.json live"),
                 p2 -> {
                     Cfg.reload();
@@ -115,12 +115,12 @@ public final class AdminUi {
                     p2.sendSystemMessage(Msg.c("&aConfiguration reloaded."));
                     AdminUi.homeRefresh(p2);
                 });
-        panel.put(27, Icons.of(Items.BARRIER, "&c&lClose"), UiService::close);
+        panel.put(27, Icons.icon("close", "&c&lClose"), UiService::close);
         return panel;
     }
 
     private static Panel modules(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Modules", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bModules", 6);
         panel.fill(Icons.filler());
         Map<String, Boolean> map = Cfg.get().modules.asMap();
         int slot = 10;
@@ -142,7 +142,7 @@ public final class AdminUi {
     }
 
     private static Panel pack(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Resource Pack", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bResource Pack", 5);
         panel.fill(Icons.filler());
         panel.put(10, Icons.info("&b&lStatus",
                 "&7Enabled: " + onOff(Cfg.get().pack.enabled),
@@ -200,7 +200,7 @@ public final class AdminUi {
     }
 
     private static Panel acoustic(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Acoustic Engine", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bAcoustic Engine", 5);
         panel.fill(Icons.filler());
         Cfg.Acoustic a = Cfg.get().acoustic;
         panel.put(10, Icons.of(Items.NOTE_BLOCK, "&d&lTheme: &f" + a.theme,
@@ -256,7 +256,7 @@ public final class AdminUi {
     }
 
     private static Panel fonts(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Font Studio", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bFont Studio", 6);
         panel.fill(Icons.filler());
         int slot = 10;
         for (String surface : Fonts.SURFACES) {
@@ -282,7 +282,7 @@ public final class AdminUi {
     }
 
     private static Panel players(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Players", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bPlayers", 6);
         panel.fill(Icons.filler());
         int slot = 10;
         for (ServerPlayer t : p.level().getServer().getPlayerList().getPlayers()) {
@@ -306,7 +306,7 @@ public final class AdminUi {
     }
 
     private static Panel audit(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Audit Log", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bAudit Log", 6);
         panel.fill(Icons.filler());
         List<Map<String, Object>> recent = Audit.recent(28);
         int slot = 10;
@@ -324,7 +324,7 @@ public final class AdminUi {
     }
 
     private static Panel perf(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Performance", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bPerformance", 5);
         panel.fill(Icons.filler());
         MinecraftServer server = p.level().getServer();
         Runtime rt = Runtime.getRuntime();
@@ -369,7 +369,7 @@ public final class AdminUi {
     }
 
     private static Panel economy(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Economy", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bEconomy", 5);
         panel.fill(Icons.filler());
         Cfg.Economy e = Cfg.get().economy;
         panel.put(10, Icons.info("&a&lSettings",
@@ -407,7 +407,7 @@ public final class AdminUi {
     }
 
     private static Panel combat(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Combat", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bCombat", 5);
         panel.fill(Icons.filler());
         Cfg.Combat c = Cfg.get().combat;
         panel.put(10, Icons.toggle("&c&lPvP", c.pvp), p2 -> {
@@ -457,7 +457,7 @@ public final class AdminUi {
     }
 
     private static Panel anticheat(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Anti-Cheat", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bAnti-Cheat", 6);
         panel.fill(Icons.filler());
         Cfg.AntiCheat ac = Cfg.get().anticheat;
         panel.put(10, Icons.toggle("&4&lEnabled", ac.enabled, "&7Preset: &f" + ac.preset), p2 -> {

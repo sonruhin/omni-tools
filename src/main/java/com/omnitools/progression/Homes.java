@@ -87,7 +87,7 @@ public final class Homes {
     }
 
     public static void open(ServerPlayer p) {
-        com.omnitools.ui.Panel panel = com.omnitools.ui.Panel.of("&8&lOmniTools &8» &7Homes", 5);
+        com.omnitools.ui.Panel panel = com.omnitools.ui.Panel.of("&f&lOMNITOOLS &8» &bHomes", 5);
         panel.fill(com.omnitools.ui.Icons.filler());
         int slot = 10;
         for (String key : Data.get(p).homes.keySet()) {

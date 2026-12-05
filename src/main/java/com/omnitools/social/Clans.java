@@ -167,7 +167,7 @@ public final class Clans {
     }
 
     public static void open(ServerPlayer p, int page) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Clans", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bClans", 6);
         panel.fill(Icons.filler());
         Clan mine = of(p);
         if (mine != null) {

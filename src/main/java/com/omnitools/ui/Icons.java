@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
@@ -27,6 +28,17 @@ public final class Icons {
 
     public static ItemStack of(Item item, String name, String... lore) {
         return of(new ItemStack(item), name, lore);
+    }
+
+    /**
+     * A button icon from the forced OmniTools pack ({@code assets/omnitools/...}).
+     * Falls back to paper when the client has not loaded the pack, so nothing ever breaks.
+     */
+    public static ItemStack icon(String model, String name, String... lore) {
+        ItemStack stack = new ItemStack(Items.PAPER);
+        stack.set(DataComponents.CUSTOM_MODEL_DATA,
+                new CustomModelData(List.of(), List.of(), List.of(model)));
+        return of(stack, name, lore);
     }
 
     public static ItemStack of(ItemStack stack, String name, String... lore) {
@@ -53,31 +65,31 @@ public final class Icons {
     }
 
     public static ItemStack back() {
-        return of(Items.ARROW, "&c&l✖ Back", "&7Click to go back");
+        return icon("back", "&c&lBack", "&7Click to go back");
     }
 
     public static ItemStack close() {
-        return of(Items.BARRIER, "&c&lClose", "&7Click to close");
+        return icon("close", "&c&lClose", "&7Click to close");
     }
 
     public static ItemStack next() {
-        return of(Items.SPECTRAL_ARROW, "&a&lNext »", "&7Next page");
+        return icon("next", "&a&lNext", "&7Next page");
     }
 
     public static ItemStack prev() {
-        return of(Items.ARROW, "&a&l« Previous", "&7Previous page");
+        return icon("prev", "&a&lPrevious", "&7Previous page");
     }
 
     public static ItemStack info(String title, String... lore) {
-        return of(Items.PAPER, title, lore);
+        return icon("info", title, lore);
     }
 
     public static ItemStack stat(String name, String value) {
-        return of(Items.BOOK, "&b" + name, "&f" + value);
+        return icon("book", "&b" + name, "&f" + value);
     }
 
     public static ItemStack toggle(String name, boolean on, String... extra) {
-        ItemStack s = of(on ? Items.LIME_DYE : Items.RED_DYE, name, prepend(extra, on ? "&aEnabled" : "&cDisabled"));
+        ItemStack s = icon(on ? "toggle_on" : "toggle_off", name, prepend(extra, on ? "&aEnabled" : "&cDisabled"));
         return on ? glow(s) : s;
     }
 

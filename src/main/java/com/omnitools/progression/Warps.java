@@ -84,7 +84,7 @@ public final class Warps {
     }
 
     public static void open(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Warps", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bWarps", 5);
         panel.fill(Icons.filler());
         int slot = 10;
         for (Map.Entry<String, Warp> e : WARPS.entrySet()) {

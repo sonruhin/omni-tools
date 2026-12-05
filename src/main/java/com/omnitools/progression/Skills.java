@@ -95,7 +95,7 @@ public final class Skills {
     }
 
     public static void open(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Skills", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bSkills", 5);
         panel.fill(Icons.filler());
         int slot = 10;
         for (String id : IDS) {

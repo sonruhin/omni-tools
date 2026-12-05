@@ -203,7 +203,7 @@ public final class Economy {
     }
 
     public static void openShop(ServerPlayer p, int page) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Shop", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bShop", 6);
         panel.fill(Icons.filler());
         Data.PlayerData d = Data.get(p);
         panel.put(4, Icons.of(Items.GOLD_INGOT, "&6&lYour balance: &f" + Cfg.get().economy.symbol + Num.fmt(d.coins),
@@ -293,7 +293,7 @@ public final class Economy {
     }
 
     public static void openBaltop(ServerPlayer p, int page) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Richest players", 6);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bRichest players", 6);
         panel.fill(Icons.filler());
         List<Map.Entry<UUID, Data.PlayerData>> list = new ArrayList<>(Data.all().entrySet());
         list.sort(Comparator.comparingDouble((Map.Entry<UUID, Data.PlayerData> e) -> e.getValue().coins).reversed());

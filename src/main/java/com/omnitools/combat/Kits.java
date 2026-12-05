@@ -137,7 +137,7 @@ public final class Kits {
     }
 
     public static void open(ServerPlayer p) {
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Kits", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bKits", 5);
         panel.fill(Icons.filler());
         int slot = 10;
         for (Kit kit : KITS.values()) {

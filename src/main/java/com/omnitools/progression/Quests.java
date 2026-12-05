@@ -100,7 +100,7 @@ public final class Quests {
     public static void open(ServerPlayer p) {
         Data.PlayerData d = Data.get(p);
         resetIfNeeded(d);
-        Panel panel = Panel.of("&8&lOmniTools &8» &7Daily Quests", 5);
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bDaily Quests", 5);
         panel.fill(Icons.filler());
         int slot = 10;
         for (Def def : active(d)) {

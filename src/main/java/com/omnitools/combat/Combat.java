@@ -148,7 +148,7 @@ public final class Combat {
     }
 
     public static void openStats(ServerPlayer p) {
-        com.omnitools.ui.Panel panel = com.omnitools.ui.Panel.of("&8&lOmniTools &8» &7Combat stats", 3);
+        com.omnitools.ui.Panel panel = com.omnitools.ui.Panel.of("&f&lOMNITOOLS &8» &bCombat stats", 3);
         panel.fill(com.omnitools.ui.Icons.filler());
         Data.PlayerData d = Data.get(p);
         panel.put(11, com.omnitools.ui.Icons.stat("Kills", String.valueOf(d.kills)));

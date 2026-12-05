@@ -1,11 +1,11 @@
-# OmniTools 3.0.0 — Project Rebirth
+# OmniTools 3.0.1 — Project Rebirth
 
 **An all-in-one Fabric server suite for Minecraft 1.21.11.** Economy, auction house, clans, claims, combat and
 ranked duels, battle pass, quests, crates, skills, homes/warps, holiday events, anti-cheat, performance tools,
 a lobby, per-dimension rules, a generated resource pack and a complete chest-GUI admin panel — all driven by
 `/omni` and short player aliases.
 
-- **Version:** 3.0.0 (Project Rebirth)
+- **Version:** 3.0.1 (Project Rebirth)
 - **Minecraft:** 1.21.11
 - **Fabric Loader:** 0.16.0 or newer (tested with 0.18.1)
 - **Fabric API:** required (`fabric-api`)
@@ -17,11 +17,25 @@ a lobby, per-dimension rules, a generated resource pack and a complete chest-GUI
 
 ---
 
+## What's new in 3.0.1
+- **Menus that actually work.** Every OmniTools screen is a self-handling `PanelMenu`: clicks never pick up,
+  shift-click, throw or drag an item, and they always run the button's action. This fixes the 3.0.0 bug where
+  GUI items behaved like a normal chest inventory.
+- **One player hub.** `/menu` (alias `/hub`) opens the player menu with shop, auction, bounties, mail, friends,
+  stats, warps, homes, skills, quests, battle pass, crates, wheel, clans, claims, duels, kits, arenas, KOTH and
+  the advent calendar.
+- **Professional dark UI.** A dark teal-accented chest theme, 53 flat icon buttons, and the smooth Poppins font,
+  all shipped in the mod's own resource pack so every player sees the same interface.
+- **The pack is required by default.** New installs (and configs upgraded from 3.0.0) push the pack as required;
+  `/omni pack force on|off` and the Resource Pack screen toggle it live. `127.0.0.1`/`localhost` URLs are never
+  forced, so single-player testing cannot lock you out.
+- `/omni pack url <address>` sets the public pack address, `/omni pack pushall` re-sends it to everyone.
+
 ## Install
 
 1. Install Fabric Loader 0.16+ for Minecraft 1.21.11 on the server.
 2. Drop [Fabric API](https://modrinth.com/mod/fabric-api) into `mods/`.
-3. Drop `omnitools-3.0.0.jar` into `mods/`.
+3. Drop `omnitools-3.0.1.jar` into `mods/`.
 4. Start the server once. OmniTools creates `config/omnitools/` with all config and data files.
 5. Run `/omni admin` in game (permission level 3 or the `omnitools.admin` permission) to open the control panel.
 
@@ -160,7 +174,7 @@ Requirements: JDK 21, Gradle 9.x (or the wrapper).
 ```bash
 gradle test
 gradle build
-# jar: build/libs/omnitools-3.0.0.jar
+# jar: build/libs/omnitools-3.0.1.jar
 ```
 
 CI (`.github/workflows/build.yml`) runs `gradle test` and `gradle build` on every push and uploads the jar and
