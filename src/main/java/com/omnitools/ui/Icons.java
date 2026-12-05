@@ -3,6 +3,7 @@ package com.omnitools.ui;
 import com.omnitools.core.Msg;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -23,7 +24,7 @@ public final class Icons {
 
     /** Text styled with the pack's UI font (falls back to vanilla glyphs when the pack is absent). */
     public static net.minecraft.network.chat.MutableComponent ui(String raw) {
-        return Msg.c(raw).withStyle(style -> style.withFont(UI_FONT));
+        return Msg.c(raw).withStyle(style -> style.withFont(new FontDescription.Resource(UI_FONT)));
     }
 
     public static ItemStack of(Item item, String name, String... lore) {
