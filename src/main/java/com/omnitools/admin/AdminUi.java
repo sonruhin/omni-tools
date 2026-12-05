@@ -167,7 +167,7 @@ public final class AdminUi {
                         "&7Re-send the pack prompt"),
                 p2 -> {
                     int n = 0;
-                    for (ServerPlayer t : p2.getServer().getPlayerList().getPlayers()) {
+                    for (ServerPlayer t : p2.level().getServer().getPlayerList().getPlayers()) {
                         PackDistributor.push(t);
                         n++;
                     }
@@ -288,7 +288,7 @@ public final class AdminUi {
         for (ServerPlayer t : p.level().getServer().getPlayerList().getPlayers()) {
             if (slot > 43) break;
             panel.put(slot++, Icons.playerHead(t, "&f" + t.getName().getString(),
-                            "&7Ping: &f" + t.latency + "ms",
+                            "&7Ping: &f" + t.connection.latency() + "ms",
                             "&7World: &f" + t.level().dimension().identifier(),
                             "&7Position: &f" + (int) t.getX() + ", " + (int) t.getY() + ", " + (int) t.getZ(),
                             "&8Left-click: teleport to them",

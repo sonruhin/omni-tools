@@ -121,7 +121,7 @@ public final class Crates {
             Data.markDirty();
             Panel panel = Panel.of("&8&lOmniTools &8» &a" + crate + " reward", 3);
             panel.fill(Icons.filler());
-            panel.put(13, Icons.of(win.item == null ? Items.GOLD_INGOT : win.item,
+            panel.put(13, Icons.of(win.item == null ? new ItemStack(Items.GOLD_INGOT) : win.item,
                     "&a&lYou won &f" + win.label,
                     win.coins > 0 ? "&7Coins: &6" + Num.fmt(win.coins) : "&7Coins: &8-",
                     win.shards > 0 ? "&7Shards: &b" + win.shards : "&7Shards: &8-",

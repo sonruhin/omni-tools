@@ -160,11 +160,7 @@ public final class Perf {
         net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
                 cp.getMinBlockX(), world.getMinY(), cp.getMinBlockZ(),
                 cp.getMaxBlockX() + 1, world.getMaxY() + 1, cp.getMaxBlockZ() + 1);
-        java.util.concurrent.atomic.AtomicInteger found = new java.util.concurrent.atomic.AtomicInteger();
-        world.getEntities().get(box, e -> {
-            if (e instanceof Mob) found.incrementAndGet();
-        });
-        count = found.get();
+        count = world.getEntitiesOfClass(Mob.class, box).size();
         if (count > max) {
             mob.discard();
             Log.debug("Entity cap: removed " + mob.getType() + " in " + mob.chunkPosition());

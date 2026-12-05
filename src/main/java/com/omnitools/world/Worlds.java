@@ -138,6 +138,6 @@ public final class Worlds {
     }
 
     public static BlockPos spawn(ServerLevel level) {
-        return level.getSharedSpawnPos();
+        return level.getRespawnData().pos();
     }
 }

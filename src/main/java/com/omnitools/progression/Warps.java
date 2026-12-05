@@ -43,7 +43,7 @@ public final class Warps {
                 ServerLevel level = server.overworld();
                 Warp spawn = new Warp();
                 spawn.world = level.dimension().identifier().toString();
-                var sp = level.getSharedSpawnPos();
+                var sp = level.getRespawnData().pos();
                 spawn.x = sp.getX() + 0.5;
                 spawn.y = sp.getY() + 1;
                 spawn.z = sp.getZ() + 0.5;

@@ -255,15 +255,15 @@ public final class Economy {
         Data.PlayerData d = Data.get(p);
         Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(o.item));
         int have = 0;
-        for (ItemStack s : p.getInventory().items) if (s.is(item)) have += s.getCount();
+        for (ItemStack s : p.getInventory().getNonEquipmentItems()) if (s.is(item)) have += s.getCount();
         if (have < o.amount) {
             p.sendSystemMessage(Msg.c("&cYou need " + o.amount + "x " + pretty(o.item) + " to sell."));
             Acoustic.play(p, Acoustic.Cue.ERROR);
             return;
         }
         int left = o.amount;
-        for (int i = 0; i < p.getInventory().items.size() && left > 0; i++) {
-            ItemStack s = p.getInventory().items.get(i);
+        for (int i = 0; i < p.getInventory().getNonEquipmentItems().size() && left > 0; i++) {
+            ItemStack s = p.getInventory().getNonEquipmentItems().get(i);
             if (!s.is(item)) continue;
             int take = Math.min(left, s.getCount());
             s.shrink(take);

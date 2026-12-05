@@ -50,7 +50,7 @@ public final class DimInventory {
     }
 
     private static String key(UUID id, ResourceKey<Level> dim) {
-        return id + "|" + dim.location();
+        return id + "|" + dim.identifier();
     }
 
     public static void switchDimension(ServerPlayer player, ResourceKey<Level> from, ResourceKey<Level> to) {
@@ -65,14 +65,14 @@ public final class DimInventory {
             saveXp(player, from);
             loadXp(player, to);
         }
-        player.sendSystemMessage(Msg.c("&8Dimension storage: &f" + to.location()));
+        player.sendSystemMessage(Msg.c("&8Dimension storage: &f" + to.identifier()));
         saveAsync();
     }
 
     private static void saveItems(ServerPlayer player, ResourceKey<Level> dim) {
         DimState st = DATA.computeIfAbsent(key(player.getUUID(), dim), k -> new DimState());
         st.items.clear();
-        NonNullList<ItemStack> items = player.getInventory().items;
+        NonNullList<ItemStack> items = player.getInventory().getNonEquipmentItems();
         for (int i = 0; i < items.size(); i++) {
             st.items.add(ItemCodec.encode(items.get(i)));
         }
@@ -81,7 +81,7 @@ public final class DimInventory {
     private static void loadItems(ServerPlayer player, ResourceKey<Level> dim) {
         DimState st = DATA.get(key(player.getUUID(), dim));
         if (st == null) return;
-        NonNullList<ItemStack> items = player.getInventory().items;
+        NonNullList<ItemStack> items = player.getInventory().getNonEquipmentItems();
         for (int i = 0; i < items.size() && i < st.items.size(); i++) {
             items.set(i, ItemCodec.decode(st.items.get(i)));
         }
@@ -108,7 +108,7 @@ public final class DimInventory {
     }
 
     private static void clear(ServerPlayer player) {
-        NonNullList<ItemStack> items = player.getInventory().items;
+        NonNullList<ItemStack> items = player.getInventory().getNonEquipmentItems();
         for (int i = 0; i < items.size(); i++) items.set(i, ItemStack.EMPTY);
     }
 

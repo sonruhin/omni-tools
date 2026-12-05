@@ -21,7 +21,7 @@ public final class Loadout {
 
     public static Loadout capture(ServerPlayer p) {
         Loadout l = new Loadout();
-        NonNullList<ItemStack> inv = p.getInventory().items;
+        NonNullList<ItemStack> inv = p.getInventory().getNonEquipmentItems();
         for (ItemStack s : inv) l.items.add(ItemCodec.encode(s));
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
                 EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND}) {
@@ -34,7 +34,7 @@ public final class Loadout {
     }
 
     public void restore(ServerPlayer p) {
-        NonNullList<ItemStack> inv = p.getInventory().items;
+        NonNullList<ItemStack> inv = p.getInventory().getNonEquipmentItems();
         for (int i = 0; i < inv.size(); i++) {
             inv.set(i, i < items.size() ? ItemCodec.decode(items.get(i)) : ItemStack.EMPTY);
         }

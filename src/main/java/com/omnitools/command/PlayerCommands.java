@@ -13,6 +13,7 @@ import com.omnitools.core.Cfg;
 import com.omnitools.core.Data;
 import com.omnitools.core.Msg;
 import com.omnitools.core.Num;
+import com.omnitools.core.Perm;
 import com.omnitools.economy.Auction;
 import com.omnitools.economy.Bounties;
 import com.omnitools.economy.Economy;

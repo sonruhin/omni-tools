@@ -45,7 +45,7 @@ public final class Koth {
         MinecraftServer server = com.omnitools.OmniTools.server();
         if (server != null) {
             ServerLevel level = server.overworld();
-            BlockPos sp = level.getSharedSpawnPos();
+            BlockPos sp = level.getRespawnData().pos();
             world = level.dimension().identifier().toString();
             x = sp.getX() + 0.5;
             y = sp.getY() + 1;

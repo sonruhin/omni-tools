@@ -53,7 +53,7 @@ public final class WorldReset {
             Log.warn("Reset " + cfg.id + ": unknown world " + cfg.world);
             return;
         }
-        BlockPos center = level.getSharedSpawnPos();
+        BlockPos center = level.getRespawnData().pos();
         int radius = Math.max(8, Math.min(256, Cfg.get().perf.entityLimiter ? 96 : 64));
         Job job = new Job(cfg.id, level, center, radius, level.getMinY() + 2);
         ACTIVE.put(cfg.id, job);
@@ -65,7 +65,7 @@ public final class WorldReset {
     private static void begin(Job job) {
         try {
             for (ServerPlayer p : job.level.players()) {
-                BlockPos spawn = job.level.getSharedSpawnPos();
+                BlockPos spawn = job.level.getRespawnData().pos();
                 p.teleportTo(job.level, spawn.getX() + 0.5, spawn.getY() + 1, spawn.getZ() + 0.5,
                         java.util.Set.of(), 0f, 0f, false);
             }

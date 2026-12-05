@@ -168,8 +168,9 @@ public final class Holiday {
             lore.add("&7Reward: &6" + rewardCoins(day) + " coins");
             if (rewardShards(day) > 0) lore.add("&7Bonus: &b" + rewardShards(day) + " shards");
             lore.add(claimed ? "&aClaimed" : unlocked ? "&eClick to claim" : "&cLocked until December " + day);
+            final int dayNo = day;
             panel.put(slot, Icons.of(claimed ? Items.LIGHT_BLUE_DYE : unlocked ? Items.SNOWBALL : Items.GRAY_DYE,
-                    "&bDay " + day, lore.toArray(new String[0])), p2 -> claimAdvent(p2, day));
+                    "&bDay " + day, lore.toArray(new String[0])), p2 -> claimAdvent(p2, dayNo));
         }
         panel.put(45, Icons.back(), p2 -> UiService.close(p2));
         panel.put(49, Icons.close(), UiService::close);

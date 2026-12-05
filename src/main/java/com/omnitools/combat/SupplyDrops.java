@@ -41,7 +41,7 @@ public final class SupplyDrops {
         MinecraftServer server = com.omnitools.OmniTools.server();
         if (server == null) return;
         ServerLevel level = server.overworld();
-        BlockPos spawn = level.getSharedSpawnPos();
+        BlockPos spawn = level.getRespawnData().pos();
         int dx = RNG.nextInt(161) - 80;
         int dz = RNG.nextInt(161) - 80;
         int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, spawn.getX() + dx, spawn.getZ() + dz);

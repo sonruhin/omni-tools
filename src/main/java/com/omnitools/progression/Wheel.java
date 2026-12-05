@@ -65,7 +65,7 @@ public final class Wheel {
         Slice center = spinning ? SLICES.get(frame % SLICES.size()) : null;
         panel.put(13, center == null
                         ? Icons.of(Items.GOLD_BLOCK, "&6&lDaily Wheel", "&7One spin every 24 hours", "&eClick SPIN")
-                        : Icons.of(center.item == null ? Items.GOLD_INGOT : center.item,
+                        : Icons.of(center.item == null ? new ItemStack(Items.GOLD_INGOT) : center.item,
                         "&6&l" + center.label, "&8Spinning..."),
                 p2 -> {
                     if (!spinning) spin(p2);
@@ -74,7 +74,7 @@ public final class Wheel {
         for (Slice s : SLICES) {
             if (slot == 13) slot++;
             if (slot > 16) break;
-            panel.put(slot++, Icons.of(s.item == null ? Items.GOLD_NUGGET : s.item, "&7" + s.label,
+            panel.put(slot++, Icons.of(s.item == null ? new ItemStack(Items.GOLD_NUGGET) : s.item, "&7" + s.label,
                     "&8Chance: " + s.weight + "/100"));
         }
         if (!spinning) {
@@ -119,7 +119,7 @@ public final class Wheel {
         Data.markDirty();
         Panel panel = Panel.of("&8&lOmniTools &8» &aYou won!", 3);
         panel.fill(Icons.filler());
-        panel.put(13, Icons.of(win.item == null ? Items.GOLD_INGOT : win.item,
+        panel.put(13, Icons.of(win.item == null ? new ItemStack(Items.GOLD_INGOT) : win.item,
                 "&a&l" + win.label,
                 win.coins > 0 ? "&7Coins: &6" + Num.fmt(win.coins) : "&7Shards: &b" + win.shards));
         panel.put(22, Icons.close(), UiService::close);

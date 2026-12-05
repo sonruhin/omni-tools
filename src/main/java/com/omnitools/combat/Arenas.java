@@ -44,7 +44,7 @@ public final class Arenas {
             a.name = "spawn";
             var overworld = OmniTools.server() == null ? null : OmniTools.server().overworld();
             if (overworld != null) {
-                BlockPos sp = overworld.getSharedSpawnPos();
+                BlockPos sp = overworld.getRespawnData().pos();
                 a.x = sp.getX() + 0.5;
                 a.y = sp.getY() + 1;
                 a.z = sp.getZ() + 0.5;
