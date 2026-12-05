@@ -38,7 +38,7 @@ public final class Icons {
     public static ItemStack icon(String model, String name, String... lore) {
         ItemStack stack = new ItemStack(Items.PAPER);
         stack.set(DataComponents.CUSTOM_MODEL_DATA,
-                new CustomModelData(List.of(), List.of(), List.of(model)));
+                new CustomModelData(List.of(), List.of(), List.of(model), List.of()));
         return of(stack, name, lore);
     }
 

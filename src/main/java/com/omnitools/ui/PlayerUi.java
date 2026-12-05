@@ -99,7 +99,7 @@ public final class PlayerUi {
                 "&7Online: &f" + online(p)), p2 -> UiService.open(p2, info(p2)));
         panel.put(12, Icons.icon("players", "&a&lPlayers",
                 "&7Online: &f" + online(p),
-                "&7Max: &f" + p.getServer().getMaxPlayers()), p2 -> UiService.open(p2, info(p2)));
+                "&7Max: &f" + maxPlayers(p)), p2 -> UiService.open(p2, info(p2)));
         panel.put(14, Icons.icon("pack", "&b&lResource Pack",
                 "&7Forced: " + (Cfg.get().pack.force ? "&ayes" : "&cno"),
                 "&7Files: &f" + PackDistributor.fileCount(),
@@ -112,7 +112,17 @@ public final class PlayerUi {
         return panel;
     }
 
+    private static net.minecraft.server.MinecraftServer server(ServerPlayer p) {
+        return p.level().getServer();
+    }
+
     private static String online(ServerPlayer p) {
-        return p.getServer().getPlayerList().getPlayerCount() + "/" + p.getServer().getMaxPlayers();
+        var s = server(p);
+        return s == null ? "?" : s.getPlayerList().getPlayerCount() + "/" + s.getMaxPlayers();
+    }
+
+    private static String maxPlayers(ServerPlayer p) {
+        var s = server(p);
+        return s == null ? "?" : String.valueOf(s.getMaxPlayers());
     }
 }
