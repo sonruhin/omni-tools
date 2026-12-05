@@ -30,6 +30,7 @@ public final class UiService {
     public static void open(ServerPlayer player, Panel panel) {
         if (player == null) return;
         if (Net.hasClientMod(player)) {
+            Log.info("UiService.open -> " + panel.title() + " for " + player.getName().getString());
             openClient(player, panel);
             return;
         }
@@ -57,8 +58,20 @@ public final class UiService {
         if (session != null) Net.sendClose(player);
     }
 
+    private static final Map<UUID, Long> LAST_CLICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> LAST_SLOT = new ConcurrentHashMap<>();
+
     /** Entry point for a click that arrived from the client screen. */
     public static void handleClick(ServerPlayer player, int slot) {
+        long now = System.currentTimeMillis();
+        Long last = LAST_CLICK.get(player.getUUID());
+        Integer lastSlot = LAST_SLOT.get(player.getUUID());
+        if (last != null && lastSlot != null && lastSlot == slot && (now - last) < 250) {
+            return; // duplicate packet
+        }
+        LAST_CLICK.put(player.getUUID(), now);
+        LAST_SLOT.put(player.getUUID(), slot);
+
         Session session = SESSIONS.get(player.getUUID());
         if (session == null) {
             com.omnitools.core.Log.info("PanelClick ignored: no session for " + player.getName().getString());
@@ -70,6 +83,7 @@ public final class UiService {
     /** Entry point for the client telling us the screen was closed with ESC. */
     public static void handleClosed(ServerPlayer player) {
         Session session = SESSIONS.get(player.getUUID());
+        Log.info("PanelClosed from " + player.getName().getString() + " hadSession=" + (session != null));
         if (session != null) SESSIONS.remove(player.getUUID());
     }
 
@@ -100,5 +114,7 @@ public final class UiService {
 
     public static void forgot(UUID id) {
         SESSIONS.remove(id);
+        LAST_CLICK.remove(id);
+        LAST_SLOT.remove(id);
     }
 }

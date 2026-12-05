@@ -574,9 +574,16 @@ public final class OmniScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
+    private boolean suppressClosePacket;
+
+    /** Called when this screen is being replaced by another OmniTools screen/close packet. */
+    public void suppressClosePacket() { this.suppressClosePacket = true; }
+
     @Override
     public void onClose() {
-        ClientPlayNetworking.send(new Net.PanelClosed());
+        if (!suppressClosePacket) {
+            ClientPlayNetworking.send(new Net.PanelClosed());
+        }
         super.onClose();
     }
 

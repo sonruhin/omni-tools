@@ -138,9 +138,13 @@ public final class Net {
         }
     }
 
+    private static volatile boolean inited;
+
     private Net() {}
 
     public static void init() {
+        if (inited) return;
+        inited = true;
         PayloadTypeRegistry.playC2S().register(ClientHello.TYPE, ClientHello.CODEC);
         PayloadTypeRegistry.playC2S().register(PanelClick.TYPE, PanelClick.CODEC);
         PayloadTypeRegistry.playC2S().register(PanelClosed.TYPE, PanelClosed.CODEC);

@@ -56,22 +56,22 @@ public final class AdminUi {
         panel.put(11, Icons.icon("modules", "&e&lModules",
                         "&7Toggle every subsystem",
                         "&7without restarting"),
-                AdminUi::modules);
+                p2 -> UiService.open(p2, modules(p2)));
         panel.put(12, Icons.icon("pack", "&6&lResource Pack",
                         "&7Files: &f" + PackDistributor.fileCount(),
                         "&7Size: &f" + PackDistributor.bytes() + " B",
                         "&7SHA1: &f" + shortSha(),
                         "&7HTTP: " + (PackHttp.running() ? "&arunning" : "&cstopped")),
-                AdminUi::pack);
+                p2 -> UiService.open(p2, pack(p2)));
         panel.put(13, Icons.icon("audio", "&d&lAcoustic Engine",
                         "&7Theme: &f" + Cfg.get().acoustic.theme,
                         "&7Volume: &f" + Math.round(Cfg.get().acoustic.volume * 100) + "%",
                         "&7Cooldown: &f" + Cfg.get().acoustic.cooldownMs + "ms"),
-                AdminUi::acoustic);
+                p2 -> UiService.open(p2, acoustic(p2)));
         panel.put(14, Icons.icon("font", "&9&lFont Studio",
                         "&7Route fonts per surface",
                         "&7Chat, tab, bossbar, HUD..."),
-                AdminUi::fonts);
+                p2 -> UiService.open(p2, fonts(p2)));
         panel.put(15, Icons.icon("warning", "&c&lMaintenance",
                         "&7State: " + (Cfg.get().admin.maintenance ? "&cON" : "&aoff"),
                         "&7Kick message configured"),
@@ -83,30 +83,30 @@ public final class AdminUi {
         panel.put(16, Icons.icon("players", "&a&lPlayers",
                         "&7Online: &f" + online(),
                         "&7Manage, teleport, kick"),
-                AdminUi::players);
+                p2 -> UiService.open(p2, players(p2)));
         panel.put(20, Icons.icon("audit", "&f&lAudit Log",
                         "&7Last " + Math.min(28, Audit.size()) + " actions"),
-                AdminUi::audit);
+                p2 -> UiService.open(p2, audit(p2)));
         panel.put(21, Icons.icon("performance", "&b&lPerformance",
                         "&7TPS, memory, entities",
                         "&7Limiters and lag clear"),
-                AdminUi::perf);
+                p2 -> UiService.open(p2, perf(p2)));
         panel.put(22, Icons.icon("economy", "&a&lEconomy",
                         "&7Coins: &f" + Num.fmt(totalCoins()),
                         "&7Interest: &f" + Cfg.get().economy.interestRatePerHour + "/h",
                         "&7Auction tax: &f" + Math.round(Cfg.get().economy.auctionTax * 100) + "%"),
-                AdminUi::economy);
+                p2 -> UiService.open(p2, economy(p2)));
         panel.put(23, Icons.icon("combat", "&c&lCombat",
                         "&7PvP: " + onOff(Cfg.get().combat.pvp),
                         "&7Elo: " + onOff(Cfg.get().combat.elo),
                         "&7Duels: " + onOff(Cfg.get().combat.duels),
                         "&7Kits: " + onOff(Cfg.get().combat.kits)),
-                AdminUi::combat);
+                p2 -> UiService.open(p2, combat(p2)));
         panel.put(24, Icons.icon("anticheat", "&4&lAnti-Cheat",
                         "&7Enabled: " + onOff(Cfg.get().anticheat.enabled),
                         "&7Preset: &f" + Cfg.get().anticheat.preset,
                         "&7Punish: &f" + Cfg.get().anticheat.punishLadder),
-                AdminUi::anticheat);
+                p2 -> UiService.open(p2, anticheat(p2)));
         panel.put(26, Icons.icon("reload", "&6&lReload Config",
                         "&7Re-read config.json live"),
                 p2 -> {

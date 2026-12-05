@@ -17,11 +17,15 @@ public final class OmniToolsClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientPlayNetworking.registerGlobalReceiver(Net.OpenPanel.TYPE, (payload, context) ->
-                context.client().execute(() -> context.client().setScreen(new OmniScreen(payload))));
+                context.client().execute(() -> {
+                    if (context.client().screen instanceof OmniScreen old) old.suppressClosePacket();
+                    context.client().setScreen(new OmniScreen(payload));
+                }));
 
         ClientPlayNetworking.registerGlobalReceiver(Net.ClosePanel.TYPE, (payload, context) ->
                 context.client().execute(() -> {
-                    if (context.client().screen instanceof OmniScreen) {
+                    if (context.client().screen instanceof OmniScreen old) {
+                        old.suppressClosePacket();
                         context.client().setScreen(null);
                     }
                 }));
