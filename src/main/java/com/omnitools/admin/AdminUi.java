@@ -749,12 +749,12 @@ public final class AdminUi {
         panel.put(15, Icons.of(Items.ENDER_PEARL, "&b&lRTP", "&7Random teleport now"), p2 -> { { String err=com.omnitools.progression.Rtp.random(p2); if(err!=null) p2.sendSystemMessage(Msg.c("&c"+err)); UiService.close(p2); } });
         panel.put(16, Icons.of(Items.SUNFLOWER, "&e&lWheel", "&7Open reward wheel"), p2 -> com.omnitools.progression.Wheel.open(p2));
         panel.put(19, Icons.of(Items.CHEST, "&6&lCrates", "&7Open crates"), p2 -> com.omnitools.progression.Crates.openMenu(p2));
-        panel.put(20, Icons.of(Items.EMERALD, "&a&lShop", "&7Open shop"), p2 -> { p2.sendSystemMessage(Msg.c("&eShop: &f/shop")); try{p2.getServer().getCommands().performPrefixedCommand(p2.createCommandSourceStack().withPermission(2), "shop");}catch(Throwable ignored){} UiService.close(p2); });
+        panel.put(20, Icons.of(Items.EMERALD, "&a&lShop", "&7Open shop"), p2 -> { p2.sendSystemMessage(Msg.c("&eUse: &f/shop")); UiService.close(p2); });
         panel.put(21, Icons.of(Items.GOLD_INGOT, "&6&lAuction House", "&7Open auction"), p2 -> com.omnitools.economy.Auction.open(p2, 0));
         panel.put(22, Icons.of(Items.IRON_SWORD, "&c&lDuels", "&7Open duels panel"), p2 -> com.omnitools.combat.Duels.open(p2));
         panel.put(23, Icons.of(Items.DIAMOND_SWORD, "&c&lArenas", "&7List/create arenas (command)"), p2 -> { p2.sendSystemMessage(Msg.c("&eUse: &f/arenaadmin create <name>")); UiService.open(p2, moreSystems(p2)); });
         panel.put(24, Icons.of(Items.SHIELD, "&b&lKits", "&7Open kits"), p2 -> com.omnitools.combat.Kits.open(p2));
-        panel.put(25, Icons.of(Items.BEACON, "&d&lKOTH", "&7Start/stop KOTH"), p2 -> { com.omnitools.combat.Koth.start(); p2.sendSystemMessage(Msg.c("&aKOTH started (if configured).")); UiService.open(p2, moreSystems(p2)); });
+        panel.put(25, Icons.of(Items.BEACON, "&d&lKOTH", "&7Start/stop KOTH"), p2 -> { com.omnitools.combat.Koth.start(p2); p2.sendSystemMessage(Msg.c("&aKOTH started (if configured).")); UiService.open(p2, moreSystems(p2)); });
         panel.put(28, Icons.of(Items.TNT, "&c&lSupply Drop", "&7Force a supply drop"), p2 -> { com.omnitools.combat.SupplyDrops.force(); p2.sendSystemMessage(Msg.c("&aSupply drop triggered.")); UiService.open(p2, moreSystems(p2)); });
         panel.put(29, Icons.of(Items.WRITABLE_BOOK, "&e&lBroadcast", "&7Use /broadcast <msg>"), p2 -> { p2.sendSystemMessage(Msg.c("&eUse: &f/broadcast <message>")); UiService.open(p2, moreSystems(p2)); });
         panel.put(30, Icons.of(Items.NAME_TAG, "&b&lRanks", "&7Ranks/permissions info"), p2 -> UiService.open(p2, ranksPanel(p2)));
@@ -767,11 +767,10 @@ public final class AdminUi {
         panel.put(39, Icons.of(Items.GRASS_BLOCK, "&2&lWorlds/Reset", "&7World manager"), p2 -> UiService.open(p2, worlds(p2)));
         panel.put(40, Icons.of(Items.BOOKSHELF, "&f&lReload All", "&7Reload config & modules"), p2 -> {
             Cfg.load();
-            com.omnitools.resources.PackBuilder.build();
-            com.omnitools.resources.PackDistributor.startHttp();
+            try { com.omnitools.resources.PackBuilder.build(com.omnitools.OmniTools.data()); } catch (Throwable ignored) {}
             Cfg.save();
             Audit.log(p2.getName().getString(), "reload", "all");
-            p2.sendSystemMessage(Msg.c("&aReloaded config, pack, and modules."));
+            p2.sendSystemMessage(Msg.c("&aReloaded config and modules."));
             UiService.open(p2, moreSystems(p2));
         });
         panel.put(45, Icons.back(), p2 -> UiService.open(p2, home(p2)));
