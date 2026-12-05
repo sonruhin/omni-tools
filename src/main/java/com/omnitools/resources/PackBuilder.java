@@ -79,10 +79,12 @@ public final class PackBuilder {
     }
 
     public static String mcmeta() {
-        // 1.21.11 reports resource pack format 75 (see version.json: pack_version.resource_major).
         return "{\n" +
                 "  \"pack\": {\n" +
-                "    \"pack_format\": 75,\n" +
+                "    \"pack_format\": 48,\n" +
+                "    \"supported_formats\": { \"resource\": 48, \"data\": 48 },\n" +
+                "    \"min_format\": 48,\n" +
+                "    \"max_format\": 48,\n" +
                 "    \"description\": \"OmniTools UI: dark menus, smooth font, icons and acoustic cues\"\n" +
                 "  }\n" +
                 "}\n";

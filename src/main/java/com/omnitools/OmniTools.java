@@ -72,7 +72,6 @@ public final class OmniTools implements ModInitializer {
                 OmniCommand.register(dispatcher, registryAccess));
 
         Net.init();
-        UiService.registerMenuType();
 
         ServerLifecycleEvents.SERVER_STOPPING.register(s -> {
             Modules.onStop(s);
