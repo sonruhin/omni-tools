@@ -48,11 +48,26 @@ public final class OmniScreen extends Screen {
     private static final int DIM = 0xFF7B8090;
     private static final int FINE = 0xFF565B68;
 
-    private record Entry(int slot, ItemStack stack, String label, String sub) {}
+    /** One accent pair per panel: the accent is derived from the panel title, so every panel
+     * gets its own glow colour while the layout stays identical. */
+    private static final int[][] ACCENTS = {
+        {0xFF9254ED, 0xFFA066F2},
+        {0xFF4DA3FF, 0xFF8B5CF6},
+        {0xFF22D3EE, 0xFF2563EB},
+        {0xFF34D399, 0xFF0EA5E9},
+        {0xFFB454EF, 0xFF7C3AED},
+        {0xFFFB923C, 0xFFEF4444},
+    };
 
     private final String title;
+    private final String subtitle;
     private final int rows;
     private final List<Entry> entries = new ArrayList<>();
+    private int accent = ACCENTS[0][0];
+    private int accentSoft = ACCENTS[0][1];
+    private int radius = 8;
+
+    private record Entry(int slot, ItemStack stack, String label, String sub) {}
 
     private int page;
     private int pages;
@@ -70,6 +85,12 @@ public final class OmniScreen extends Screen {
         super(Msg.c(panel.title()));
         this.title = panel.title();
         this.rows = panel.rows();
+        int hash = 0;
+        for (int i = 0; i < title.length(); i++) hash = (hash * 31 + title.charAt(i)) * 31;
+        int ai = Math.abs(hash) % ACCENTS.length;
+        accent = ACCENTS[ai][0];
+        accentSoft = ACCENTS[ai][1];
+        radius = 8 + (Math.abs(hash) % 3) * 3;
         List<Entry> found = new ArrayList<>();
         for (Net.SlotData slot : panel.slots()) {
             ItemStack stack = slot.toStack();
@@ -89,6 +110,8 @@ public final class OmniScreen extends Screen {
         }
         found.sort(Comparator.comparingInt(Entry::slot));
         entries.addAll(found);
+        int sep = title.lastIndexOf('»');
+        subtitle = sep >= 0 ? title.substring(sep + 1).trim() : "";
     }
 
     @Override
@@ -116,15 +139,19 @@ public final class OmniScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, width, height, BG);
 
-        shape(g, panelX, panelY, panelX + PANEL_W, panelY + PANEL_H, RADIUS, y -> PANEL);
-        shape(g, panelX, panelY, panelX + RAIL_W, panelY + PANEL_H, RADIUS, y -> RAIL);
+        shape(g, panelX, panelY, panelX + PANEL_W, panelY + PANEL_H, radius, y -> PANEL);
+        shape(g, panelX, panelY, panelX + RAIL_W, panelY + PANEL_H, radius, y -> RAIL);
         g.fill(panelX + RAIL_W - 1, panelY, panelX + RAIL_W, panelY + PANEL_H, DIVIDER);
         g.fill(panelX + RAIL_W, panelY, panelX + PANEL_W, panelY + PANEL_H, PANEL);
 
-        g.fill(contentX - 1, panelY + HEADER - 1, contentX + contentW, panelY + HEADER, ACCENT);
+        g.fill(contentX - 1, panelY + HEADER - 1, contentX + contentW, panelY + HEADER, accent);
 
         g.drawString(font, Msg.c(title, ChatFormatting.BOLD),
                 contentX + 12, panelY + 12, TEXT, false);
+        if (!subtitle.isBlank()) {
+            g.drawString(font, Msg.c(subtitle, ChatFormatting.DARK_GRAY),
+                    contentX + 12, panelY + 22, DIM, false);
+        }
         String pageLabel = (page + 1) + " / " + pages;
         g.drawString(font, pageLabel, contentX + contentW - font.width(pageLabel) - 12, panelY + 12, DIM, false);
 
@@ -170,7 +197,7 @@ public final class OmniScreen extends Screen {
 
     private void drawRow(GuiGraphics g, int x, int y, Entry entry, boolean hover) {
         shape(g, x, y, x + contentW, y + ROW_H, 6, py -> hover ? ROW_HOVER : ROW);
-        if (hover) g.fill(x, y + 5, x + 2, y + ROW_H - 5, BAR);
+        if (hover) g.fill(x, y + 5, x + 2, y + ROW_H - 5, accent);
         g.renderItem(entry.stack(), x + 9, y + 9);
         g.enableScissor(x + 32, y, x + contentW - 22, y + ROW_H);
         g.drawString(font, Msg.c(entry.label(), ChatFormatting.BOLD),
@@ -179,7 +206,7 @@ public final class OmniScreen extends Screen {
             g.drawString(font, Msg.c(entry.sub()), x + 32, y + 19, DIM, false);
         }
         g.disableScissor();
-        g.drawString(font, ">", x + contentW - 22, y + 8, hover ? ACCENT : DIM, false);
+        g.drawString(font, ">", x + contentW - 22, y + 8, hover ? accent : DIM, false);
         g.fill(x, y + ROW_H, x + contentW, y + ROW_H + 1, DIVIDER);
     }
 
@@ -193,7 +220,7 @@ public final class OmniScreen extends Screen {
             g.drawString(font, label, nextX - 22 + (22 - font.width(label)) / 2, footerY + 7, DIM, false);
         }
         boolean hoverClose = inside(mouseX, mouseY, closeX, closeY, 36, 18);
-        shape(g, closeX, closeY, closeX + 36, closeY + 18, 5, py -> hoverClose ? ACCENT : 0xFF2A2140);
+        shape(g, closeX, closeY, closeX + 36, closeY + 18, 5, py -> hoverClose ? accentSoft : 0xFF2A2140);
         g.fill(closeX + 18, closeY, closeX + 19, closeY + 18, 0x33FFFFFF);
         g.drawString(font, "Close", closeX + (36 - font.width("Close")) / 2, closeY + 4, hoverClose ? TEXT : 0xFFD9C9E8, false);
     }
