@@ -79,11 +79,10 @@ public final class PackBuilder {
     }
 
     public static String mcmeta() {
-        // supported_formats makes one pack valid across a wide 1.21.x range, including 1.21.11.
+        // 1.21.11 reports resource pack format 75 (see version.json: pack_version.resource_major).
         return "{\n" +
                 "  \"pack\": {\n" +
                 "    \"pack_format\": 75,\n" +
-                "    \"supported_formats\": { \"min_inclusive\": 55, \"max_inclusive\": 120 },\n" +
                 "    \"description\": \"OmniTools UI: dark menus, smooth font, icons and acoustic cues\"\n" +
                 "  }\n" +
                 "}\n";

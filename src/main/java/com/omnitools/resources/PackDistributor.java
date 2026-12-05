@@ -19,6 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class PackDistributor {
     private static PackBuilder.Built built;
     private static final Map<UUID, ServerboundResourcePackPacket.Action> STATES = new ConcurrentHashMap<>();
+    /** How many times a failed download was re-pushed, so a bad URL cannot loop forever. */
+    private static final Map<UUID, Integer> RETRIES = new ConcurrentHashMap<>();
 
     private PackDistributor() {}
 
@@ -30,6 +32,11 @@ public final class PackDistributor {
             built = PackBuilder.build(com.omnitools.OmniTools.data());
             PackBuilder.writeState(com.omnitools.OmniTools.data(), built);
             PackHttp.start(built.zip(), built.sha1());
+            if (Cfg.get().pack.force && Cfg.get().pack.publicUrl.isBlank()) {
+                Log.warn("Pack is REQUIRED but pack.publicUrl is empty; players outside your LAN will not reach "
+                        + PackHttp.publicUrl() + ". Set it with /omni pack url http://<public-ip>:"
+                        + Cfg.get().pack.port);
+            }
             Log.info("Pack rebuilt: " + built.files() + " files, " + built.bytes() + " bytes, sha1 " + built.sha1());
         } catch (Throwable t) {
             Log.error("Pack rebuild failed", t);
@@ -40,14 +47,15 @@ public final class PackDistributor {
         if (!Cfg.get().pack.enabled) return;
         if (built == null) rebuild();
         if (built == null) return;
-        STATES.put(player.getUUID(), null);
+        STATES.remove(player.getUUID());
         String url = PackHttp.packUrl(built.sha1());
         Optional<net.minecraft.network.chat.Component> prompt = Cfg.get().pack.prompt.isBlank()
                 ? Optional.empty() : Optional.of(Msg.c(Cfg.get().pack.prompt));
         // A loopback address can never be downloaded by another device: never hard-kick in that case.
         boolean required = Cfg.get().pack.force && !url.contains("127.0.0.1") && !url.contains("localhost");
+        // A fresh id per push: the client ignores a repeated push that uses the same id.
         ClientboundResourcePackPushPacket packet = new ClientboundResourcePackPushPacket(
-                built.id(), url, built.sha1(), required, prompt);
+                UUID.randomUUID(), url, built.sha1(), required, prompt);
         player.connection.send(packet);
         Log.debug("Pushed pack to " + player.getName().getString() + " -> " + url + (required ? " (required)" : ""));
     }
@@ -56,13 +64,21 @@ public final class PackDistributor {
     public static void onStatus(ServerPlayer player, ServerboundResourcePackPacket.Action action) {
         if (player == null || action == null) return;
         STATES.put(player.getUUID(), action);
+        if (action == ServerboundResourcePackPacket.Action.SUCCESSFULLY_LOADED) {
+            RETRIES.remove(player.getUUID());
+            return;
+        }
         if (action == ServerboundResourcePackPacket.Action.DECLINED
                 || action == ServerboundResourcePackPacket.Action.FAILED_DOWNLOAD
                 || action == ServerboundResourcePackPacket.Action.INVALID_URL) {
             Log.info("Pack " + action + " for " + player.getName().getString());
             if (Cfg.get().pack.force) {
-                player.sendSystemMessage(Msg.c("&cPlease accept the OmniTools resource pack to play."));
-                com.omnitools.core.Sched.mainLater(() -> push(player), 40);
+                player.sendSystemMessage(Msg.c("&cAccept the OmniTools resource pack to play."));
+            }
+            // A decline is a choice: respect it. Only transient download failures are retried, twice.
+            if (action != ServerboundResourcePackPacket.Action.DECLINED) {
+                int tries = RETRIES.merge(player.getUUID(), 1, Integer::sum);
+                if (tries <= 2) com.omnitools.core.Sched.mainLater(() -> push(player), 100);
             }
         }
     }
@@ -79,7 +95,10 @@ public final class PackDistributor {
         return a == null ? "UNKNOWN" : a.name();
     }
 
-    public static void forget(UUID id) { STATES.remove(id); }
+    public static void forget(UUID id) {
+        STATES.remove(id);
+        RETRIES.remove(id);
+    }
 
     public static String url() { return PackHttp.publicUrl(); }
 
