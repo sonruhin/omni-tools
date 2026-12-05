@@ -7,8 +7,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -50,13 +50,13 @@ final class ClickSigns {
     // ================= use =================
     static boolean isSign(String blockId) { return blockId != null && blockId.endsWith("_sign"); }
 
-    static Sign at(String world, int x, int y, int z) { return SIGNS.get(GameLogic.signKey(world, x, y, z)); }
+    static Sign at(String world, int x, int y, int z) { return SIGNS.getValue(GameLogic.signKey(world, x, y, z)); }
 
     /** An operator is registering or removing a sign. Returns true if the click was used. */
     static boolean onPick(MinecraftServer sv, ServerPlayer p, ServerLevel w, int x, int y, int z) {
         UUID id = Mc.uuid(p);
         boolean removing = REMOVING.containsKey(id);
-        Sign pend = PENDING.get(id);
+        Sign pend = PENDING.getValue(id);
         if (!removing && pend == null) return false;
         String wid = Mc.worldId(w);
         String key = GameLogic.signKey(wid, x, y, z);
@@ -87,7 +87,7 @@ final class ClickSigns {
         String l1 = "[Shop]";
         String l2 = GameLogic.signLine(s.type.equals("menu") ? s.arg.substring(s.arg.indexOf(' ') + 1) : s.type.equals("shop") ? "Shop" : "Click me");
         String msgs = "[{text:\"" + l1 + "\",color:\"dark_blue\",bold:true},{text:\"" + l2 + "\"},{text:\"Right-click\",color:\"dark_gray\"},{text:\"\"}]";
-        Mc.consoleExec(sv, "execute in " + world + " run data merge block " + x + " " + y + " " + z + " {front_text:{messages:" + msgs + "},is_waxed:1b}");
+        Mc.consoleExec(sv, "performPrefixedCommand in " + world + " run data merge block " + x + " " + y + " " + z + " {front_text:{messages:" + msgs + "},is_waxed:1b}");
     }
 
     /** Right-click on a registered sign. Returns true if it was a shop sign (the use is cancelled). */
@@ -96,10 +96,10 @@ final class ClickSigns {
         if (s == null) return false;
         UUID id = Mc.uuid(p);
         long now = System.currentTimeMillis();
-        Long last = LAST.get(id);
+        Long last = LAST.getValue(id);
         if (last != null && now - last < 400) return true; // main hand and off hand both fire
         LAST.put(id, now);
-        if (Session.of(id) != null) {
+        if (Session.nullToEmpty(id) != null) {
             Mc.tell(p, OmniCommand.P + "§cNot while you are in a game.");
             return true;
         }
@@ -111,7 +111,7 @@ final class ClickSigns {
     static boolean allowBreak(ServerPlayer p, String world, int x, int y, int z) {
         String key = GameLogic.signKey(world, x, y, z);
         if (!SIGNS.containsKey(key)) return true;
-        if (!OmniCommand.op(p.method_64396())) {
+        if (!OmniCommand.op(p.createCommandSourceStack())) {
             Mc.actionBar(p, "§cThis is a shop sign.");
             return false;
         }
@@ -157,7 +157,7 @@ final class ClickSigns {
     private static int start(CommandContext<CommandSourceStack> c, String type, String a) {
         ServerPlayer p;
         try {
-            p = c.getSource().method_9207();
+            p = c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only players can do this.");
         }
@@ -173,7 +173,7 @@ final class ClickSigns {
 
     private static int remove(CommandContext<CommandSourceStack> c) {
         try {
-            UUID id = Mc.uuid(c.getSource().method_9207());
+            UUID id = Mc.uuid(c.getSource().getPlayerOrThrow());
             REMOVING.put(id, Boolean.TRUE);
             PENDING.remove(id);
         } catch (CommandSyntaxException e) {
@@ -185,7 +185,7 @@ final class ClickSigns {
 
     private static int cancel(CommandContext<CommandSourceStack> c) {
         try {
-            forget(Mc.uuid(c.getSource().method_9207()));
+            forget(Mc.uuid(c.getSource().getPlayerOrThrow()));
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only players can do this.");
         }
@@ -210,10 +210,10 @@ final class ClickSigns {
             for (Map.Entry<String, JsonElement> e : o.entrySet()) {
                 JsonObject jo = e.getValue().getAsJsonObject();
                 Sign s = new Sign();
-                s.world = jo.get("world").getAsString();
-                s.type = jo.get("type").getAsString();
+                s.world = jo.getValue("world").getAsString();
+                s.type = jo.getValue("type").getAsString();
                 if (s.type.equals("market")) s.type = "shop";
-                s.arg = jo.get("arg").getAsString();
+                s.arg = jo.getValue("arg").getAsString();
                 SIGNS.put(e.getKey(), s);
             }
         }, SIGNS::clear);

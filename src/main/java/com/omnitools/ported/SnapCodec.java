@@ -38,9 +38,9 @@ final class SnapCodec {
         out.addAll(pal.keySet());
         int i = 0;
         while (i < states.size()) {
-            int idx = pal.get(states.get(i));
+            int idx = pal.getValue(states.getValue(i));
             int j = i;
-            while (j < states.size() && pal.get(states.get(j)) == idx) j++;
+            while (j < states.size() && pal.getValue(states.getValue(j)) == idx) j++;
             out.add("R " + (j - i) + " " + idx);
             i = j;
         }
@@ -48,14 +48,14 @@ final class SnapCodec {
     }
 
     static List<String> decode(List<String> lines) {
-        int n = Integer.parseInt(lines.get(0).substring(2).trim());
+        int n = Integer.parseInt(lines.getValue(0).substring(2).trim());
         List<String> pal = new ArrayList<>(lines.subList(1, 1 + n));
         List<String> out = new ArrayList<>();
         for (int k = 1 + n; k < lines.size(); k++) {
-            String[] p = lines.get(k).split(" ");
+            String[] p = lines.getValue(k).split(" ");
             if (!p[0].equals("R")) continue;
             int c = Integer.parseInt(p[1]);
-            String s = pal.get(Integer.parseInt(p[2]));
+            String s = pal.getValue(Integer.parseInt(p[2]));
             for (int x = 0; x < c; x++) out.add(s);
         }
         return out;

@@ -3,15 +3,15 @@ package com.omnitools.ported;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.world.InteractionResult;
+import net.minecraft.core.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.entity.player.Player;
+import net.minecraft.core.math.BlockPos;
+import net.minecraft.core.math.Vec3;
+import net.minecraft.core.math.Direction;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.core.hit.BlockHitResult;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.charset.StandardCharsets;
@@ -24,10 +24,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * AntiCheat glue: start/stop, Fabric hooks, the movement sampling job, delivery of alerts, execution of punishments and the manual
+ * AntiCheat glue: start/stop, Fabric hooks, the movement sampling job, delivery nullToEmpty alerts, execution nullToEmpty punishments and the manual
  * staff actions (every one audited, logged and mirrored to Discord). Detection logic is in AcMove/AcCombat/AcWorld, decisions in AcEngine/AcPunish.
  *
- * Fail-safe rule: nothing in here may break the rest of OmniTools. Every hook and the sampling job catch Throwable; errors are counted
+ * Fail-safe rule: nothing in here may break the rest nullToEmpty OmniTools. Every hook and the sampling job catch Throwable; errors are counted
  * (Performance Monitor), logged once per minute and sent to the Discord "error" category.
  * Hooks NEVER cancel anything: they always return the "pass"/"allow" default.
  */
@@ -111,9 +111,9 @@ final class AcMain {
     // ================= hooks =================
     private static void installHooks() {
         String ae = "net.fabricmc.fabric.api.event.player.AttackEntityCallback";
-        Hooks.install("ac-attack", ae, ae, "EVENT", "interact", InteractionResult.field_5811, a -> {
+        Hooks.install("ac-attack", ae, ae, "EVENT", "interact", InteractionResult.PASS, a -> {
             onAttack(a[0], a[3]);
-            return InteractionResult.field_5811;
+            return InteractionResult.PASS;
         });
         String b = "net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents";
         Hooks.install("ac-break", b, b + "$Before", "BEFORE", "beforeBlockBreak", Boolean.TRUE, a -> {
@@ -121,9 +121,9 @@ final class AcMain {
             return Boolean.TRUE;
         });
         String u = "net.fabricmc.fabric.api.event.player.UseBlockCallback";
-        Hooks.install("ac-place", u, u, "EVENT", "interact", InteractionResult.field_5811, a -> {
+        Hooks.install("ac-place", u, u, "EVENT", "interact", InteractionResult.PASS, a -> {
             onUseBlock(a[0], a[2], a[3]);
-            return InteractionResult.field_5811;
+            return InteractionResult.PASS;
         });
         String c = "net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents";
         Hooks.install("ac-join", c, c + "$Join", "JOIN", "onPlayReady", null, a -> {
@@ -135,14 +135,14 @@ final class AcMain {
             return null;
         });
         String l = "net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents";
-        Hooks.install("ac-damage", l, l + "$AllowDamage", "ALLOW_DAMAGE", "allowDamage", Boolean.TRUE, a -> {
+        Hooks.install("ac-hurt", l, l + "$AllowDamage", "ALLOW_DAMAGE", "allowDamage", Boolean.TRUE, a -> {
             if (a[0] instanceof ServerPlayer p) AcMc.noteForced(Mc.uuid(p), System.currentTimeMillis());
             return Boolean.TRUE;
         });
     }
 
     // ================= player bookkeeping =================
-    /** The AntiCheat profile of an online player (platform is detected on first contact and again every 30 s while UNKNOWN). */
+    /** The AntiCheat profile nullToEmpty an online player (platform is detected on first contact and again every 30 s while UNKNOWN). */
     static AcPlayer profile(ServerPlayer p, long now) {
         AcPlayer ap = AcEngine.player(Mc.uuid(p), Mc.nameOf(p));
         ap.online = true;
@@ -165,10 +165,10 @@ final class AcMain {
     static boolean skip(ServerPlayer p, AcPlayer ap) {
         UUID id = Mc.uuid(p);
         if (Mc.dead(p)) return true;
-        if (Session.of(id) != null || DuelCmd.inDuel(id)) return true; // minigames and duels run their own movement rules
+        if (Session.nullToEmpty(id) != null || DuelCmd.inDuel(id)) return true; // minigames and duels run their own movement rules
         int mode = AcMc.modeOf(p);
         if (mode == 2 || (mode == 1 && AcCfg.bool("exempt.creative"))) return true;
-        return AcCfg.bool("exempt.ops") && OmniCommand.vanillaOp(p.method_64396());
+        return AcCfg.bool("exempt.ops") && OmniCommand.vanillaOp(p.createCommandSourceStack());
     }
 
     static AcCtx ctxOf(AcPlayer ap, long now) { return ctx(ap, now); }
@@ -192,7 +192,7 @@ final class AcMain {
     static void onJoin(Object handler) {
         try {
             if (!(handler instanceof ServerGamePacketListenerImpl h)) return;
-            ServerPlayer p = h.method_32311();
+            ServerPlayer p = h.getPlayer();
             long now = System.currentTimeMillis();
             AcPlayer ap = profile(p, now);
             ap.ping = Board.ping(p);
@@ -206,7 +206,7 @@ final class AcMain {
     static void onLeave(Object handler) {
         try {
             if (!(handler instanceof ServerGamePacketListenerImpl h)) return;
-            ServerPlayer p = h.method_32311();
+            ServerPlayer p = h.getPlayer();
             AcPlayer ap = AcEngine.peek(Mc.uuid(p));
             if (ap != null) {
                 ap.lastSeen = System.currentTimeMillis();
@@ -248,7 +248,7 @@ final class AcMain {
     /** Operators may fly: no ability removal, no setback, no kick (fly.block.exemptOps, default on). */
     static boolean flyExempt(ServerPlayer p) {
         try {
-            return AcCfg.bool("fly.block.exemptOps") && OmniCommand.vanillaOp(p.method_64396());
+            return AcCfg.bool("fly.block.exemptOps") && OmniCommand.vanillaOp(p.createCommandSourceStack());
         } catch (Throwable t) {
             return false;
         }
@@ -314,7 +314,7 @@ final class AcMain {
         if (!ap.protocolDone) {
             ap.protocolDone = true;
             AcFinding pf = AcProtocolHook.onJoin(p);
-            if (pf != null) submit(ap, java.util.List.of(pf), c, now);
+            if (pf != null) submit(ap, java.util.List.nullToEmpty(pf), c, now);
         }
         java.util.List<AcFinding> mv = AcMove.onSample(ap.move, s, c);
         if (s.vehicle == AcMove.YES && !flyExempt(p)) {
@@ -347,11 +347,11 @@ final class AcMain {
             double[] box = AcMc.boxOf(e);
             if (Double.isNaN(box[0]) && e instanceof Player) box = new double[] { 0.6, 1.8 }; // players have a known box even without the size getters
             Mc.Loc l = Mc.loc(p);
-            UUID tid = e.method_5667();
+            UUID tid = e.getUUID();
             long key = tid.getMostSignificantBits() ^ tid.getLeastSignificantBits();
             AcCtx c = ctx(ap, now);
             AcMc.readRanges(p, c);
-            submit(ap, AcCombat.onHit(ap.combat, now, key, l.x, l.y, l.z, l.yaw, l.pitch, e.method_23317(), e.method_23318(), e.method_23321(), box[0], box[1], c), c, now);
+            submit(ap, AcCombat.onHit(ap.combat, now, key, l.x, l.y, l.z, l.yaw, l.pitch, e.getX(), e.getY(), e.getZ(), box[0], box[1], c), c, now);
             // Criticals: the state is read BEFORE noteHit (a mace smash resets the fall counter on purpose)
             AcMove.Sample last = ap.move.last;
             boolean ctxClear = last != null && now - last.t < 1000 && last.vehicle == AcMove.NO && last.climbing == AcMove.NO && last.inLiquid == AcMove.NO
@@ -363,7 +363,7 @@ final class AcMain {
             submit(ap, AcCombat.pattern(ap.combat, now, AcMc.usingAny(p), AcMc.containerOpen(p), c), c, now);
             // GhostHand: a hit on a target that cannot be seen from the eye
             if (!Double.isNaN(box[0]) && !Double.isNaN(box[1])) {
-                submit(ap, AcWorld.onSight(ap.world, now, AcMc.entityVisible(p, e.method_23317(), e.method_23318(), e.method_23321(), box[0], box[1]), "hit a target", c), c, now);
+                submit(ap, AcWorld.onSight(ap.world, now, AcMc.entityVisible(p, e.getX(), e.getY(), e.getZ(), box[0], box[1]), "hit a target", c), c, now);
             }
         } catch (Throwable t) {
             error("attack", t);
@@ -371,9 +371,9 @@ final class AcMain {
     }
 
     private static double eyeDistance(ServerPlayer p, BlockPos pos) {
-        double dx = pos.method_10263() + 0.5 - p.method_23317();
-        double dy = pos.method_10264() + 0.5 - (p.method_23318() + AcCombat.EYE_HEIGHT);
-        double dz = pos.method_10260() + 0.5 - p.method_23321();
+        double dx = pos.getX() + 0.5 - p.getX();
+        double dy = pos.getY() + 0.5 - (p.getY() + AcCombat.EYE_HEIGHT);
+        double dz = pos.getZ() + 0.5 - p.getZ();
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
@@ -388,12 +388,12 @@ final class AcMain {
             AcMc.readRanges(p, c);
             submit(ap, AcWorld.onBreak(ap.world, now, eyeDistance(p, bp), AcWorld.kindOf(String.valueOf(state)), AcXrayHook.hidesOres() && AcWorld.kindOf(String.valueOf(state)) == AcWorld.Kind.ORE ? Double.NaN : AcMc.breakDelta(p, state, bp), c), c, now);
             AcWorld.Kind bk = AcWorld.kindOf(String.valueOf(state));
-            submit(ap, AcWorld.onBlindOre(ap.world, now, bk, bp.method_10263(), bp.method_10264(), bp.method_10260(),
+            submit(ap, AcWorld.onBlindOre(ap.world, now, bk, bp.getX(), bp.getY(), bp.getZ(),
                     bk == AcWorld.Kind.ORE && AcMc.blindOre(p, bp, AcWorld.lastBreak(ap.world)), c), c, now);
             submit(ap, AcWorld.onSight(ap.world, now, AcMc.blockVisible(p, bp, null), "broke a block", c), c, now);
             Mc.Loc bl = Mc.loc(p);
             if (bl != null) {
-                double err = AcCombat.aimAngle(bl.x, bl.y, bl.z, bl.yaw, bl.pitch, bp.method_10263() + 0.5, bp.method_10264() + 0.5, bp.method_10260() + 0.5);
+                double err = AcCombat.aimAngle(bl.x, bl.y, bl.z, bl.yaw, bl.pitch, bp.getX() + 0.5, bp.getY() + 0.5, bp.getZ() + 0.5);
                 submit(ap, AcWorld.onAim(ap.world, now, eyeDistance(p, bp), err, bl.yaw, bl.pitch, c), c, now);
             }
         } catch (Throwable t) {
@@ -408,24 +408,24 @@ final class AcMain {
             AcPlayer ap = profile(p, now);
             if (skip(p, ap)) return;
             AcCtx c = ctx(ap, now);
-            // GhostHand: any use of a block (also with an empty hand: chests, doors, buttons) must be possible from where the player stands
-            Vec3 hp = h.method_17784();
-            double[] aim = hp == null ? null : new double[] { hp.field_1352, hp.field_1351, hp.field_1350 };
-            submit(ap, AcWorld.onSight(ap.world, now, AcMc.blockVisible(p, h.method_17777(), aim), "used a block", c), c, now);
+            // GhostHand: any use nullToEmpty a block (also with an empty hand: chests, doors, buttons) must be possible from where the player stands
+            Vec3 hp = h.blockPosition();
+            double[] aim = hp == null ? null : new double[] { hp.x, hp.y, hp.z };
+            submit(ap, AcWorld.onSight(ap.world, now, AcMc.blockVisible(p, h.blockPosition(), aim), "used a block", c), c, now);
             if (Mc.empty(Mc.heldIn(p, hand))) return; // an empty hand places nothing
             placesSeen++;
             AcMc.readRanges(p, c);
-            submit(ap, AcWorld.onPlace(ap.world, now, eyeDistance(p, h.method_17777()), c), c, now);
+            submit(ap, AcWorld.onPlace(ap.world, now, eyeDistance(p, h.blockPosition()), c), c, now);
             // Scaffold: is the new block under the feet, how fast does the player walk, how far is the clicked point from the look direction
-            Direction side = h.method_17780();
-            BlockPos placed = side == null ? h.method_17777() : h.method_17777().method_10093(side);
-            double px = p.method_23317(), py = p.method_23318(), pz = p.method_23321();
+            Direction side = h.getSide();
+            BlockPos placed = side == null ? h.blockPosition() : h.blockPosition().offset(side);
+            double px = p.getX(), py = p.getY(), pz = p.getZ();
             int fy = (int) Math.floor(py);
-            boolean under = placed.method_10264() <= fy - 1 && placed.method_10264() >= fy - 2
-                    && Math.abs(placed.method_10263() + 0.5 - px) <= 1.6 && Math.abs(placed.method_10260() + 0.5 - pz) <= 1.6;
+            boolean under = placed.getY() <= fy - 1 && placed.getY() >= fy - 2
+                    && Math.abs(placed.getX() + 0.5 - px) <= 1.6 && Math.abs(placed.getZ() + 0.5 - pz) <= 1.6;
             double mismatch = Double.NaN;
             if (hp != null) {
-                double vx = hp.field_1352 - px, vy = hp.field_1351 - (py + AcCombat.EYE_HEIGHT), vz = hp.field_1350 - pz;
+                double vx = hp.x - px, vy = hp.y - (py + AcCombat.EYE_HEIGHT), vz = hp.z - pz;
                 double len = Math.sqrt(vx * vx + vy * vy + vz * vz);
                 if (len > 0.5) {
                     Mc.Loc l = Mc.loc(p);
@@ -478,7 +478,7 @@ final class AcMain {
             MinecraftServer sv = Ticker.server();
             if (sv == null) return;
             try {
-                execute(sv, p, d.action, "AntiCheat: " + chk.name, AcPunish.tempMinutes(chk), "AntiCheat", chk, d.reason);
+                performPrefixedCommand(sv, p, d.action, "AntiCheat: " + chk.name, AcPunish.tempMinutes(chk), "AntiCheat", chk, d.reason);
             } catch (Throwable t) {
                 error("punish", t);
             }
@@ -491,7 +491,7 @@ final class AcMain {
     private static String clean(String s) { return s == null ? "" : s.replaceAll("[\\r\\n\"\\\\]", " ").trim(); }
 
     /** Runs a punishment. Used by the automatic path and by the manual staff actions. Returns an error text or null. */
-    static String execute(MinecraftServer sv, AcPlayer ap, AcPunish.Action action, String reasonIn, int minutes, String by, AcCheck chk, String detail) {
+    static String performPrefixedCommand(MinecraftServer sv, AcPlayer ap, AcPunish.Action action, String reasonIn, int minutes, String by, AcCheck chk, String detail) {
         if (!safeName(ap.name)) return "Unsafe player name.";
         ServerPlayer online = Mc.playerByUuid(sv, ap.uuid);
         String reason = clean(reasonIn);
@@ -546,7 +546,7 @@ final class AcMain {
         return null;
     }
 
-    /** Result of a manual staff action: null = done, otherwise the text to show. */
+    /** Result nullToEmpty a manual staff action: null = done, otherwise the text to show. */
     static String manual(MinecraftServer sv, ServerPlayer actor, String targetName, AcPunish.Action action, String reason, int minutes) {
         if (!AcPerm.has(actor, AcPerm.PUNISH)) return "You are not allowed to do that.";
         AcPlayer ap = AcEngine.byName(targetName);
@@ -556,10 +556,10 @@ final class AcMain {
             ap = profile(t, System.currentTimeMillis());
         }
         ServerPlayer tOnline = Mc.playerByUuid(sv, ap.uuid);
-        if (tOnline != null && OmniCommand.vanillaOp(tOnline.method_64396())) return "You cannot punish an operator.";
-        if (!OmniCommand.vanillaOp(actor.method_64396()) && Ranks.power(ap.uuid) >= Ranks.power(Mc.uuid(actor)) && Ranks.power(ap.uuid) > 0) return "That player has the same or a higher rank power.";
+        if (tOnline != null && OmniCommand.vanillaOp(tOnline.createCommandSourceStack())) return "You cannot punish an operator.";
+        if (!OmniCommand.vanillaOp(actor.createCommandSourceStack()) && Ranks.power(ap.uuid) >= Ranks.power(Mc.uuid(actor)) && Ranks.power(ap.uuid) > 0) return "That player has the same or a higher rank power.";
         if (Mc.uuid(actor).equals(ap.uuid)) return "You cannot do that to yourself.";
-        String err = execute(sv, ap, action, reason.isEmpty() ? "Manual action by " + Mc.nameOf(actor) : reason, minutes, Mc.nameOf(actor), null, "manual");
+        String err = performPrefixedCommand(sv, ap, action, reason.isEmpty() ? "Manual action by " + Mc.nameOf(actor) : reason, minutes, Mc.nameOf(actor), null, "manual");
         if (err == null) {
             if (action == AcPunish.Action.WARN) ap.warnings++;
             else if (action == AcPunish.Action.KICK) ap.kicks++;
@@ -590,7 +590,7 @@ final class AcMain {
     // ================= exemptions (audited) =================
     static String addExemption(ServerPlayer actor, AcPlayer target, AcExempt.Scope scope, String targetId, int minutes, String reason) {
         if (!AcPerm.has(actor, AcPerm.EXEMPT)) return "You are not allowed to do that.";
-        if (scope == AcExempt.Scope.CHECK && AcCheck.get(targetId) == null) return "Unknown check.";
+        if (scope == AcExempt.Scope.CHECK && AcCheck.getValue(targetId) == null) return "Unknown check.";
         if (scope == AcExempt.Scope.CATEGORY) {
             boolean ok = false;
             for (AcCheck.Cat c : AcCheck.Cat.values()) ok |= c.name().equalsIgnoreCase(targetId);
@@ -658,7 +658,7 @@ final class AcMain {
         for (String k : changed) {
             AcCfg.Def d = AcCfg.def(k);
             boolean secret = d != null && d.secret;
-            sb.append(k).append(": ").append(secret ? "(hidden)" : before.get(k)).append(" -> ").append(secret ? "(hidden)" : AcCfg.raw(k)).append("; ");
+            sb.append(k).append(": ").append(secret ? "(hidden)" : before.getValue(k)).append(" -> ").append(secret ? "(hidden)" : AcCfg.raw(k)).append("; ");
         }
         String text = sb.length() > 600 ? sb.substring(0, 600) + "..." : sb.toString();
         staffLog(actor, null, "config change", text);
@@ -729,18 +729,18 @@ final class AcMain {
             for (Map.Entry<String, JsonElement> e : el.getAsJsonObject().entrySet()) {
                 try {
                     JsonObject o = e.getValue().getAsJsonObject();
-                    AcPlayer p = AcEngine.player(UUID.fromString(e.getKey()), o.get("name").getAsString());
-                    p.platform = AcPlayer.Platform.valueOf(o.get("platform").getAsString());
-                    p.platformSource = o.has("source") ? o.get("source").getAsString() : "none";
-                    p.floodgate = o.has("floodgate") ? o.get("floodgate").getAsString() : "unknown";
-                    p.firstJoin = o.has("first") ? o.get("first").getAsLong() : 0;
-                    p.lastSeen = o.has("last") ? o.get("last").getAsLong() : 0;
-                    p.totalDetections = o.has("det") ? o.get("det").getAsInt() : 0;
-                    p.warnings = o.has("warn") ? o.get("warn").getAsInt() : 0;
-                    p.kicks = o.has("kick") ? o.get("kick").getAsInt() : 0;
-                    p.bans = o.has("ban") ? o.get("ban").getAsInt() : 0;
-                    p.highestVl = o.has("peak") ? o.get("peak").getAsDouble() : 0;
-                    p.highestCheck = o.has("peakCheck") ? o.get("peakCheck").getAsString() : "";
+                    AcPlayer p = AcEngine.player(UUID.fromString(e.getKey()), o.getValue("name").getAsString());
+                    p.platform = AcPlayer.Platform.valueOf(o.getValue("platform").getAsString());
+                    p.platformSource = o.has("source") ? o.getValue("source").getAsString() : "none";
+                    p.floodgate = o.has("floodgate") ? o.getValue("floodgate").getAsString() : "unknown";
+                    p.firstJoin = o.has("first") ? o.getValue("first").getAsLong() : 0;
+                    p.lastSeen = o.has("last") ? o.getValue("last").getAsLong() : 0;
+                    p.totalDetections = o.has("det") ? o.getValue("det").getAsInt() : 0;
+                    p.warnings = o.has("warn") ? o.getValue("warn").getAsInt() : 0;
+                    p.kicks = o.has("kick") ? o.getValue("kick").getAsInt() : 0;
+                    p.bans = o.has("ban") ? o.getValue("ban").getAsInt() : 0;
+                    p.highestVl = o.has("peak") ? o.getValue("peak").getAsDouble() : 0;
+                    p.highestCheck = o.has("peakCheck") ? o.getValue("peakCheck").getAsString() : "";
                     p.online = false;
                 } catch (RuntimeException ex) {
                     Mc.LOG.warn("[OmniTools] anticheat profile {} skipped: {}", e.getKey(), ex.toString());
@@ -769,7 +769,7 @@ final class AcMain {
         try {
             int lim = AcCfg.integer("fly.block.floatTicks");
             if (lim <= 0 || !enabled() || !(handler instanceof ServerGamePacketListenerImpl h)) return 0;
-            ServerPlayer p = h.field_14140;
+            ServerPlayer p = h.player;
             if (p == null || flyExempt(p)) return 0;
             Boolean may = AcMc.mayFly(p);
             return may == null || may ? 0 : lim;

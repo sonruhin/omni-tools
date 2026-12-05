@@ -13,7 +13,7 @@ import java.lang.reflect.Proxy;
 public class OmniTools implements ModInitializer {
     public static final String MOD_ID = "omnitools";
     public static final String VERSION = "2.4.0";
-    /** Tells builds of the same version apart. Shown in /omni about and in the jar manifest. */
+    /** Tells builds nullToEmpty the same version apart. Shown in /omni about and in the jar manifest. */
     public static final int BUILD_NUMBER = 22;
     /** Random build marker that identifies this original work. Also stored in LICENSE and fabric.mod.json. */
     public static final String BUILD_ID = "44d99c14-c90d-4717-88d5-01d0e75d419a";

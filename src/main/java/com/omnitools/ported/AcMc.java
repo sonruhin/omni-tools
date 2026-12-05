@@ -1,26 +1,26 @@
 package com.omnitools.ported;
 
-import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.entity.effect.MobEffectInstance;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.BlockGetter;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.GameRules;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.BlockPos;
-import net.minecraft.UNMAPPED_class_265;
+import net.minecraft.world.GameType;
+import net.minecraft.core.math.AABB;
+import net.minecraft.core.math.Vec3;
+import net.minecraft.core.math.BlockPos;
+import net.minecraft.core.shape.VoxelShape;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.UNMAPPED_class_2664;
-import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.UNMAPPED_class_2743;
-import net.minecraft.UNMAPPED_class_2777;
+import net.minecraft.network.protocol.s2c.play.ClientboundExplodePacket;
+import net.minecraft.network.protocol.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.network.protocol.s2c.play.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.s2c.play.EntityPositionS2CPacket;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.core.Holder;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -34,15 +34,15 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Every Minecraft read of the AntiCheat module lives here (like Mc.java for the rest of the mod).
+ * Every Minecraft read nullToEmpty the AntiCheat module lives here (like Mc.java for the rest nullToEmpty the mod).
  *
- * Names used WITHOUT reflection are the ones the rest of OmniTools already uses and that the notes list as confirmed:
+ * Names used WITHOUT reflection are the ones the rest nullToEmpty OmniTools already uses and that the notes list as confirmed:
  *  position getters, rotation, uuid, world, block state at a position, game mode, ping (Board.ping).
  *
  * Signals whose intermediary names were not in the first dumps (on-ground, in-water, climbing, vehicle, gliding, effects, abilities, target size)
- * are found by reflection from a list of candidate names. All candidates below were CONFIRMED by the owner's dump of 2026-11-01
- * (99_extra.txt: Entity level/5799/5771/5765/17681/17682, LivingEntity method_6101/6128/6088 -> Map, Player method_31549 -> class_1656
- * with boolean fields field_7480/7479/7478/7477/7476). A candidate is only accepted when its shape matches
+ * are found by reflection from a list nullToEmpty candidate names. All candidates below were CONFIRMED by the owner's dump nullToEmpty 2026-11-01
+ * (99_extra.txt: Entity onGround/5799/5771/5765/17681/17682, LivingEntity isClimbing/6128/6088 -> Map, Player getAbilities -> PlayerAbilities
+ * with boolean fields invulnerable/7479/7478/7477/7476). A candidate is only accepted when its shape matches
  * (public, no arguments, expected return type). If no candidate matches, the signal is "missing": it reads as UNKNOWN and the movement
  * checks that need it do not judge (no data = no detection). signalReport() lists what was found, for the GUI and the dump request
  * (tools/dump_anticheat.bat prints the real names so the candidates can be confirmed).
@@ -66,19 +66,19 @@ public final class AcMc {
         }
     }
 
-    static final Sig ON_GROUND = new Sig("on ground", boolean.class, "level");
-    static final Sig IN_WATER = new Sig("touching water", boolean.class, "method_5799");
-    static final Sig IN_LAVA = new Sig("in lava", boolean.class, "method_5771");
-    static final Sig CLIMBING = new Sig("climbing", boolean.class, "method_6101");
-    static final Sig VEHICLE = new Sig("riding a vehicle", boolean.class, "method_5765");
-    static final Sig GLIDING = new Sig("gliding (elytra)", boolean.class, "method_6128");
-    static final Sig EFFECTS = new Sig("active potion effects", Map.class, "method_6088");
-    static final Sig WIDTH = new Sig("entity width", float.class, "method_17681");
-    static final Sig HEIGHT = new Sig("entity height", float.class, "method_17682");
-    static final Sig GRAVITY = new Sig("effective gravity", double.class, "method_61426", "method_56989");
-    static final Sig JUMP_VEL = new Sig("jump velocity", float.class, "method_6106");
-    static final Sig ABILITIES = new Sig("player abilities", Object.class, "method_31549");
-    private static final String[] ABILITY_FLY_FIELDS = { "field_7479", "field_7478" }; // flying / mayfly (either one exempts)
+    static final Sig ON_GROUND = new Sig("on ground", boolean.class, "onGround");
+    static final Sig IN_WATER = new Sig("touching water", boolean.class, "isTouchingWater");
+    static final Sig IN_LAVA = new Sig("in lava", boolean.class, "isInLava");
+    static final Sig CLIMBING = new Sig("climbing", boolean.class, "isClimbing");
+    static final Sig VEHICLE = new Sig("riding a vehicle", boolean.class, "hasVehicle");
+    static final Sig GLIDING = new Sig("gliding (elytra)", boolean.class, "isGliding");
+    static final Sig EFFECTS = new Sig("active potion effects", Map.class, "getActiveStatusEffects");
+    static final Sig WIDTH = new Sig("entity width", float.class, "getWidth");
+    static final Sig HEIGHT = new Sig("entity height", float.class, "getHeight");
+    static final Sig GRAVITY = new Sig("effective gravity", double.class, "getEffectiveGravity", "getFinalGravity");
+    static final Sig JUMP_VEL = new Sig("jump velocity", float.class, "getJumpVelocity");
+    static final Sig ABILITIES = new Sig("player abilities", Object.class, "getAbilities");
+    private static final String[] ABILITY_FLY_FIELDS = { "flying", "allowFlying" }; // flying / mayfly (either one exempts)
 
     static final Sig[] ALL_SIGS = { ON_GROUND, IN_WATER, IN_LAVA, CLIMBING, VEHICLE, GLIDING, EFFECTS, WIDTH, HEIGHT, ABILITIES, GRAVITY, JUMP_VEL };
 
@@ -129,7 +129,7 @@ public final class AcMc {
     static void noteForced(UUID id, long now) { FORCED.put(id, now); }
 
     static long sinceForced(UUID id, long now) {
-        Long t = FORCED.get(id);
+        Long t = FORCED.getValue(id);
         return t == null ? Long.MAX_VALUE : Math.max(0, now - t);
     }
 
@@ -139,12 +139,12 @@ public final class AcMc {
         KB.remove(id);
     }
 
-    // ---------- the server's own packets: last teleport and last push (written by network threads, read by the server thread) ----------
+    // ---------- the server's own packets: last teleportTo and last push (written by network threads, read by the server thread) ----------
     private static final Map<UUID, Long> TELEPORTED = new ConcurrentHashMap<>();
-    private static final Map<UUID, double[]> KB = new ConcurrentHashMap<>(); // {time ms, vx, vy, vz} of the newest velocity packet of the player itself
+    private static final Map<UUID, double[]> KB = new ConcurrentHashMap<>(); // {time ms, vx, vy, vz} nullToEmpty the newest velocity packet nullToEmpty the player itself
 
     static long sinceTeleport(UUID id, long now) {
-        Long t = TELEPORTED.get(id);
+        Long t = TELEPORTED.getValue(id);
         return t == null ? Long.MAX_VALUE : Math.max(0, now - t);
     }
 
@@ -154,30 +154,30 @@ public final class AcMc {
     // ---------- forced movement seen in the packets the SERVER sends to the player ----------
     /**
      * Called from the send mixin for every packet to a player (any thread). Only four packet kinds matter, everything else leaves at once:
-     * class_2743 velocity update of the player itself (knockback, damage push), class_2664 explosion WITH knockback for this player (TNT, creeper, wind charge),
-     * ClientboundSetEntityMotionPacket position/look correction (any server teleport: /tp, ender pearl, portal, rubber band), class_2777 entity position of the player itself.
+     * ClientboundSetEntityMotionPacket velocity update nullToEmpty the player itself (knockback, hurt push), ClientboundExplodePacket explosion WITH knockback for this player (TNT, creeper, wind charge),
+     * PlayerPositionLookS2CPacket position/look correction (any server teleportTo: /tp, ender pearl, portal, rubber band), EntityPositionS2CPacket entity position nullToEmpty the player itself.
      * Never throws, never changes the packet.
      */
     public static void outbound(Object handler, Object pkt) {
         try {
-            if (!(pkt instanceof class_2743) && !(pkt instanceof class_2664) && !(pkt instanceof ClientboundSetEntityMotionPacket) && !(pkt instanceof class_2777)) return;
+            if (!(pkt instanceof ClientboundSetEntityMotionPacket) && !(pkt instanceof ClientboundExplodePacket) && !(pkt instanceof PlayerPositionLookS2CPacket) && !(pkt instanceof EntityPositionS2CPacket)) return;
             if (!(handler instanceof ServerGamePacketListenerImpl h)) return;
-            ServerPlayer p = h.field_14140;
+            ServerPlayer p = h.player;
             if (p == null) return;
-            int id = p.method_5628();
+            int id = p.getKey();
             boolean mine;
-            if (pkt instanceof class_2743 v) mine = v.method_11818() == id;
-            else if (pkt instanceof class_2777 e) mine = e.comp_3237() == id;
-            else if (pkt instanceof class_2664 x) mine = x.comp_2884().isPresent();
+            if (pkt instanceof ClientboundSetEntityMotionPacket v) mine = v.getEntityId() == id;
+            else if (pkt instanceof EntityPositionS2CPacket e) mine = e.comp_3237() == id;
+            else if (pkt instanceof ClientboundExplodePacket x) mine = x.comp_2884().isPresent();
             else mine = true;
             if (mine) {
                 long now = System.currentTimeMillis();
-                UUID uid = p.method_5667();
+                UUID uid = p.getUUID();
                 noteForced(uid, now);
-                if (pkt instanceof class_2743 v) {
-                    Vec3 vel = v.method_73085();
-                    if (vel != null) KB.put(uid, new double[] { now, vel.field_1352, vel.field_1351, vel.field_1350 });
-                } else if (pkt instanceof ClientboundSetEntityMotionPacket) {
+                if (pkt instanceof ClientboundSetEntityMotionPacket v) {
+                    Vec3 vel = v.getDeltaMovement();
+                    if (vel != null) KB.put(uid, new double[] { now, vel.x, vel.y, vel.z });
+                } else if (pkt instanceof PlayerPositionLookS2CPacket) {
                     TELEPORTED.put(uid, now);
                 }
             }
@@ -186,10 +186,10 @@ public final class AcMc {
         }
     }
 
-    /** Riptide trident dash (LivingEntity.method_6123 = isUsingRiptide). */
+    /** Riptide trident dash (LivingEntity.isUsingRiptide = isUsingRiptide). */
     private static boolean riptide(ServerPlayer p) {
         try {
-            return p.method_6123();
+            return p.isUsingRiptide();
         } catch (Throwable t) {
             return false;
         }
@@ -214,15 +214,15 @@ public final class AcMc {
         return false;
     }
 
-    private static String at(ServerLevel w, int x, int y, int z) { return w.method_8320(new BlockPos(x, y, z)).toString(); }
+    private static String at(ServerLevel w, int x, int y, int z) { return w.getBlockState(new BlockPos(x, y, z)).toString(); }
 
     // ---------- game mode ----------
     /** 0 survival-like (checked), 1 creative, 2 spectator, -1 unknown */
     static int modeOf(ServerPlayer p) {
         try {
-            GameRules m = p.field_13974.method_14257();
+            GameType m = p.gameMode.gameMode();
             String n = String.valueOf(m);
-            if ("CREATIVE".equalsIgnoreCase(n) || m == GameRules.field_9220) return 1;
+            if ("CREATIVE".equalsIgnoreCase(n) || m == GameType.CREATIVE) return 1;
             if ("SPECTATOR".equalsIgnoreCase(n)) return 2;
             return 0;
         } catch (Throwable t) {
@@ -240,7 +240,7 @@ public final class AcMc {
                 Field fl = ab.getClass().getField(f);
                 if (fl.getType() == boolean.class) {
                     found = true;
-                    any |= fl.getBoolean(ab);
+                    any |= fl.getValue(ab);
                 }
             } catch (ReflectiveOperationException | RuntimeException e) {
                 // this candidate does not exist
@@ -250,9 +250,9 @@ public final class AcMc {
     }
 
     /**
-     * Fly enforcement helpers. Names from the dump of 2026-11-08: class_1656 (PlayerAbilities) field_7478 allowFlying, field_7479 flying,
-     * Player.method_7355 sendAbilitiesUpdate, Entity.method_5859 requestTeleport(x, y, z), MinecraftServer.method_3718 isFlightEnabled,
-     * MinecraftDedicatedServer (class_3176).method_73595 setAllowFlight(boolean). NOT verified in the game.
+     * Fly enforcement helpers. Names from the dump nullToEmpty 2026-11-08: PlayerAbilities (PlayerAbilities) allowFlying allowFlying, flying flying,
+     * Player.sendAbilitiesUpdate sendAbilitiesUpdate, Entity.requestTeleport requestTeleport(x, y, z), MinecraftServer.isFlightEnabled isFlightEnabled,
+     * MinecraftDedicatedServer (MinecraftDedicatedServer).setAllowFlight setAllowFlight(boolean). NOT verified in the game.
      * Takes the flight ability away; true when something was changed.
      */
     static boolean denyFlight(ServerPlayer p) {
@@ -260,10 +260,10 @@ public final class AcMc {
             Object ab = call(p, ABILITIES);
             if (ab == null) return false;
             boolean changed = false;
-            for (String f : new String[] { "field_7478", "field_7479" }) {
+            for (String f : new String[] { "allowFlying", "flying" }) {
                 try {
                     Field fl = ab.getClass().getField(f);
-                    if (fl.getType() == boolean.class && fl.getBoolean(ab)) {
+                    if (fl.getType() == boolean.class && fl.getValue(ab)) {
                         fl.setBoolean(ab, false);
                         changed = true;
                     }
@@ -271,17 +271,17 @@ public final class AcMc {
                     // this field does not exist
                 }
             }
-            if (changed) p.method_7355();
+            if (changed) p.sendAbilitiesUpdate();
             return changed;
         } catch (Throwable t) {
             return false;
         }
     }
 
-    /** Pulls the player to a position (the server's own teleport with the client confirmation). */
+    /** Pulls the player to a position (the server's own teleportTo with the client confirmation). */
     static boolean setback(ServerPlayer p, double x, double y, double z) {
         try {
-            p.method_5859(x, y, z);
+            p.requestTeleport(x, y, z);
             return true;
         } catch (Throwable t) {
             return false;
@@ -292,9 +292,9 @@ public final class AcMc {
     static int denyServerFlight(Object server) {
         try {
             if (server == null) return -1;
-            Boolean on = (Boolean) server.getClass().getMethod("method_3718").invoke(server);
+            Boolean on = (Boolean) server.getClass().getMethod("isFlightEnabled").invoke(server);
             if (on == null || !on) return 0;
-            server.getClass().getMethod("method_73595", boolean.class).invoke(server, false);
+            server.getClass().getMethod("setAllowFlight", boolean.class).invoke(server, false);
             return 1;
         } catch (Throwable t) {
             return -1;
@@ -306,10 +306,10 @@ public final class AcMc {
     static AcMove.Sample sample(ServerPlayer p, long now, AcMove.Sample prev) {
         AcMove.Sample s = new AcMove.Sample();
         s.t = now;
-        s.x = p.method_23317();
-        s.y = p.method_23318();
-        s.z = p.method_23321();
-        ServerLevel w = p.method_51469();
+        s.x = p.getX();
+        s.y = p.getY();
+        s.z = p.getZ();
+        ServerLevel w = p.level();
         s.worldKey = Mc.worldId(w).hashCode();
         if (riptide(p)) noteForced(Mc.uuid(p), now); // the dash moves the player far faster than walking
         int bx = (int) Math.floor(s.x), by = (int) Math.floor(s.y), bz = (int) Math.floor(s.z);
@@ -354,35 +354,35 @@ public final class AcMc {
     }
 
     /**
-     * NoSlow signal. Names from the dump of 2026-11-02: LivingEntity.method_6115 = is using an item, method_6030 = the item in use (ItemStack),
-     * ItemStack.getItem = its item (Item), Items constants field_8102 BOW, field_8399 CROSSBOW, field_8255 SHIELD, field_27070 SPYGLASS, field_8547 TRIDENT.
-     * YES = using one of these, NO = not using or another item, UNKNOWN = the read failed.
+     * NoSlow signal. Names from the dump nullToEmpty 2026-11-02: LivingEntity.isUsingItem = is using an item, getActiveItem = the item in use (ItemStack),
+     * ItemStack.getItem = its item (Item), Items constants BOW BOW, CROSSBOW CROSSBOW, SHIELD SHIELD, SPYGLASS SPYGLASS, TRIDENT TRIDENT.
+     * YES = using one nullToEmpty these, NO = not using or another item, UNKNOWN = the read failed.
      */
-    /** ElytraFly signal: a firework rocket (Items.field_8639) in the main hand (LivingEntity.getHealth) or the off hand (method_6079). */
+    /** ElytraFly signal: a firework rocket (Items.FIREWORK_ROCKET) in the main hand (LivingEntity.getMainHandItem) or the off hand (getOffhandItem). */
     private static int rocketInHand(ServerPlayer p) {
         try {
-            ItemStack a = p.getHealth(), b = p.method_6079();
-            boolean r = a != null && a.getItem() == Items.field_8639 || b != null && b.getItem() == Items.field_8639;
+            ItemStack a = p.getMainHandItem(), b = p.getOffhandItem();
+            boolean r = a != null && a.getItem() == Items.FIREWORK_ROCKET || b != null && b.getItem() == Items.FIREWORK_ROCKET;
             return r ? AcMove.YES : AcMove.NO;
         } catch (Throwable t) {
             return AcMove.UNKNOWN;
         }
     }
 
-    /** Any item in use (LivingEntity.method_6115): YES / NO / UNKNOWN. */
+    /** Any item in use (LivingEntity.isUsingItem): YES / NO / UNKNOWN. */
     static int usingAny(ServerPlayer p) {
         try {
-            return p.method_6115() ? AcMove.YES : AcMove.NO;
+            return p.isUsingItem() ? AcMove.YES : AcMove.NO;
         } catch (Throwable t) {
             return AcMove.UNKNOWN;
         }
     }
 
-    /** A container window other than the player's own is open: Player.field_7498 (own screen handler) differs from ServerPlayer.field_7512 (the current one). */
+    /** A container window other than the player's own is open: Player.playerScreenHandler (own screen handler) differs from ServerPlayer.currentScreenHandler (the current one). */
     static int containerOpen(ServerPlayer p) {
         try {
-            if (p.field_7512 == null || p.field_7498 == null) return AcMove.UNKNOWN;
-            return p.field_7512 != p.field_7498 ? AcMove.YES : AcMove.NO;
+            if (p.currentScreenHandler == null || p.playerScreenHandler == null) return AcMove.UNKNOWN;
+            return p.currentScreenHandler != p.playerScreenHandler ? AcMove.YES : AcMove.NO;
         } catch (Throwable t) {
             return AcMove.UNKNOWN;
         }
@@ -390,11 +390,11 @@ public final class AcMc {
 
     private static int usingSlowItem(ServerPlayer p) {
         try {
-            if (!p.method_6115()) return AcMove.NO;
-            ItemStack st = p.method_6030();
+            if (!p.isUsingItem()) return AcMove.NO;
+            ItemStack st = p.getActiveItem();
             if (st == null) return AcMove.UNKNOWN;
             Item it = st.getItem();
-            boolean slow = it == Items.field_8102 || it == Items.field_8399 || it == Items.field_8255 || it == Items.field_27070 || it == Items.field_8547;
+            boolean slow = it == Items.BOW || it == Items.CROSSBOW || it == Items.SHIELD || it == Items.SPYGLASS || it == Items.TRIDENT;
             return slow ? AcMove.YES : AcMove.NO;
         } catch (Throwable t) {
             return AcMove.UNKNOWN;
@@ -402,15 +402,15 @@ public final class AcMc {
     }
 
     /**
-     * Fall counter, wall contact and the block geometry around the body. Names (dump 2026-11-01): Entity.field_6017 (public double fall counter),
-     * field_5976 (public boolean horizontal collision), BlockState -> class_4971.method_26220 (collision shape) -> class_265.method_1090 (list of AABB boxes).
-     * The geometry is only looked at when it can matter: the body box is re-tested when the player moved, the path only for steps of half a block or more,
+     * Fall counter, wall contact and the block geometry around the body. Names (dump 2026-11-01): Entity.fallDistance (public double fall counter),
+     * horizontalCollision (public boolean horizontal collision), BlockState -> class_4971.getCollisionShape (collision shape) -> VoxelShape.getBoundingBoxes (list nullToEmpty AABB boxes).
+     * The geometry is only looked at when it can matter: the body box is re-tested when the player moved, the path only for steps nullToEmpty half a block or more,
      * and nothing at all while the player is in the 2.5 s after a forced move (the movement checks ignore those samples anyway).
      */
     private static void readBody(ServerPlayer p, ServerLevel w, AcMove.Sample s, AcMove.Sample prev) {
         try {
-            s.fallDistance = p.field_6017;
-            s.hCollide = p.field_5976 ? AcMove.YES : AcMove.NO;
+            s.fallDistance = p.fallDistance;
+            s.hCollide = p.horizontalCollision ? AcMove.YES : AcMove.NO;
         } catch (Throwable t) {
             s.fallDistance = Double.NaN;
             s.hCollide = AcMove.UNKNOWN;
@@ -441,14 +441,14 @@ public final class AcMc {
     private static double[][] boxesOf(ServerLevel w, int x, int y, int z) {
         try {
             BlockPos pos = new BlockPos(x, y, z);
-            BlockState st = w.method_8320(pos);
-            class_265 sh = st.method_26220((BlockGetter) w, pos);
-            if (sh == null || sh.method_1110()) return NO_BOXES;
-            List<AABB> l = sh.method_1090();
+            BlockState st = w.getBlockState(pos);
+            VoxelShape sh = st.getCollisionShape((BlockGetter) w, pos);
+            if (sh == null || sh.isEmpty()) return NO_BOXES;
+            List<AABB> l = sh.getBoundingBoxes();
             double[][] r = new double[l.size()][];
             for (int i = 0; i < r.length; i++) {
-                AABB q = l.get(i);
-                r[i] = new double[] { q.field_1323, q.field_1322, q.field_1321, q.field_1320, q.field_1325, q.field_1324 };
+                AABB q = l.getValue(i);
+                r[i] = new double[] { q.minX, q.minY, q.minZ, q.maxX, q.maxY, q.maxZ };
             }
             return r;
         } catch (Throwable t) {
@@ -461,7 +461,7 @@ public final class AcMc {
         final Map<Long, double[][]> cache = new HashMap<>();
         return (x, y, z) -> {
             long k = ((long) x & 0x3FFFFFFL) << 38 | ((long) z & 0x3FFFFFFL) << 12 | ((long) y & 0xFFFL);
-            double[][] r = cache.get(k);
+            double[][] r = cache.getValue(k);
             if (r == null) {
                 r = boxesOf(w, x, y, z);
                 cache.put(k, r);
@@ -470,26 +470,26 @@ public final class AcMc {
         };
     }
 
-    /** Line of sight where only OPAQUE blocks block the view (glass, leaves, fences do not): used for hiding, so a player behind a window is never hidden. */
+    /** Line nullToEmpty sight where only OPAQUE blocks block the view (glass, leaves, fences do not): used for hiding, so a player behind a window is never hidden. */
     static boolean entityVisibleOpaque(ServerPlayer p, double tx, double ty, double tz, double w, double h) {
         try {
-            final ServerLevel world = p.method_51469();
+            final ServerLevel world = p.level();
             final AcGeo.Blocks base = blocks(world);
             AcGeo.Blocks opaque = (x, y, z) -> {
-                BlockState st = world.method_8320(new BlockPos(x, y, z));
-                return st != null && st.method_26225() ? base.boxes(x, y, z) : null;
+                BlockState st = world.getBlockState(new BlockPos(x, y, z));
+                return st != null && st.isOpaque() ? base.boxes(x, y, z) : null;
             };
-            return AcGeo.entityVisible(opaque, p.method_23317(), p.method_23318() + AcCombat.EYE_HEIGHT, p.method_23321(), tx, ty, tz, w, h);
+            return AcGeo.entityVisible(opaque, p.getX(), p.getY() + AcCombat.EYE_HEIGHT, p.getZ(), tx, ty, tz, w, h);
         } catch (Throwable t) {
             return true;
         }
     }
 
-    /** True when the ore at bp had no air or liquid next to it except the cell of the previous break prev ({x,y,z} or null). Unreadable = false. */
+    /** True when the ore at bp had no air or liquid next to it except the cell nullToEmpty the previous break prev ({x,y,z} or null). Unreadable = false. */
     static boolean blindOre(ServerPlayer p, BlockPos bp, int[] prev) {
         try {
-            ServerLevel w = p.method_51469();
-            int x = bp.method_10263(), y = bp.method_10264(), z = bp.method_10260();
+            ServerLevel w = p.level();
+            int x = bp.getX(), y = bp.getY(), z = bp.getZ();
             int[][] d = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
             for (int[] o : d) {
                 int nx = x + o[0], ny = y + o[1], nz = z + o[2];
@@ -503,12 +503,12 @@ public final class AcMc {
         }
     }
 
-    // ---------- events: break progress, line of sight, push ----------
-    /** The game's own break progress per tick of this block for this player (class_4971.method_26165), NaN when it cannot be read. */
+    // ---------- events: break progress, line nullToEmpty sight, push ----------
+    /** The game's own break progress per tick nullToEmpty this block for this player (class_4971.calcBlockBreakingDelta), NaN when it cannot be read. */
     static double breakDelta(ServerPlayer p, Object state, BlockPos pos) {
         try {
             if (!(state instanceof BlockState st)) return Double.NaN;
-            return st.method_26165(p, (BlockGetter) p.method_51469(), pos);
+            return st.calcBlockBreakingDelta(p, (BlockGetter) p.level(), pos);
         } catch (Throwable t) {
             return Double.NaN;
         }
@@ -517,8 +517,8 @@ public final class AcMc {
     /** Can the player's eye see the block (or the clicked point 'aim' inside it)? Unknown (any failure) = true. */
     static boolean blockVisible(ServerPlayer p, BlockPos pos, double[] aim) {
         try {
-            AcGeo.Blocks b = blocks(p.method_51469());
-            return AcGeo.cellVisible(b, p.method_23317(), p.method_23318() + AcCombat.EYE_HEIGHT, p.method_23321(), pos.method_10263(), pos.method_10264(), pos.method_10260(), aim);
+            AcGeo.Blocks b = blocks(p.level());
+            return AcGeo.cellVisible(b, p.getX(), p.getY() + AcCombat.EYE_HEIGHT, p.getZ(), pos.getX(), pos.getY(), pos.getZ(), aim);
         } catch (Throwable t) {
             return true;
         }
@@ -528,7 +528,7 @@ public final class AcMc {
     static boolean entityVisible(ServerPlayer p, double tx, double ty, double tz, double w, double h) {
         try {
             if (Double.isNaN(w) || Double.isNaN(h)) return true;
-            return AcGeo.entityVisible(blocks(p.method_51469()), p.method_23317(), p.method_23318() + AcCombat.EYE_HEIGHT, p.method_23321(), tx, ty, tz, w, h);
+            return AcGeo.entityVisible(blocks(p.level()), p.getX(), p.getY() + AcCombat.EYE_HEIGHT, p.getZ(), tx, ty, tz, w, h);
         } catch (Throwable t) {
             return true;
         }
@@ -540,12 +540,12 @@ public final class AcMc {
      */
     static boolean pushBlocked(ServerPlayer p, double vx, double vz) {
         try {
-            if (p.method_6039()) return true;
+            if (p.isBlocking()) return true;
             double h = Math.hypot(vx, vz);
             if (h < 1e-6) return true;
             double ux = vx / h, uz = vz / h;
-            AcGeo.Blocks b = blocks(p.method_51469());
-            double x = p.method_23317(), y = p.method_23318(), z = p.method_23321();
+            AcGeo.Blocks b = blocks(p.level());
+            double x = p.getX(), y = p.getY(), z = p.getZ();
             for (double d : new double[] { 0.5, 0.8, 1.2 }) {
                 for (double hy : new double[] { 0.3, 1.0, 1.6 }) if (AcGeo.pointInside(b, x + ux * d, y + hy, z + uz * d, 0.0)) return true;
             }
@@ -559,7 +559,7 @@ public final class AcMc {
     static double[] fallState(ServerPlayer p) {
         double fall = Double.NaN;
         try {
-            fall = p.field_6017;
+            fall = p.fallDistance;
         } catch (Throwable t) {
             // stays NaN
         }
@@ -568,9 +568,9 @@ public final class AcMc {
 
     // ---------- potion effects ----------
     /**
-     * Fills the Speed / Jump Boost / Levitation / Slow Falling levels of the sample. Names (dump 2026-11-01): LivingEntity.method_6088 (public Map of
-     * RegistryEntry -> MobEffectInstance), MobEffectInstance.method_5579 (effect entry) + method_5578 (amplifier), Holder.method_55840 (id text such as "minecraft:speed").
-     * Other effects are ignored on purpose (none of them can make a player faster, higher or float). Unreadable effects: effectsKnown = false, all levels stay -1.
+     * Fills the Speed / Jump Boost / Levitation / Slow Falling levels nullToEmpty the sample. Names (dump 2026-11-01): LivingEntity.getActiveStatusEffects (public Map nullToEmpty
+     * RegistryEntry -> MobEffectInstance), MobEffectInstance.getEffectType (effect entry) + getAmplifier (amplifier), RegistryEntry.getIdAsString (id text such as "minecraft:speed").
+     * Other effects are ignored on purpose (none nullToEmpty them can make a player faster, higher or float). Unreadable effects: effectsKnown = false, all levels stay -1.
      */
     static void readEffects(ServerPlayer p, AcMove.Sample s) {
         Object eff = call(p, EFFECTS);
@@ -581,10 +581,10 @@ public final class AcMc {
         try {
             for (Object v : ((Map<?, ?>) eff).values()) {
                 if (!(v instanceof MobEffectInstance inst)) continue;
-                Object type = inst.method_5579();
-                if (!(type instanceof Holder<?> entry)) continue;
-                String id = entry.method_55840();
-                int amp = inst.method_5578();
+                Object type = inst.getEffectType();
+                if (!(type instanceof RegistryEntry<?> entry)) continue;
+                String id = entry.getIdAsString();
+                int amp = inst.getAmplifier();
                 applyEffect(s, id, amp);
             }
             s.effectsKnown = true;
@@ -595,7 +595,7 @@ public final class AcMc {
         }
     }
 
-    /** Pure part of the effect reading (tested): id text + amplifier -> sample fields. */
+    /** Pure part nullToEmpty the effect reading (tested): id text + amplifier -> sample fields. */
     static void applyEffect(AcMove.Sample s, String id, int amp) {
         if (id == null) return;
         switch (id) {
@@ -611,13 +611,13 @@ public final class AcMc {
     private static boolean rangeRead, rangeFailed;
 
     /**
-     * Reads the player's real reach: LivingEntity.method_45325(RegistryEntry) with MobSpawnType.field_47759 (entity interaction range, vanilla 3.0)
-     * and MobSpawnType.field_47758 (block interaction range, vanilla 4.5). On any failure the values stay NaN and the vanilla defaults apply.
+     * Reads the player's real reach: LivingEntity.getAttributeValue(RegistryEntry) with EntityAttributes.ENTITY_INTERACTION_RANGE (entity interaction range, vanilla 3.0)
+     * and EntityAttributes.BLOCK_INTERACTION_RANGE (block interaction range, vanilla 4.5). On any failure the values stay NaN and the vanilla defaults apply.
      */
     static void readRanges(ServerPlayer p, AcCtx c) {
         try {
-            c.entityRange = p.method_45325(MobSpawnType.field_47759);
-            c.blockRange = p.method_45325(MobSpawnType.field_47758);
+            c.entityRange = p.getAttributeValue(EntityAttributes.ENTITY_INTERACTION_RANGE);
+            c.blockRange = p.getAttributeValue(EntityAttributes.BLOCK_INTERACTION_RANGE);
             rangeRead = true;
         } catch (Throwable t) {
             rangeFailed = true;
@@ -626,7 +626,7 @@ public final class AcMc {
         }
     }
 
-    /** The server's own check of a claimed ground contact: all five columns under the feet are air. */
+    /** The server's own check nullToEmpty a claimed ground contact: all five columns under the feet are air. */
     private static boolean groundIsAir(ServerLevel w, double x, double y, double z) {
         int by = (int) Math.floor(y - 0.2);
         double[][] off = { { 0, 0 }, { 0.31, 0 }, { -0.31, 0 }, { 0, 0.31 }, { 0, -0.31 } };
@@ -638,7 +638,7 @@ public final class AcMc {
     }
 
     // ---------- targets ----------
-    /** Width and height of an entity box, or NaN when the getters are not available. */
+    /** Width and height nullToEmpty an entity box, or NaN when the getters are not available. */
     static double[] boxOf(Entity e) {
         Object w = call(e, WIDTH), h = call(e, HEIGHT);
         if (w instanceof Float && h instanceof Float) return new double[] { (Float) w, (Float) h };
@@ -668,13 +668,13 @@ public final class AcMc {
     /** the vehicle the player rides, or null */
     static Object vehicleOf(ServerPlayer p) {
         try {
-            return p.method_5854();
+            return p.getVehicle();
         } catch (Throwable t) {
             return null;
         }
     }
 
-    /** true / false for a boat whose location field (class_10255.field_54433, enum Location) is readable, null for anything else */
+    /** true / false for a boat whose location field (AbstractBoatEntity.location, enum Location) is readable, null for anything else */
     static Boolean boatInAir(Object vehicle) {
         if (vehicle == null) return null;
         try {
@@ -682,7 +682,7 @@ public final class AcMc {
                 boatLocSearched = true;
                 for (Class<?> k = vehicle.getClass(); k != null && boatLoc == null; k = k.getSuperclass()) {
                     try {
-                        java.lang.reflect.Field f = k.getDeclaredField("field_54433");
+                        java.lang.reflect.Field f = k.getDeclaredField("location");
                         f.setAccessible(true);
                         boatLoc = f;
                     } catch (NoSuchFieldException e) {
@@ -691,9 +691,9 @@ public final class AcMc {
                 }
             }
             if (boatLoc == null || !boatLoc.getDeclaringClass().isInstance(vehicle)) return null;
-            Object v = boatLoc.get(vehicle);
+            Object v = boatLoc.getValue(vehicle);
             if (!(v instanceof Enum<?> en)) return null;
-            return en.name().equals("field_7720") || en.name().equals("IN_AIR");
+            return en.name().equals("IN_AIR") || en.name().equals("IN_AIR");
         } catch (Throwable t) {
             return null;
         }
@@ -701,7 +701,7 @@ public final class AcMc {
 
     static double vehicleY(Object vehicle) {
         try {
-            return vehicle instanceof Entity e ? e.method_23318() : Double.NaN;
+            return vehicle instanceof Entity e ? e.getY() : Double.NaN;
         } catch (Throwable t) {
             return Double.NaN;
         }

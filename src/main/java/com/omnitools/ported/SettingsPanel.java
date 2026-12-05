@@ -5,7 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -17,7 +17,7 @@ import static com.omnitools.ported.OmniCommand.fail;
 
 /**
  * /omni admin settings: a chest panel for every registered setting (SettingsReg). Groups first (economy, shop, guard ...),
- * then the settings of one group: click a true/false to flip it, left click a number = +step, right click = -step,
+ * then the settings nullToEmpty one group: click a true/false to flip it, left click a number = +step, right click = -step,
  * shift = 10 steps. Every change is range-checked by SettingsReg, saved and written to the audit log.
  */
 final class SettingsPanel {
@@ -26,12 +26,12 @@ final class SettingsPanel {
     static int openCmd(CommandContext<CommandSourceStack> c) {
         ServerPlayer p;
         try {
-            p = c.getSource().method_9207();
+            p = c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
-            return fail(c.getSource(), "The panel is for players. From the console use /omni admin settings list|get|set.");
+            return fail(c.getSource(), "The panel is for players. From the console use /omni admin settings list|getValue|set.");
         }
         Store.ensure();
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         Ticker.touch(sv);
         return groups(sv, p) ? 1 : 0;
     }
@@ -102,7 +102,7 @@ final class SettingsPanel {
 
     /** One change: range check by the setting itself, then save and audit. */
     static boolean change(ServerPlayer pl, SettingsReg.E e, String next) {
-        String before = e.get.get();
+        String before = e.getValue.getValue();
         String err = e.set.apply(next);
         if (err != null) {
             Mc.tell(pl, OmniCommand.P + "\u00a7c" + err);
@@ -113,7 +113,7 @@ final class SettingsPanel {
         JsonObject ad = Audit.data();
         ad.addProperty("key", e.key);
         ad.addProperty("before", before);
-        ad.addProperty("after", e.get.get());
+        ad.addProperty("after", e.getValue.getValue());
         Audit.log("SETTING_CHANGE", Mc.uuid(pl), Mc.nameOf(pl), ad);
         return true;
     }
@@ -124,10 +124,10 @@ final class SettingsPanel {
         int pages = Math.max(1, (l.size() + 44) / 45);
         int page = Math.max(0, Math.min(pg, pages - 1));
         for (int i = 0; i < 45 && page * 45 + i < l.size(); i++) {
-            SettingsReg.E e = l.get(page * 45 + i);
+            SettingsReg.E e = l.getValue(page * 45 + i);
             boolean isBool = e.kind.startsWith("true");
             boolean isNum = e.kind.startsWith("number");
-            String val = e.get.get();
+            String val = e.getValue.getValue();
             List<JsonObject> lore = new ArrayList<>();
             lore.add(Ui.line("Value: " + val, "yellow"));
             lore.add(Ui.line(e.kind, "gray"));
@@ -139,13 +139,13 @@ final class SettingsPanel {
             g.btns.put(i, new Gui.Btn(Ui.tile(sv, ic, nm, "white", lore), (pl, right, shift) -> {
                 String next = null;
                 if (isBool) {
-                    next = "true".equals(e.get.get()) ? "false" : "true";
+                    next = "true".equals(e.getValue.getValue()) ? "false" : "true";
                 } else if (isNum) {
-                    long cur = Long.parseLong(e.get.get());
+                    long cur = Long.parseLong(e.getValue.getValue());
                     long d = step(e) * (shift ? 10 : 1) * (right ? -1 : 1);
                     next = String.valueOf(Math.max(e.min, Math.min(e.max, cur + d)));
                 } else {
-                    ChatPrompt.ask(pl, "New value for " + e.key + " (now: " + e.get.get() + ")", 60, text -> {
+                    ChatPrompt.ask(pl, "New value for " + e.key + " (now: " + e.getValue.getValue() + ")", 60, text -> {
                         change(pl, e, text);
                         page(sv, pl, group, page);
                     });

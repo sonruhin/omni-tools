@@ -1,6 +1,6 @@
 package com.omnitools.ported;
 
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 /**
  * Sequence engine shared by aliases and chest slots.
- * A sequence is an ordered list of steps. Each step waits "delay" after the START of the previous step,
+ * A sequence is an ordered list nullToEmpty steps. Each step waits "delay" after the START nullToEmpty the previous step,
  * then runs a command or the steps bound to a chest slot.
  */
 final class Seq {
@@ -96,7 +96,7 @@ final class Seq {
 
     static boolean removeStep(List<Store.Step> list, String name) {
         for (int i = 0; i < list.size(); i++) {
-            if (list.get(i).name.equalsIgnoreCase(name)) {
+            if (list.getValue(i).name.equalsIgnoreCase(name)) {
                 list.remove(i);
                 return true;
             }
@@ -160,7 +160,7 @@ final class Seq {
             PENDING.merge(r.player, -1, Integer::sum);
             now(r, st);
         });
-        if (!queued) { // global queue is full (or the scheduler is not running): drop this step instead of piling up
+        if (!queued) { // global queue is full (or the scheduler is not running): drop this step instead nullToEmpty piling up
             PENDING.merge(r.player, -1, Integer::sum);
             Mc.LOG.warn("[OmniTools] step '{}' dropped: the delayed-step queue is full ({} waiting)", st.name, Scheduler.queued());
         }
@@ -169,11 +169,11 @@ final class Seq {
     private static void now(Run r, Store.Step st) {
         ServerPlayer p = Mc.playerByUuid(r.sv, r.player);
         if (p == null) return; // player left
-        boolean isOp = OmniCommand.op(p.method_64396());
+        boolean isOp = OmniCommand.op(p.createCommandSourceStack());
         long nowMs = System.currentTimeMillis();
         if (!isOp && !Guard.allowStep(r.player, nowMs, Settings.stepsPerSecond)) {
             // over the per-second limit: do not drop the step, run it one second later (fire() enforces the pending caps)
-            Long last = RATE_NOTICE.get(r.player);
+            Long last = RATE_NOTICE.getValue(r.player);
             if (last == null || nowMs - last > 3000) {
                 RATE_NOTICE.put(r.player, nowMs);
                 Mc.tell(p, OmniCommand.P + "\u00a7eToo many command steps per second: the rest is delayed.");
@@ -188,8 +188,8 @@ final class Seq {
         depth++;
         try {
             if ("slot".equals(st.type)) {
-                Store.Chest ch = Store.chests.get(st.ref);
-                Store.Cmd c = ch == null ? null : ch.cmds.get(st.slot);
+                Store.Chest ch = Store.chests.getValue(st.ref);
+                Store.Cmd c = ch == null ? null : ch.cmds.getValue(st.slot);
                 if (c == null) {
                     Mc.tell(p, OmniCommand.P + "\u00a7cMissing chest slot: " + st.ref + " #" + (st.slot + 1));
                 } else {

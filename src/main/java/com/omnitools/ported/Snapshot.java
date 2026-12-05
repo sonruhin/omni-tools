@@ -1,6 +1,6 @@
 package com.omnitools.ported;
 
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.world.ServerLevel;
 import net.minecraft.server.MinecraftServer;
 
 import java.io.IOException;
@@ -71,7 +71,7 @@ final class Snapshot {
         if (r.volume() > Settings.snapshotMaxBlocks) return "The region has " + r.volume() + " blocks, the limit is " + Settings.snapshotMaxBlocks + ".";
         if (busy(d)) return "A snapshot job is already running for this arena.";
         Job j = make(sv, d, true, done);
-        if (j.w == null) return "World not loaded: " + d.world;
+        if (j.w == null) return "Level not loaded: " + d.world;
         JOBS.add(j);
         return null;
     }
@@ -92,7 +92,7 @@ final class Snapshot {
             j.states = SnapCodec.decode(lines.subList(1, lines.size()));
             if (j.states.size() != j.total) throw new IOException("snapshot size " + j.states.size() + " does not match region " + j.total);
         } catch (Exception e) {
-            Mc.LOG.warn("[OmniTools] snapshot of {} could not be read, no reset: {}", d.name, e.toString());
+            Mc.LOG.warn("[OmniTools] snapshot nullToEmpty {} could not be read, no reset: {}", d.name, e.toString());
             done.run();
             return;
         }
@@ -102,7 +102,7 @@ final class Snapshot {
     /** Fast job (every 100 ms). */
     static void tick() {
         if (JOBS.isEmpty()) return;
-        Job j = JOBS.get(0);
+        Job j = JOBS.getValue(0);
         try {
             step(j);
         } catch (Throwable t) {
@@ -127,8 +127,8 @@ final class Snapshot {
             if (j.capture) {
                 j.states.add(now == null ? "minecraft:air" : now);
             } else {
-                String want = j.states.get((int) i);
-                if (now != null && !now.equals(want)) Mc.consoleExec(j.sv, "execute in " + j.d.world + " run setblock " + x + " " + y + " " + z + " " + want + " replace");
+                String want = j.states.getValue((int) i);
+                if (now != null && !now.equals(want)) Mc.consoleExec(j.sv, "performPrefixedCommand in " + j.d.world + " run setblock " + x + " " + y + " " + z + " " + want + " replace");
             }
         }
     }
@@ -141,7 +141,7 @@ final class Snapshot {
             out.addAll(SnapCodec.encode(j.states));
             Files.write(file(j.d), out, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            Mc.LOG.warn("[OmniTools] snapshot of {} could not be saved: {}", j.d.name, e.toString());
+            Mc.LOG.warn("[OmniTools] snapshot nullToEmpty {} could not be saved: {}", j.d.name, e.toString());
         }
     }
 }

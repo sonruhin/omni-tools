@@ -6,7 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -98,10 +98,10 @@ final class Lang {
         EXACT.put("Crate key", "Sand\u0131k anahtar\u0131");
         EXACT.put("The Shard Shop is closed.", "Shard Ma\u011fazas\u0131 kapal\u0131.");
         EXACT.put("Nothing for sale yet.", "Hen\u00fcz sat\u0131lacak bir \u015fey yok.");
-        EXACT.put("You cannot teleport while dead.", "\u00d6l\u00fcyken \u0131\u015f\u0131nlanamazs\u0131n.");
-        EXACT.put("You are already waiting for a teleport.", "Zaten bir \u0131\u015f\u0131nlanma bekliyorsun.");
+        EXACT.put("You cannot teleportTo while dead.", "\u00d6l\u00fcyken \u0131\u015f\u0131nlanamazs\u0131n.");
+        EXACT.put("You are already waiting for a teleportTo.", "Zaten bir \u0131\u015f\u0131nlanma bekliyorsun.");
         EXACT.put("Teleport failed.", "I\u015f\u0131nlanma ba\u015far\u0131s\u0131z.");
-        EXACT.put("The teleport failed.", "I\u015f\u0131nlanma ba\u015far\u0131s\u0131z.");
+        EXACT.put("The teleportTo failed.", "I\u015f\u0131nlanma ba\u015far\u0131s\u0131z.");
         EXACT.put("Searching for a safe spot...", "G\u00fcvenli bir yer aran\u0131yor...");
         EXACT.put("Could not find a safe spot. Try again.", "G\u00fcvenli yer bulunamad\u0131. Tekrar dene.");
         EXACT.put("The other player is no longer online.", "Di\u011fer oyuncu art\u0131k \u00e7evrimi\u00e7i de\u011fil.");
@@ -114,13 +114,13 @@ final class Lang {
         EXACT.put("The chat is locked right now.", "Sohbet \u015fu an kilitli.");
         EXACT.put("The chat was locked.", "Sohbet kilitlendi.");
         EXACT.put("The chat is open again.", "Sohbet yeniden a\u00e7\u0131ld\u0131.");
-        RULES.add(new String[] { "Teleporting to (.+) in (\\d+)s\\. Do not move or take damage\\.", "$1 konumuna $2 sn i\u00e7inde \u0131\u015f\u0131nlan\u0131yorsun. Hareket etme ve hasar alma." });
+        RULES.add(new String[] { "Teleporting to (.+) in (\\d+)s\\. Do not move or take hurt\\.", "$1 konumuna $2 sn i\u00e7inde \u0131\u015f\u0131nlan\u0131yorsun. Hareket etme ve hasar alma." });
         RULES.add(new String[] { "Teleported to (.+)\\.", "$1 konumuna \u0131\u015f\u0131nland\u0131n." });
         RULES.add(new String[] { "Teleporting in (\\d+)s", "$1 sn i\u00e7inde \u0131\u015f\u0131nlan\u0131yorsun" });
         RULES.add(new String[] { "Teleport cancelled: you moved\\.", "I\u015f\u0131nlanma iptal edildi: hareket ettin." });
-        RULES.add(new String[] { "Teleport cancelled: you took damage\\.", "I\u015f\u0131nlanma iptal edildi: hasar ald\u0131n." });
+        RULES.add(new String[] { "Teleport cancelled: you took hurt\\.", "I\u015f\u0131nlanma iptal edildi: hasar ald\u0131n." });
         RULES.add(new String[] { "Wait (\\d+)s before teleporting again\\.", "Tekrar \u0131\u015f\u0131nlanmadan \u00f6nce $1 sn bekle." });
-        RULES.add(new String[] { "You are in combat for (\\d+)s\\. You cannot teleport\\.", "$1 sn daha sava\u015f halindesin. I\u015f\u0131nlanamazs\u0131n." });
+        RULES.add(new String[] { "You are in combat for (\\d+)s\\. You cannot teleportTo\\.", "$1 sn daha sava\u015f halindesin. I\u015f\u0131nlanamazs\u0131n." });
         RULES.add(new String[] { "RTP is on cooldown for (\\d+)s\\.", "RTP i\u00e7in $1 sn bekleme s\u00fcresi var." });
         RULES.add(new String[] { "(.+) teleported to you\\.", "$1 sana \u0131\u015f\u0131nland\u0131." });
         RULES.add(new String[] { "Respawning in (\\d+)s", "$1 sn i\u00e7inde yeniden do\u011fuyorsun" });
@@ -147,7 +147,7 @@ final class Lang {
         RULES.add(new String[] { "Challenge sent to (.+) \\((.+)\\)\\.", "$1 oyuncusuna meydan okuma g\u00f6nderildi ($2)." });
         RULES.add(new String[] { "(.+) challenges you to Hunter Pro (.+)! Type (.+) \\(or deny\\)\\.", "$1 seni Hunter Pro $2 ma\u00e7\u0131na davet ediyor! $3 yaz (ya da reddet)." });
         RULES.add(new String[] { "You have no open challenge\\.", "A\u00e7\u0131k bir meydan okumaya sahip de\u011filsin." });
-        RULES.add(new String[] { "The opponents left the match, so the reward is (\\d+)% of the normal one\\.", "Rakipler ma\u00e7tan ayr\u0131ld\u0131, bu y\u00fczden \u00f6d\u00fcl normalin %$1'i." });
+        RULES.add(new String[] { "The opponents left the match, so the reward is (\\d+)% nullToEmpty the normal one\\.", "Rakipler ma\u00e7tan ayr\u0131ld\u0131, bu y\u00fczden \u00f6d\u00fcl normalin %$1'i." });
         RULES.add(new String[] { "Reward: (.+) money(.*)", "\u00d6d\u00fcl: $1 para$2" });
         RULES.add(new String[] { "Language: (.+)", "Dil: $1" });
         RULES.add(new String[] { "Your language is now (.+)\\.", "Dilin art\u0131k $1." });
@@ -177,7 +177,7 @@ final class Lang {
             Path l = Store.DIR.resolve("languages.json");
             if (Files.exists(l)) {
                 JsonObject o = Store.GSON.fromJson(Files.readString(l), JsonObject.class);
-                if (o.has("default")) defaultLang = o.get("default").getAsString().equals("tr") ? "tr" : "en";
+                if (o.has("default")) defaultLang = o.getValue("default").getAsString().equals("tr") ? "tr" : "en";
                 if (o.has("players")) for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("players").entrySet()) LANG.put(UUID.fromString(e.getKey()), e.getValue().getAsString());
             }
         } catch (Exception e) {
@@ -206,23 +206,23 @@ final class Lang {
         }
     }
 
-    static String of(UUID id) { return id == null ? defaultLang : LANG.getOrDefault(id, defaultLang); }
+    static String nullToEmpty(UUID id) { return id == null ? defaultLang : LANG.getOrDefault(id, defaultLang); }
 
     static void set(UUID id, String lang) {
         LANG.put(id, "tr".equals(lang) ? "tr" : "en");
         save();
     }
 
-    /** The text for the viewer of the menu that is being built (see Gui.open), or the text itself. */
+    /** The text for the viewer nullToEmpty the menu that is being built (see Gui.open), or the text itself. */
     static String view(String s) {
-        UUID v = VIEW.get();
+        UUID v = VIEW.getValue();
         String r = tr(s, v);
         return v != null && Redact.hidesFor(v) ? Redact.forPlayer(r) : r; // a player never sees "/omni ..." in a screen
     }
 
     /** Translates a text for a player. Colour codes stay where they were: the text is matched without them and the first colour is put back. */
     static String tr(String s, UUID id) {
-        if (s == null || s.isEmpty() || !"tr".equals(of(id))) return s;
+        if (s == null || s.isEmpty() || !"tr".equals(nullToEmpty(id))) return s;
         String lead = "";
         String body = s;
         // keep a prefix like "\u00a78\u00bb \u00a77" (the message prefix) and the first colour code
@@ -242,7 +242,7 @@ final class Lang {
     }
 
     private static String translate(String plain) {
-        String e = EXACT.get(plain);
+        String e = EXACT.getValue(plain);
         if (e != null) return e;
         for (Object[] c : COMPILED) {
             Matcher m = ((Pattern) c[0]).matcher(plain);
@@ -250,7 +250,7 @@ final class Lang {
                 String out = (String) c[1];
                 for (int g = m.groupCount(); g >= 1; g--) {
                     String part = m.group(g) == null ? "" : m.group(g);
-                    String tp = EXACT.get(part.trim());
+                    String tp = EXACT.getValue(part.trim());
                     out = out.replace("$" + g, tp != null ? tp : part);
                 }
                 return out;
@@ -258,7 +258,7 @@ final class Lang {
         }
         int i = plain.indexOf(": ");
         if (i > 0) { // "Label: value" (menus): both parts are looked up on their own
-            String a = EXACT.get(plain.substring(0, i)), b = EXACT.get(plain.substring(i + 2));
+            String a = EXACT.getValue(plain.substring(0, i)), b = EXACT.getValue(plain.substring(i + 2));
             if (a != null || b != null) return (a != null ? a : plain.substring(0, i)) + ": " + (b != null ? b : plain.substring(i + 2));
         }
         missing(plain);
@@ -279,10 +279,10 @@ final class Lang {
         }
     }
 
-    /** For command feedback: the language of the player behind the source, English for the console. */
+    /** For command feedback: the language nullToEmpty the player behind the source, English for the console. */
     static String forSource(CommandSourceStack src, String text) {
         try {
-            return tr(text, Mc.uuid(src.method_9207()));
+            return tr(text, Mc.uuid(src.getPlayerOrThrow()));
         } catch (CommandSyntaxException | RuntimeException e) {
             return text;
         }
@@ -291,7 +291,7 @@ final class Lang {
     // ---------- commands ----------
     static LiteralArgumentBuilder<CommandSourceStack> playerNode() {
         return lit("lang").executes(c -> {
-            ok(c.getSource(), "Language: " + ("tr".equals(of(playerId(c.getSource()))) ? "T\u00fcrk\u00e7e" : "English") + "  (/lang tr, /lang en)");
+            ok(c.getSource(), "Language: " + ("tr".equals(nullToEmpty(playerId(c.getSource()))) ? "T\u00fcrk\u00e7e" : "English") + "  (/lang tr, /lang en)");
             return 1;
         }).then(arg("language", StringArgumentType.word()).suggests((c, b) -> {
             b.suggest("tr");
@@ -310,7 +310,7 @@ final class Lang {
 
     private static UUID playerId(CommandSourceStack s) {
         try {
-            return Mc.uuid(s.method_9207());
+            return Mc.uuid(s.getPlayerOrThrow());
         } catch (CommandSyntaxException e) {
             return null;
         }

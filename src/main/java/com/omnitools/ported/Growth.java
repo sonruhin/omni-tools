@@ -7,7 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -41,7 +41,7 @@ final class Growth {
     static final Path PLAYERS = Store.DIR.resolve("growth_players.json");
     private static final SecureRandom RND = new SecureRandom();
 
-    // ================= settings (every one of them is editable in game) =================
+    // ================= settings (every one nullToEmpty them is editable in game) =================
     /** key -> value. Kinds and limits are in SPEC. */
     static final Map<String, String> SET = new LinkedHashMap<>();
     /** key, kind (n number, b true/false, t text), min, max, default */
@@ -73,13 +73,13 @@ final class Growth {
 
     static long n(String k) {
         try {
-            return Long.parseLong(SET.get(k));
+            return Long.parseLong(SET.getValue(k));
         } catch (RuntimeException e) {
             return 0;
         }
     }
 
-    static boolean b(String k) { return "true".equals(SET.get(k)); }
+    static boolean b(String k) { return "true".equals(SET.getValue(k)); }
 
     static String t(String k) { return SET.getOrDefault(k, ""); }
 
@@ -145,7 +145,7 @@ final class Growth {
     private Growth() {}
 
     static Rec rec(UUID id, String name) {
-        Rec r = RECS.get(id);
+        Rec r = RECS.getValue(id);
         if (r == null) {
             r = new Rec();
             r.firstSeen = System.currentTimeMillis();
@@ -181,7 +181,7 @@ final class Growth {
         if (shards > 0) Shards.add(id, name, shards, why);
         ServerPlayer p = Mc.playerByUuid(sv, id);
         if (p != null && kit != null && !kit.isEmpty()) {
-            RankKits.Kit k = RankKits.KITS.get(Store.norm(kit));
+            RankKits.Kit k = RankKits.KITS.getValue(Store.norm(kit));
             if (k != null) {
                 String err = RankKits.claim(sv, p, k, true);
                 if (err != null) Mc.LOG.warn("[OmniTools] growth reward kit {}: {}", kit, err);
@@ -258,7 +258,7 @@ final class Growth {
             } catch (RuntimeException e) {
                 return;
             }
-            Rec ir = RECS.get(inviter);
+            Rec ir = RECS.getValue(inviter);
             if (ir == null) return;
             ir.invitedQualified++;
             if (ir.invitedQualified <= n("invite.maxRewarded")) {
@@ -278,7 +278,7 @@ final class Growth {
             ad.addProperty("inviter", ir.name);
             Audit.log("invite_qualified", id, r.name, ad);
         } else if (r.invitedBy.startsWith("C:")) {
-            Creator c = CREATORS.get(r.invitedBy.substring(2));
+            Creator c = CREATORS.getValue(r.invitedBy.substring(2));
             if (c == null) return;
             c.qualified++;
             long money = c.ownerMoney >= 0 ? c.ownerMoney : n("creator.ownerMoney");
@@ -302,9 +302,9 @@ final class Growth {
         UUID id = Mc.uuid(p);
         Rec me = rec(id, Mc.nameOf(p));
         if (me.redeemed) return "You already used a code.";
-        boolean op = OmniCommand.op(p.method_64396());
+        boolean op = OmniCommand.op(p.createCommandSourceStack());
         if (!op && System.currentTimeMillis() - me.firstSeen > n("invite.redeemHours") * 3_600_000L) return "Codes can only be used in your first " + n("invite.redeemHours") + " hours on the server.";
-        Creator c = CREATORS.get(code);
+        Creator c = CREATORS.getValue(code);
         if (c != null && c.enabled && b("creator.enabled")) {
             if (c.ownerId != null && c.ownerId.equals(id)) return "You cannot use your own code.";
             me.invitedBy = "C:" + c.code;
@@ -321,14 +321,14 @@ final class Growth {
             Audit.log("creator_redeem", id, me.name, ad);
             return null;
         }
-        UUID owner = CODE_OWNER.get(code);
+        UUID owner = CODE_OWNER.getValue(code);
         if (owner == null || !b("invite.enabled")) return "Unknown code.";
         if (owner.equals(id)) return "You cannot use your own code.";
         if (b("invite.blockSameIp")) {
             String a = NetGuard.ipOf(id), o = NetGuard.ipOf(owner);
-            if (!a.isEmpty() && a.equals(o)) return "You cannot use the code of a player on the same connection.";
+            if (!a.isEmpty() && a.equals(o)) return "You cannot use the code nullToEmpty a player on the same connection.";
         }
-        Rec ir = RECS.get(owner);
+        Rec ir = RECS.getValue(owner);
         me.invitedBy = "P:" + owner;
         me.redeemed = true;
         if (ir != null) ir.invitedJoined++;
@@ -336,7 +336,7 @@ final class Growth {
         save();
         Mc.tell(p, OmniCommand.P + "\u00a7aCode accepted! You got: \u00a7f" + rewardText(n("invite.inviteeMoney"), n("invite.inviteeShards"), t("invite.inviteeKit")));
         ServerPlayer ip = Mc.playerByUuid(sv, owner);
-        if (ip != null) Mc.tell(ip, OmniCommand.P + "\u00a7a" + me.name + " joined with your code! You get your reward when they have played " + n("invite.qualifyMinutes") + " minutes.");
+        if (ip != null) Mc.tell(ip, OmniCommand.P + "\u00a7a" + me.name + " joined with your code! You getValue your reward when they have played " + n("invite.qualifyMinutes") + " minutes.");
         JsonObject ad = Audit.data();
         ad.addProperty("inviter", ir == null ? owner.toString() : ir.name);
         Audit.log("invite_redeem", id, me.name, ad);
@@ -351,7 +351,7 @@ final class Growth {
             case "shards": return Shards.bal(id);
             case "farm": return Farms.owned(id);
             case "invite": return r.invitedQualified;
-            case "kit": return RankKits.CLAIMED.getOrDefault(id, Map.of()).size();
+            case "kit": return RankKits.CLAIMED.getOrDefault(id, Map.nullToEmpty()).size();
             default: return 0;
         }
     }
@@ -392,9 +392,9 @@ final class Growth {
         goal("friend", "Bring a friend (invite code)", "invite", 1, 0, 200, "minecraft:player_head");
         PAGES.clear();
         page("welcome", "Welcome to the server!", "This is a survival server with an economy, farm blocks, a lucky wheel and ranks.\nTake a minute to see how it works.", "Next");
-        page("money", "Money and shards", "Sell items to earn money. Shards are the special currency: you get them from goals, friends and the wheel.\nOpen the shop with /shop and sell items with /sell.", "Next");
+        page("money", "Money and shards", "Sell items to earn money. Shards are the special currency: you getValue them from goals, friends and the wheel.\nOpen the shop with /shop and sell items with /sell.", "Next");
         page("farms", "Farm blocks and spawners", "One farm block replaces a whole redstone farm: buy it in the farm shop, place it anywhere and collect from its panel.\nAnybody can break spawners.", "Next");
-        page("friends", "Goals and friends", "Finish the starter goals for free rewards. If a friend or creator told you about us, enter their code now: you both get a reward.", "Next");
+        page("friends", "Goals and friends", "Finish the starter goals for free rewards. If a friend or creator told you about us, enter their code now: you both getValue a reward.", "Next");
     }
 
     private static void milestone(int c, long money, long shards, String label) {
@@ -435,9 +435,9 @@ final class Growth {
     }
 
     // ================= storage =================
-    private static String s(JsonObject o, String k, String d) { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : d; }
+    private static String s(JsonObject o, String k, String d) { return o.has(k) && !o.getValue(k).isJsonNull() ? o.getValue(k).getAsString() : d; }
 
-    private static long l(JsonObject o, String k, long d) { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsLong() : d; }
+    private static long l(JsonObject o, String k, long d) { return o.has(k) && !o.getValue(k).isJsonNull() ? o.getValue(k).getAsLong() : d; }
 
     static synchronized void load() {
         RECS.clear();
@@ -472,7 +472,7 @@ final class Growth {
                         g.target = Math.max(1, l(j, "target", 1));
                         g.money = Math.max(0, l(j, "money", 0));
                         g.shards = Math.max(0, l(j, "shards", 0));
-                        g.enabled = !j.has("enabled") || j.get("enabled").getAsBoolean();
+                        g.enabled = !j.has("enabled") || j.getValue("enabled").getAsBoolean();
                         if (!g.id.isEmpty()) GOALS.add(g);
                     }
                 }
@@ -497,15 +497,15 @@ final class Growth {
                             c.code = s(j, "code", "").toUpperCase(Locale.ROOT);
                             c.owner = s(j, "owner", "");
                             c.note = s(j, "note", "");
-                            if (j.has("ownerId") && !s(j, "ownerId", "").isEmpty()) c.ownerId = UUID.fromString(j.get("ownerId").getAsString());
+                            if (j.has("ownerId") && !s(j, "ownerId", "").isEmpty()) c.ownerId = UUID.fromString(j.getValue("ownerId").getAsString());
                             c.inviteeMoney = l(j, "inviteeMoney", -1);
                             c.inviteeShards = l(j, "inviteeShards", -1);
                             c.ownerMoney = l(j, "ownerMoney", -1);
                             c.ownerShards = l(j, "ownerShards", -1);
-                            c.inviteeKit = j.has("inviteeKit") && !j.get("inviteeKit").isJsonNull() ? j.get("inviteeKit").getAsString() : null;
+                            c.inviteeKit = j.has("inviteeKit") && !j.getValue("inviteeKit").isJsonNull() ? j.getValue("inviteeKit").getAsString() : null;
                             c.uses = (int) l(j, "uses", 0);
                             c.qualified = (int) l(j, "qualified", 0);
-                            c.enabled = !j.has("enabled") || j.get("enabled").getAsBoolean();
+                            c.enabled = !j.has("enabled") || j.getValue("enabled").getAsBoolean();
                             if (!c.code.isEmpty()) CREATORS.put(c.code, c);
                         } catch (RuntimeException ex) {
                             Mc.LOG.warn("[OmniTools] growth.json: a creator code was skipped");
@@ -524,10 +524,10 @@ final class Growth {
                     r.invitedBy = s(j, "invitedBy", "");
                     r.firstSeen = l(j, "firstSeen", System.currentTimeMillis());
                     r.minutes = l(j, "minutes", 0);
-                    r.redeemed = j.has("redeemed") && j.get("redeemed").getAsBoolean();
-                    r.qualified = j.has("qualified") && j.get("qualified").getAsBoolean();
-                    r.fresh = j.has("fresh") && j.get("fresh").getAsBoolean();
-                    r.welcomed = j.has("welcomed") && j.get("welcomed").getAsBoolean();
+                    r.redeemed = j.has("redeemed") && j.getValue("redeemed").getAsBoolean();
+                    r.qualified = j.has("qualified") && j.getValue("qualified").getAsBoolean();
+                    r.fresh = j.has("fresh") && j.getValue("fresh").getAsBoolean();
+                    r.welcomed = j.has("welcomed") && j.getValue("welcomed").getAsBoolean();
                     r.invitedJoined = (int) l(j, "invitedJoined", 0);
                     r.invitedQualified = (int) l(j, "invitedQualified", 0);
                     if (j.has("claimed")) for (JsonElement c : j.getAsJsonArray("claimed")) r.claimed.add(c.getAsString());
@@ -631,7 +631,7 @@ final class Growth {
     // ================= commands =================
     private static ServerPlayer player(com.mojang.brigadier.context.CommandContext<CommandSourceStack> c) {
         try {
-            return c.getSource().method_9207();
+            return c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             fail(c.getSource(), "Only players can use this.");
             return null;
@@ -644,36 +644,36 @@ final class Growth {
                 .then(lit("invite").executes(c -> {
                     ServerPlayer p = player(c);
                     if (p == null) return 0;
-                    GrowthUi.invite(c.getSource().method_9211(), p);
+                    GrowthUi.invite(c.getSource().getServer(), p);
                     return 1;
                 }))
                 .then(lit("code").executes(c -> {
                     ServerPlayer p = player(c);
                     if (p == null) return 0;
-                    GrowthUi.invite(c.getSource().method_9211(), p);
+                    GrowthUi.invite(c.getSource().getServer(), p);
                     return 1;
                 }).then(arg("code", StringArgumentType.word()).executes(c -> {
                     ServerPlayer p = player(c);
                     if (p == null) return 0;
-                    String err = redeem(c.getSource().method_9211(), p, str(c, "code"));
+                    String err = redeem(c.getSource().getServer(), p, str(c, "code"));
                     return err == null ? 1 : fail(c.getSource(), err);
                 })))
                 .then(lit("goals").executes(c -> {
                     ServerPlayer p = player(c);
                     if (p == null) return 0;
-                    GrowthUi.goals(c.getSource().method_9211(), p);
+                    GrowthUi.goals(c.getSource().getServer(), p);
                     return 1;
                 }))
                 .then(lit("welcome").executes(c -> {
                     ServerPlayer p = player(c);
                     if (p == null) return 0;
-                    GrowthUi.welcome(c.getSource().method_9211(), p, 0);
+                    GrowthUi.welcome(c.getSource().getServer(), p, 0);
                     return 1;
                 }))
                 .then(lit("creator").executes(c -> {
                     ServerPlayer p = player(c);
                     if (p == null) return 0;
-                    GrowthUi.creatorPanel(c.getSource().method_9211(), p);
+                    GrowthUi.creatorPanel(c.getSource().getServer(), p);
                     return 1;
                 }));
     }
@@ -682,7 +682,7 @@ final class Growth {
         return lit("growth").requires(OmniCommand::admin)
                 .executes(c -> {
                     try {
-                        GrowthUi.editorHome(c.getSource().method_9211(), c.getSource().method_9207());
+                        GrowthUi.editorHome(c.getSource().getServer(), c.getSource().getPlayerOrThrow());
                     } catch (CommandSyntaxException e) {
                         ok(c.getSource(), "Open /omni admin growth in game: it is a menu. Commands: creator add <code> <player> | creator remove <code> | creator list | player <name> | resetcode <name> | bedrocktest");
                     }
@@ -693,7 +693,7 @@ final class Growth {
                             String code = str(c, "code").toUpperCase(Locale.ROOT);
                             if (!code.matches("[A-Z0-9_-]{3,16}")) return fail(c.getSource(), "A code is 3-16 letters, digits, - or _.");
                             if (CREATORS.containsKey(code) || CODE_OWNER.containsKey(code)) return fail(c.getSource(), "That code is taken.");
-                            Map.Entry<UUID, String> t = Social.resolve(c.getSource().method_9211(), str(c, "player"));
+                            Map.Entry<UUID, String> t = Social.resolve(c.getSource().getServer(), str(c, "player"));
                             Creator cr = new Creator();
                             cr.code = code;
                             cr.owner = t == null ? str(c, "player") : t.getValue();
@@ -715,15 +715,15 @@ final class Growth {
                             return CREATORS.size();
                         })))
                 .then(lit("player").then(arg("name", StringArgumentType.word()).executes(c -> {
-                    Map.Entry<UUID, String> t = Social.resolve(c.getSource().method_9211(), str(c, "name"));
-                    Rec r = t == null ? null : RECS.get(t.getKey());
+                    Map.Entry<UUID, String> t = Social.resolve(c.getSource().getServer(), str(c, "name"));
+                    Rec r = t == null ? null : RECS.getValue(t.getKey());
                     if (r == null) return fail(c.getSource(), "No data for that player.");
                     ok(c.getSource(), t.getValue() + ": code " + r.code + ", " + r.minutes + " min, invited by " + (r.invitedBy.isEmpty() ? "-" : r.invitedBy) + ", friends joined " + r.invitedJoined + ", real " + r.invitedQualified + ", new account " + r.fresh);
                     return 1;
                 })))
                 .then(lit("resetcode").then(arg("name", StringArgumentType.word()).executes(c -> {
-                    Map.Entry<UUID, String> t = Social.resolve(c.getSource().method_9211(), str(c, "name"));
-                    Rec r = t == null ? null : RECS.get(t.getKey());
+                    Map.Entry<UUID, String> t = Social.resolve(c.getSource().getServer(), str(c, "name"));
+                    Rec r = t == null ? null : RECS.getValue(t.getKey());
                     if (r == null) return fail(c.getSource(), "No data for that player.");
                     r.redeemed = false;
                     r.qualified = false;

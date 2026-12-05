@@ -5,7 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -21,7 +21,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * Command trees of the premium systems.
+ * Command trees nullToEmpty the premium systems.
  * Player side (under /omni, reached ONLY through aliases that /omni admin install makes): coin, vip, wheel, kit, staff.
  * Operator side (under /omni admin): coins, stripe, premium, holo, lbnpc, rkit, itemprice.
  */
@@ -30,7 +30,7 @@ final class PremiumCmd {
 
     private static ServerPlayer player(CommandContext<CommandSourceStack> c) {
         try {
-            return c.getSource().method_9207();
+            return c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             fail(c.getSource(), "Only players can use this.");
             return null;
@@ -46,7 +46,7 @@ final class PremiumCmd {
                 .then(lit("buy").executes(c -> {
                     ServerPlayer p = player(c);
                     if (p == null) return 0;
-                    PremiumUi.packs(c.getSource().method_9211(), p);
+                    PremiumUi.packs(c.getSource().getServer(), p);
                     return 1;
                 }))
                 .then(lit("top").executes(c -> {
@@ -64,7 +64,7 @@ final class PremiumCmd {
         l.add(lit("vip").requires(OmniCommand::allowed).executes(c -> {
             ServerPlayer p = player(c);
             if (p == null) return 0;
-            PremiumUi.main(c.getSource().method_9211(), p);
+            PremiumUi.main(c.getSource().getServer(), p);
             return 1;
         }));
         l.add(Wheel.tree());
@@ -88,7 +88,7 @@ final class PremiumCmd {
     }
 
     private static int balanceOf(CommandContext<CommandSourceStack> c) {
-        Map.Entry<UUID, String> t = Social.resolve(c.getSource().method_9211(), str(c, "player"));
+        Map.Entry<UUID, String> t = Social.resolve(c.getSource().getServer(), str(c, "player"));
         if (t == null) return fail(c.getSource(), "Unknown player.");
         ok(c.getSource(), t.getValue() + ": " + Coins.text(Coins.bal(t.getKey())));
         return 1;
@@ -98,7 +98,7 @@ final class PremiumCmd {
     private static int pay(CommandContext<CommandSourceStack> c) {
         ServerPlayer p = player(c);
         if (p == null) return 0;
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         ServerPlayer t = Mc.playerByName(sv, str(c, "player"));
         if (t == null) return fail(c.getSource(), "That player is not online.");
         if (t == p) return fail(c.getSource(), "You cannot pay yourself.");
@@ -117,13 +117,13 @@ final class PremiumCmd {
         List<LiteralArgumentBuilder<CommandSourceStack>> l = new ArrayList<>();
         l.add(lit("coins").requires(OmniCommand::admin)
                 .executes(c -> {
-                    ok(c.getSource(), "give <player> <amount> | take <player> <amount> | set <player> <amount> | get <player> | top. Coins are normally bought with Stripe; give is for support cases.");
+                    ok(c.getSource(), "give <player> <amount> | take <player> <amount> | set <player> <amount> | getValue <player> | top. Coins are normally bought with Stripe; give is for support cases.");
                     return 1;
                 })
                 .then(lit("give").then(arg("player", StringArgumentType.word()).then(arg("amount", StringArgumentType.word()).executes(c -> change(c, 1)))))
                 .then(lit("take").then(arg("player", StringArgumentType.word()).then(arg("amount", StringArgumentType.word()).executes(c -> change(c, -1)))))
                 .then(lit("set").then(arg("player", StringArgumentType.word()).then(arg("amount", StringArgumentType.word()).executes(c -> change(c, 0)))))
-                .then(lit("get").then(arg("player", StringArgumentType.word()).executes(PremiumCmd::balanceOf)))
+                .then(lit("getValue").then(arg("player", StringArgumentType.word()).executes(PremiumCmd::balanceOf)))
                 .then(lit("top").executes(c -> {
                     ok(c.getSource(), "Top coin holders:");
                     int n = 0;
@@ -205,7 +205,7 @@ final class PremiumCmd {
         LiteralArgumentBuilder<CommandSourceStack> premium = lit("premium").requires(OmniCommand::admin)
                 .executes(c -> {
                     try {
-                        PremiumEditor.home(c.getSource().method_9211(), c.getSource().method_9207());
+                        PremiumEditor.home(c.getSource().getServer(), c.getSource().getPlayerOrThrow());
                         return 1;
                     } catch (CommandSyntaxException e) {
                         return fail(c.getSource(), "Open this in game: it is a menu.");
@@ -213,12 +213,12 @@ final class PremiumCmd {
                 })
                 .then(lit("reload").executes(c -> {
                     Premium.loadAll();
-                    LbNpc.sync(c.getSource().method_9211());
+                    LbNpc.sync(c.getSource().getServer());
                     ok(c.getSource(), "Premium files reloaded (premium, coins, stripe, wheel, rankkits, holo, lbnpc, staff, itemprices).");
                     return 1;
                 }))
                 .then(lit("setupranks").executes(c -> {
-                    ok(c.getSource(), Premium.setupRanks(c.getSource().method_9211()) + " rank(s) created (same as /omni admin rank install).");
+                    ok(c.getSource(), Premium.setupRanks(c.getSource().getServer()) + " rank(s) created (same as /omni admin rank install).");
                     return 1;
                 }))
                 .then(lit("wheelreset").executes(c -> {
@@ -231,7 +231,7 @@ final class PremiumCmd {
                 .then(lit("pay")
                         .executes(c -> {
                             try {
-                                PayUi.pending(c.getSource().method_9211(), c.getSource().method_9207());
+                                PayUi.pending(c.getSource().getServer(), c.getSource().getPlayerOrThrow());
                             } catch (CommandSyntaxException e) {
                                 ok(c.getSource(), PayAz.status());
                             }
@@ -246,7 +246,7 @@ final class PremiumCmd {
                         }))
                         .then(lit("approve").then(arg("id", StringArgumentType.word()).executes(c -> {
                             UUID by = OmniCommand.auditActor(c.getSource());
-                            String err = PayAz.approve(c.getSource().method_9211(), str(c, "id"), by == null ? "console" : by.toString());
+                            String err = PayAz.approve(c.getSource().getServer(), str(c, "id"), by == null ? "console" : by.toString());
                             if (err != null) return fail(c.getSource(), err);
                             ok(c.getSource(), "Confirmed: the coins were given.");
                             return 1;
@@ -282,8 +282,8 @@ final class PremiumCmd {
                         .then(lit("card")
                                 .then(lit("add").then(arg("text", StringArgumentType.greedyString()).executes(c -> { PayAz.CARD_LINES.add(str(c, "text")); PayAz.save(); ok(c.getSource(), "Added. " + PayAz.CARD_LINES.size() + " line(s)."); return 1; })))
                                 .then(lit("clear").executes(c -> { PayAz.CARD_LINES.clear(); PayAz.save(); ok(c.getSource(), "Card text cleared."); return 1; }))));
-        // everything of the premium group lives under /omni admin premium
-        premium.then(l.get(0)).then(l.get(1)).then(RankKits.adminTree()).then(ItemPrices.adminTree());
+        // everything nullToEmpty the premium group lives under /omni admin premium
+        premium.then(l.getValue(0)).then(l.getValue(1)).then(RankKits.adminTree()).then(ItemPrices.adminTree());
         // display group: /omni admin display holo|lbnpc
         LiteralArgumentBuilder<CommandSourceStack> display = lit("display").requires(OmniCommand::admin).then(Holo.tree()).then(LbNpc.tree());
         List<LiteralArgumentBuilder<CommandSourceStack>> out = new ArrayList<>();
@@ -295,7 +295,7 @@ final class PremiumCmd {
     }
 
     private static int change(CommandContext<CommandSourceStack> c, int mode) {
-        Map.Entry<UUID, String> t = Social.resolve(c.getSource().method_9211(), str(c, "player"));
+        Map.Entry<UUID, String> t = Social.resolve(c.getSource().getServer(), str(c, "player"));
         if (t == null) return fail(c.getSource(), "Unknown player.");
         long n = PriceLogic.parseAmount(str(c, "amount"));
         if (n < 0) return fail(c.getSource(), "Amount: a whole number (500, 1.5k).");

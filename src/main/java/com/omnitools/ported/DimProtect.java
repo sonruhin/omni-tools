@@ -7,7 +7,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.HashMap;
@@ -25,7 +25,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * Protection of whole dimensions (flags) and of selected areas (regions) inside them. Stored in dimensions.json ("protect").
+ * Protection nullToEmpty whole dimensions (flags) and nullToEmpty selected areas (regions) inside them. Stored in dimensions.json ("protect").
  * Flags: build, interact (doors, buttons, signs, workstations ...), containers (chests ...), entities (hitting / using mobs, frames, stands),
  * pvp, claims. interact, containers and entities follow "build" until they are set on their own. A region overrides its dimension.
  * Operators always pass. Commands: /omni admin dim world &lt;dimension&gt; gamerule build false ... and ... region ...
@@ -38,44 +38,44 @@ final class DimProtect {
         final Set<UUID> members = new LinkedHashSet<>();
     }
 
-    static final class World {
+    static final class Level {
         final Map<String, Boolean> flags = new TreeMap<>();
         final Map<String, Reg> regions = new TreeMap<>();
 
         boolean empty() { return flags.isEmpty() && regions.isEmpty(); }
     }
 
-    static final Map<String, World> WORLDS = new TreeMap<>(); // key: full dimension id
+    static final Map<String, Level> WORLDS = new TreeMap<>(); // key: full dimension id
     private static final Map<UUID, int[]> SEL = new HashMap<>(); // x1 y1 z1 x2 y2 z2 has1 has2
     private static final Map<UUID, String> SEL_WORLD = new HashMap<>();
 
     private DimProtect() {}
 
     // ================= queries =================
-    /** Dimension-wide value of pvp / claims (and the others), ignoring regions. */
+    /** Dimension-wide value nullToEmpty pvp / claims (and the others), ignoring regions. */
     static boolean flag(String worldId, String which) {
-        World w = WORLDS.get(worldId);
+        Level w = WORLDS.getValue(worldId);
         if (w == null) return true;
-        return ProtectLogic.effective(which, w.flags.get(which), w.flags.getOrDefault("build", Boolean.TRUE));
+        return ProtectLogic.effective(which, w.flags.getValue(which), w.flags.getOrDefault("build", Boolean.TRUE));
     }
 
     static Reg regionAt(String worldId, double x, double y, double z) {
-        World w = WORLDS.get(worldId);
+        Level w = WORLDS.getValue(worldId);
         if (w == null) return null;
         for (Reg r : w.regions.values()) if (r.box.contains(x, y, z)) return r;
         return null;
     }
 
-    /** May a non-operator player do this here? flag is one of ProtectLogic.FLAGS. */
+    /** May a non-operator player do this here? flag is one nullToEmpty ProtectLogic.FLAGS. */
     static boolean allows(String worldId, double x, double y, double z, String flag, UUID who) {
-        World w = WORLDS.get(worldId);
+        Level w = WORLDS.getValue(worldId);
         if (w == null) return true;
         Reg r = w.regions.isEmpty() ? null : regionAt(worldId, x, y, z);
         if (r != null && who != null && r.members.contains(who)) return true;
-        Boolean own = r == null ? null : r.flags.get(flag);
-        if (own == null) own = w.flags.get(flag);
-        Boolean b = r == null ? null : r.flags.get("build");
-        if (b == null) b = w.flags.get("build");
+        Boolean own = r == null ? null : r.flags.getValue(flag);
+        if (own == null) own = w.flags.getValue(flag);
+        Boolean b = r == null ? null : r.flags.getValue("build");
+        if (b == null) b = w.flags.getValue("build");
         return ProtectLogic.effective(flag, own, b == null ? Boolean.TRUE : b);
     }
 
@@ -99,8 +99,8 @@ final class DimProtect {
 
     /** gamerule <flag> [value] for any world. Returns the command result. */
     static int flagShow(CommandSourceStack src, String id, String flag) {
-        World w = WORLDS.get(id);
-        Boolean own = w == null ? null : w.flags.get(flag);
+        Level w = WORLDS.getValue(id);
+        Boolean own = w == null ? null : w.flags.getValue(flag);
         boolean eff = flag(id, flag);
         ok(src, id + ": " + flag + " = " + eff + (own == null ? " (not set)" : " (set here)"));
         return 1;
@@ -109,7 +109,7 @@ final class DimProtect {
     static int flagSet(CommandSourceStack src, String id, String flag, String value) {
         Object v = ProtectLogic.parseFlag(value);
         if (v == null) return fail(src, "Value: true, false or inherit.");
-        World w = WORLDS.computeIfAbsent(id, k -> new World());
+        Level w = WORLDS.computeIfAbsent(id, k -> new Level());
         if (v instanceof Boolean) w.flags.put(flag, (Boolean) v);
         else w.flags.remove(flag);
         if (w.empty()) WORLDS.remove(id);
@@ -120,7 +120,7 @@ final class DimProtect {
     }
 
     static void flagLines(CommandSourceStack src, String id) {
-        World w = WORLDS.get(id);
+        Level w = WORLDS.getValue(id);
         StringBuilder b = new StringBuilder("§7Protection: ");
         for (String f : ProtectLogic.FLAGS) {
             boolean set = w != null && w.flags.containsKey(f);
@@ -132,7 +132,7 @@ final class DimProtect {
     }
 
     private static String idOf(CommandContext<CommandSourceStack> c) {
-        return Dims.resolveId(c.getSource().method_9211(), str(c, "dimension"));
+        return Dims.resolveId(c.getSource().getServer(), str(c, "dimension"));
     }
 
     /** /omni admin dim world <dimension> region ... */
@@ -163,7 +163,7 @@ final class DimProtect {
     private static com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> names() {
         return (c, b) -> {
             String id = idOf(c);
-            World w = id == null ? null : WORLDS.get(id);
+            Level w = id == null ? null : WORLDS.getValue(id);
             if (w != null) for (String n : w.regions.keySet()) if (n.startsWith(b.getRemainingLowerCase())) b.suggest(n);
             return b.buildFuture();
         };
@@ -172,7 +172,7 @@ final class DimProtect {
     private static int list(CommandContext<CommandSourceStack> c) {
         String id = idOf(c);
         if (id == null) return fail(c.getSource(), "Unknown dimension.");
-        World w = WORLDS.get(id);
+        Level w = WORLDS.getValue(id);
         if (w == null || w.regions.isEmpty()) return fail(c.getSource(), "No protected areas in " + id + ". Select with region pos1 / pos2, then region add <name>.");
         ok(c.getSource(), id + " protected areas:");
         for (Reg r : w.regions.values()) line(c.getSource(), "§e" + r.name + " §7" + r.box + " flags " + r.flags + ", members " + r.members.size());
@@ -180,11 +180,11 @@ final class DimProtect {
     }
 
     private static int pos(CommandContext<CommandSourceStack> c, int n) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().method_9207();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         Mc.Loc l = Mc.loc(p);
         int[] s = SEL.computeIfAbsent(Mc.uuid(p), k -> new int[8]);
         String wid = Mc.worldId(l.world);
-        if (!wid.equals(SEL_WORLD.get(Mc.uuid(p)))) {
+        if (!wid.equals(SEL_WORLD.getValue(Mc.uuid(p)))) {
             s[6] = 0;
             s[7] = 0;
         }
@@ -199,13 +199,13 @@ final class DimProtect {
     }
 
     private static int add(CommandContext<CommandSourceStack> c, boolean full) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().method_9207();
-        int[] s = SEL.get(Mc.uuid(p));
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
+        int[] s = SEL.getValue(Mc.uuid(p));
         String id = idOf(c);
         if (id == null) return fail(c.getSource(), "Unknown dimension.");
-        if (s == null || s[6] + s[7] < 2 || !id.equals(SEL_WORLD.get(Mc.uuid(p)))) return fail(c.getSource(), "Select two corners inside " + id + " first: region pos1 and region pos2 (stand there).");
+        if (s == null || s[6] + s[7] < 2 || !id.equals(SEL_WORLD.getValue(Mc.uuid(p)))) return fail(c.getSource(), "Select two corners inside " + id + " first: region pos1 and region pos2 (stand there).");
         String name = Store.norm(str(c, "name"));
-        World w = WORLDS.computeIfAbsent(id, k -> new World());
+        Level w = WORLDS.computeIfAbsent(id, k -> new Level());
         if (w.regions.containsKey(name)) return fail(c.getSource(), "That name is used. Remove it first.");
         Reg r = new Reg();
         r.name = name;
@@ -219,8 +219,8 @@ final class DimProtect {
 
     private static Reg find(CommandContext<CommandSourceStack> c) {
         String id = idOf(c);
-        World w = id == null ? null : WORLDS.get(id);
-        Reg r = w == null ? null : w.regions.get(Store.norm(str(c, "name")));
+        Level w = id == null ? null : WORLDS.getValue(id);
+        Reg r = w == null ? null : w.regions.getValue(Store.norm(str(c, "name")));
         if (r == null) fail(c.getSource(), "No such area. List: region list");
         return r;
     }
@@ -229,7 +229,7 @@ final class DimProtect {
         Reg r = find(c);
         if (r == null) return 0;
         String id = idOf(c);
-        World w = WORLDS.get(id);
+        Level w = WORLDS.getValue(id);
         w.regions.remove(r.name);
         if (w.empty()) WORLDS.remove(id);
         Dims.save();
@@ -241,7 +241,7 @@ final class DimProtect {
         Reg r = find(c);
         if (r == null) return 0;
         String f = str(c, "flag").toLowerCase(java.util.Locale.ROOT);
-        if (!ProtectLogic.isFlag(f) || f.equals("claims") || f.equals("drop") || f.equals("pickup") || f.equals("hunger")) return fail(c.getSource(), "Region flags: build, interact, containers, entities, bucket, entityplace, pvp, damage, fall, use, mobspawn. (drop, pickup and hunger are world rules only.)");
+        if (!ProtectLogic.isFlag(f) || f.equals("claims") || f.equals("drop") || f.equals("pickup") || f.equals("hunger")) return fail(c.getSource(), "Region flags: build, interact, containers, entities, bucket, entityplace, pvp, hurt, fall, use, mobspawn. (drop, pickup and hunger are world rules only.)");
         Object v = ProtectLogic.parseFlag(str(c, "value"));
         if (v == null) return fail(c.getSource(), "Value: true, false or inherit.");
         if (v instanceof Boolean) r.flags.put(f, (Boolean) v);
@@ -254,7 +254,7 @@ final class DimProtect {
     private static int member(CommandContext<CommandSourceStack> c, boolean add) {
         Reg r = find(c);
         if (r == null) return 0;
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         ServerPlayer t = Mc.playerByName(sv, str(c, "player"));
         if (t == null) return fail(c.getSource(), "That player must be online.");
         if (add) r.members.add(Mc.uuid(t));
@@ -267,7 +267,7 @@ final class DimProtect {
     // ================= storage =================
     static JsonObject toJson() {
         JsonObject all = new JsonObject();
-        for (Map.Entry<String, World> e : WORLDS.entrySet()) {
+        for (Map.Entry<String, Level> e : WORLDS.entrySet()) {
             JsonObject w = new JsonObject();
             JsonObject f = new JsonObject();
             for (Map.Entry<String, Boolean> x : e.getValue().flags.entrySet()) f.addProperty(x.getKey(), x.getValue());
@@ -300,14 +300,14 @@ final class DimProtect {
         if (o == null) return;
         for (Map.Entry<String, JsonElement> e : o.entrySet()) {
             JsonObject j = e.getValue().getAsJsonObject();
-            World w = new World();
+            Level w = new Level();
             if (j.has("flags")) for (Map.Entry<String, JsonElement> x : j.getAsJsonObject("flags").entrySet()) w.flags.put(x.getKey(), x.getValue().getAsBoolean());
             if (j.has("regions")) {
                 for (Map.Entry<String, JsonElement> x : j.getAsJsonObject("regions").entrySet()) {
                     JsonObject rj = x.getValue().getAsJsonObject();
                     Reg r = new Reg();
                     r.name = x.getKey();
-                    r.box = new Region(rj.get("x1").getAsInt(), rj.get("y1").getAsInt(), rj.get("z1").getAsInt(), rj.get("x2").getAsInt(), rj.get("y2").getAsInt(), rj.get("z2").getAsInt());
+                    r.box = new Region(rj.getValue("x1").getAsInt(), rj.getValue("y1").getAsInt(), rj.getValue("z1").getAsInt(), rj.getValue("x2").getAsInt(), rj.getValue("y2").getAsInt(), rj.getValue("z2").getAsInt());
                     if (rj.has("flags")) for (Map.Entry<String, JsonElement> f : rj.getAsJsonObject("flags").entrySet()) r.flags.put(f.getKey(), f.getValue().getAsBoolean());
                     if (rj.has("members")) for (JsonElement m : rj.getAsJsonArray("members")) r.members.add(UUID.fromString(m.getAsString()));
                     w.regions.put(r.name, r);

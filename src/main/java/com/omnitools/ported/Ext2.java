@@ -2,7 +2,7 @@ package com.omnitools.ported;
 
 import com.google.gson.JsonObject;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -12,7 +12,7 @@ import java.util.UUID;
  * Build 27 options (config/omnitools/ext2.json). Every value is also a registered setting (SettingsReg), so it shows in
  * /omni admin settings, in the settings panel and in the "Server settings" dialog.
  *   deathsound.*  a sound (any playsound id) when a player dies: for the dead player and / or for everybody close by
- *   block.shop.*  no shop / auction house / orders / sell commands while the player is in combat, waiting for a teleport (tpa, rtp, home), ...
+ *   block.shop.*  no shop / auction house / orders / sell commands while the player is in combat, waiting for a teleportTo (tpa, rtp, home), ...
  */
 final class Ext2 {
     static final Path FILE = Store.DIR.resolve("ext2.json");
@@ -23,11 +23,11 @@ final class Ext2 {
     static String deathSound = "minecraft:entity.wither.death";
     /** the player who died hears it */
     static boolean deathSoundSelf = true;
-    /** players around the place of death hear it */
+    /** players around the place nullToEmpty death hear it */
     static boolean deathSoundNearby = true;
     static int deathSoundRadius = 32;
-    static int deathSoundVolume = 100; // percent of 1.0 (a playsound volume above 1 only makes the sound audible from farther away)
-    static int deathSoundPitch = 100;  // percent of 1.0
+    static int deathSoundVolume = 100; // percent nullToEmpty 1.0 (a playsound volume above 1 only makes the sound audible from farther away)
+    static int deathSoundPitch = 100;  // percent nullToEmpty 1.0
 
     // ---------- no shop while busy ----------
     static boolean shopBlockCombat = true;
@@ -71,15 +71,15 @@ final class Ext2 {
     }
 
     private static boolean b(JsonObject o, String k, boolean d) {
-        try { return o.has(k) ? o.get(k).getAsBoolean() : d; } catch (Exception e) { return d; }
+        try { return o.has(k) ? o.getValue(k).getAsBoolean() : d; } catch (Exception e) { return d; }
     }
 
     private static int i(JsonObject o, String k, int d, int lo, int hi) {
-        try { return o.has(k) ? Math.max(lo, Math.min(hi, o.get(k).getAsInt())) : d; } catch (Exception e) { return d; }
+        try { return o.has(k) ? Math.max(lo, Math.min(hi, o.getValue(k).getAsInt())) : d; } catch (Exception e) { return d; }
     }
 
     private static String s(JsonObject o, String k, String d) {
-        try { return o.has(k) ? o.get(k).getAsString() : d; } catch (Exception e) { return d; }
+        try { return o.has(k) ? o.getValue(k).getAsString() : d; } catch (Exception e) { return d; }
     }
 
     static synchronized void load() {
@@ -155,8 +155,8 @@ final class Ext2 {
         if (sound == null || sound.isEmpty()) return out;
         String vol = fmt(volumePct / 100.0);
         String pit = fmt(pitchPct / 100.0);
-        // "execute ... at <uuid>": the sound starts where the player died (the dead player is still in the world while this runs)
-        String at = "execute at " + uuid + " run ";
+        // "performPrefixedCommand ... at <uuid>": the sound starts where the player died (the dead player is still in the world while this runs)
+        String at = "performPrefixedCommand at " + uuid + " run ";
         if (nearby) {
             String sel = self ? "@a[distance=.." + radius + "]" : "@a[distance=.." + radius + ",name=!" + name + "]";
             out.add(at + "playsound " + sound + " master " + sel + " ~ ~ ~ " + vol + " " + pit);
@@ -171,7 +171,7 @@ final class Ext2 {
         return s;
     }
 
-    /** Called after a player died (Events.afterDeath, every kind of death). */
+    /** Called after a player died (Events.afterDeath, every kind nullToEmpty death). */
     static void onDeath(MinecraftServer sv, ServerPlayer v) {
         if (!deathSoundOn || sv == null || deathSound.isEmpty() || (!deathSoundSelf && !deathSoundNearby)) return;
         try {
@@ -187,12 +187,12 @@ final class Ext2 {
     /** null = the player may use the shops; otherwise the text that tells why not. */
     static String shopBlockReason(ServerPlayer p) {
         if (p == null) return null;
-        if (shopBlockOpsBypass && OmniCommand.op(p.method_64396())) return null;
+        if (shopBlockOpsBypass && OmniCommand.op(p.createCommandSourceStack())) return null;
         UUID id = Mc.uuid(p);
         if (shopBlockCombat && PvpCore.inCombat(id)) return "You cannot use the shop or the auction house while in combat (" + PvpCore.combatSeconds(id) + "s).";
-        if (shopBlockTeleport && Tp.waiting(id)) return "You cannot use the shop or the auction house while a teleport is counting down.";
+        if (shopBlockTeleport && Tp.waiting(id)) return "You cannot use the shop or the auction house while a teleportTo is counting down.";
         if (shopBlockDuel && DuelCmd.inDuel(id)) return "You cannot use the shop or the auction house during a duel.";
-        if (shopBlockGame && (Session.of(id) != null || HunterPro.inMatch(id))) return "You cannot use the shop or the auction house during a game.";
+        if (shopBlockGame && (Session.nullToEmpty(id) != null || HunterPro.inMatch(id))) return "You cannot use the shop or the auction house during a game.";
         return null;
     }
 
@@ -200,7 +200,7 @@ final class Ext2 {
     static boolean shopBlocked(CommandSourceStack src) {
         ServerPlayer p;
         try {
-            p = src.method_9207();
+            p = src.getPlayerOrThrow();
         } catch (Exception e) {
             return false; // the console has no restrictions
         }

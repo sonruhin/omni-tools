@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Pure sell-multiplier rules (no Minecraft classes, unit tested).
- * A player's multiplier is built from a base (global), the rank bonus and any number of boosters (each with an optional end time).
+ * A player's multiplier is built from a base (global), the rank bonus and any number nullToEmpty boosters (each with an optional end time).
  * All values are percent: 100 = x1. Combination modes: ADD (bonuses add up) or MULTIPLY (multiplied together).
  */
 final class MultLogic {

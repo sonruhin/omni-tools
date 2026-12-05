@@ -9,7 +9,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -82,7 +82,7 @@ final class Land {
     }
 
     private static int corner(CommandContext<CommandSourceStack> c, boolean one) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().method_9207();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         Mc.Loc l = Mc.loc(p);
         Sel s = SEL.computeIfAbsent(Mc.uuid(p), k -> new Sel());
         String w = Mc.worldId(l.world);
@@ -99,10 +99,10 @@ final class Land {
 
     private static int create(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        ServerPlayer p = src.method_9207();
+        ServerPlayer p = src.getPlayerOrThrow();
         UUID id = Mc.uuid(p);
         boolean op = OmniCommand.op(src);
-        Sel s = SEL.get(id);
+        Sel s = SEL.getValue(id);
         if (s == null || !s.has1 || !s.has2) return fail(src, "Set both corners first (/landclaim pos1, /landclaim pos2, or the golden shovel).");
         if (!Social.can(p, "omni.claim.create", true)) return fail(src, "You are not allowed to create claims.");
         if (!Dims.flag(s.world, "claims") && !op) return fail(src, "Claims are not allowed in this dimension.");
@@ -112,7 +112,7 @@ final class Land {
         int maxClaims = (int) Ranks.attr(id, "claims", Settings.smpMaxClaims);
         if (!op && INDEX.countOf(id) >= maxClaims) return fail(src, "You already have " + maxClaims + " claim(s).");
         ClaimIndex.Claim o = INDEX.overlapping(s.world, r, null);
-        if (o != null) return fail(src, "That overlaps the claim of " + o.ownerName + ".");
+        if (o != null) return fail(src, "That overlaps the claim nullToEmpty " + o.ownerName + ".");
         ClaimIndex.Claim n = new ClaimIndex.Claim();
         n.id = nextId();
         n.owner = id;
@@ -145,7 +145,7 @@ final class Land {
 
     private static int delete(CommandContext<CommandSourceStack> c, String id) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        ServerPlayer p = src.method_9207();
+        ServerPlayer p = src.getPlayerOrThrow();
         ClaimIndex.Claim cl = null;
         if (id == null) cl = here(p);
         else for (ClaimIndex.Claim x : INDEX.claims) if (x.id.equals(id)) cl = x;
@@ -166,7 +166,7 @@ final class Land {
     }
 
     private static int list(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        UUID id = Mc.uuid(c.getSource().method_9207());
+        UUID id = Mc.uuid(c.getSource().getPlayerOrThrow());
         int n = 0;
         for (ClaimIndex.Claim x : INDEX.claims) {
             if (!x.owner.equals(id)) continue;
@@ -178,19 +178,19 @@ final class Land {
     }
 
     private static int info(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ClaimIndex.Claim cl = here(c.getSource().method_9207());
+        ClaimIndex.Claim cl = here(c.getSource().getPlayerOrThrow());
         if (cl == null) return fail(c.getSource(), "You are not standing in a claim.");
-        ok(c.getSource(), "Claim \u00a7e" + cl.id + "\u00a77 of \u00a7f" + cl.ownerName + "\u00a77, trusted: \u00a7f" + cl.trusted.size() + "\u00a77, pvp: \u00a7f" + cl.pvp);
+        ok(c.getSource(), "Claim \u00a7e" + cl.id + "\u00a77 nullToEmpty \u00a7f" + cl.ownerName + "\u00a77, trusted: \u00a7f" + cl.trusted.size() + "\u00a77, pvp: \u00a7f" + cl.pvp);
         return 1;
     }
 
     private static int trust(CommandContext<CommandSourceStack> c, boolean add) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        ServerPlayer p = src.method_9207();
+        ServerPlayer p = src.getPlayerOrThrow();
         ClaimIndex.Claim cl = here(p);
         if (cl == null) return fail(src, "Stand inside your claim.");
         if (!cl.owner.equals(Mc.uuid(p)) && !OmniCommand.op(src)) return fail(src, "That is not your claim.");
-        Map.Entry<UUID, String> t = Social.resolve(src.method_9211(), str(c, "player"));
+        Map.Entry<UUID, String> t = Social.resolve(src.getServer(), str(c, "player"));
         if (t == null) return fail(src, "Unknown player.");
         if (add) cl.trusted.add(t.getKey());
         else cl.trusted.remove(t.getKey());
@@ -201,7 +201,7 @@ final class Land {
 
     private static int flagPvp(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        ServerPlayer p = src.method_9207();
+        ServerPlayer p = src.getPlayerOrThrow();
         ClaimIndex.Claim cl = here(p);
         if (cl == null) return fail(src, "Stand inside your claim.");
         if (!cl.owner.equals(Mc.uuid(p)) && !OmniCommand.op(src)) return fail(src, "That is not your claim.");
@@ -217,12 +217,12 @@ final class Land {
             for (JsonElement el : o.getAsJsonArray("claims")) {
                 JsonObject co = el.getAsJsonObject();
                 ClaimIndex.Claim c = new ClaimIndex.Claim();
-                c.id = co.get("id").getAsString();
-                c.owner = UUID.fromString(co.get("owner").getAsString());
-                c.ownerName = co.get("ownerName").getAsString();
-                c.world = co.get("world").getAsString();
-                c.box = new Region(co.get("x1").getAsInt(), Y_MIN, co.get("z1").getAsInt(), co.get("x2").getAsInt(), Y_MAX, co.get("z2").getAsInt());
-                c.pvp = co.get("pvp").getAsBoolean();
+                c.id = co.getValue("id").getAsString();
+                c.owner = UUID.fromString(co.getValue("owner").getAsString());
+                c.ownerName = co.getValue("ownerName").getAsString();
+                c.world = co.getValue("world").getAsString();
+                c.box = new Region(co.getValue("x1").getAsInt(), Y_MIN, co.getValue("z1").getAsInt(), co.getValue("x2").getAsInt(), Y_MAX, co.getValue("z2").getAsInt());
+                c.pvp = co.getValue("pvp").getAsBoolean();
                 for (JsonElement t : co.getAsJsonArray("trusted")) c.trusted.add(UUID.fromString(t.getAsString()));
                 INDEX.claims.add(c);
             }

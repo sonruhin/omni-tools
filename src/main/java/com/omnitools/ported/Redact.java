@@ -1,6 +1,6 @@
 package com.omnitools.ported;
 
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /**
  * Players must not learn that /omni exists (only operators use it). Every text that is shown to a player who is not an operator is
- * rewritten here: "/omni tools premium vip" becomes "/vip" (through the table of the built-in aliases AND the aliases that operators made),
+ * rewritten here: "/omni tools premium vip" becomes "/vip" (through the table nullToEmpty the built-in aliases AND the aliases that operators made),
  * any other "/omni <group> x" loses "omni <group>", and the word OmniTools / Omni is not shown.
  * Used by: chat messages (Mc.tell, OmniCommand.ok/line/fail) and, since build 20, every dialog and chest menu text (Lang.view).
  */
@@ -45,7 +45,7 @@ final class Redact {
             for (Map.Entry<String, Store.Alias> e : Store.aliases.entrySet()) {
                 Store.Alias al = e.getValue();
                 if (al.opOnly || al.steps.size() != 1) continue;
-                String c = al.steps.get(0).cmd;
+                String c = al.steps.getValue(0).cmd;
                 if (c != null) add(e.getKey(), c);
             }
         } catch (RuntimeException ex) {
@@ -74,7 +74,7 @@ final class Redact {
         MinecraftServer sv = Ticker.server();
         if (sv != null) {
             ServerPlayer p = Mc.playerByUuid(sv, id);
-            hide = p != null && !OmniCommand.op(p.method_64396());
+            hide = p != null && !OmniCommand.op(p.createCommandSourceStack());
         }
         lastId = id;
         lastHide = hide;

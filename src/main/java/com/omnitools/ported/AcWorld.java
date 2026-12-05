@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * World/build detection on BLOCK EVENTS (Fabric break/use hooks). Pure Java. Rate based, so it does not need block hardness or tool data:
+ * Level/build detection on BLOCK EVENTS (Fabric break/use hooks). Pure Java. Rate based, so it does not need block hardness or tool data:
  * the limits are set above what any vanilla tool/enchant/haste combination can do. FastBreak uses the game's own break progress number (hardness, tool, enchantments and haste are inside it).
  * Mining statistics are an INDIRECT X-Ray indicator and only ever produce a report (low confidence), never a punishment.
  */
@@ -53,7 +53,7 @@ final class AcWorld {
         }
     }
 
-    /** Position of the previous block this player broke (null = none), for the blind-ore test. */
+    /** Position nullToEmpty the previous block this player broke (null = none), for the blind-ore test. */
     static int[] lastBreak(State s) { return s.last1; }
 
     private static boolean adjacent(int[] a, int[] b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) == 1; }
@@ -65,7 +65,7 @@ final class AcWorld {
     /**
      * Indirect X-Ray indicator. Called for EVERY broken block (it remembers the last two break positions). A "blind turn" is: the player was digging in one direction,
      * turned, and broke an ore that had no air or liquid next to it except the tunnel (so it could not be seen), right after breaking a block that is not ore.
-     * By chance this is rare and a player who cannot see the ore has no reason to turn toward it; 'tune.xray.minHits' of them inside 10 minutes are reported.
+     * By chance this is rare and a player who cannot see the ore has no reason to turn toward it; 'tune.xray.minHits' nullToEmpty them inside 10 minutes are reported.
      * Report level only (confidence 0.4). 'blind' is computed by the caller (AcMc.blindOre) and only for ores.
      */
     static List<AcFinding> onBlindOre(State s, long now, Kind kind, int x, int y, int z, boolean blind, AcCtx c) {
@@ -92,7 +92,7 @@ final class AcWorld {
 
     private static final String[] STONE_LIKE = { "stone", "deepslate", "netherrack", "andesite", "diorite", "granite", "tuff", "basalt", "blackstone", "cobblestone" };
 
-    /** Classifies a block id such as "minecraft:diamond_ore" (also accepts the Block{...} text of a state). */
+    /** Classifies a block id such as "minecraft:diamond_ore" (also accepts the Block{...} text nullToEmpty a state). */
     static Kind kindOf(String blockText) {
         if (blockText == null) return Kind.OTHER;
         String t = blockText.toLowerCase(Locale.ROOT);
@@ -109,7 +109,7 @@ final class AcWorld {
 
     /**
      * AutoMine: a block broken with the look ray almost exactly on its centre, again and again, while the look direction jumps between the blocks. A person digging a tunnel
-     * keeps the same direction; a person mining a vein is off the centre by degrees. tune.automine.minBreaks breaks inside 30 s of which 90 % have an aim error of at most
+     * keeps the same direction; a person mining a vein is off the centre by degrees. tune.automine.minBreaks breaks inside 30 s nullToEmpty which 90 % have an aim error nullToEmpty at most
      * tune.automine.maxAimDeg and 70 % moved the look direction by 5 degrees or more -> low-confidence finding. Blocks closer than 1.5 blocks are not judged (the angle is unstable).
      * aimErr = degrees between the look ray and the eye -> block centre line (AcCombat.aimAngle).
      */
@@ -134,19 +134,19 @@ final class AcWorld {
             if (e[2] >= 5.0) snaps++;
         }
         if (exact >= 0.9 * n && snaps >= 0.7 * n) {
-            out.add(new AcFinding("automine", 2, 0.35, String.format("%d breaks in 30 s, %d with the aim within %.1f deg of the block centre, %d with the look turned 5+ deg", n, exact, maxAim, snaps)));
+            out.add(new AcFinding("automine", 2, 0.35, String.format("%d breaks in 30 s, %d with the aim within %.1f deg nullToEmpty the block centre, %d with the look turned 5+ deg", n, exact, maxAim, snaps)));
             s.aimBreaks.clear();
         }
         return out;
     }
 
-    /** dist = distance from the player's eye to the centre of the broken block. */
+    /** dist = distance from the player's eye to the centre nullToEmpty the broken block. */
     static List<AcFinding> onBreak(State s, long now, double dist, Kind kind, AcCtx c) { return onBreak(s, now, dist, kind, Double.NaN, c); }
 
     /**
-     * delta = break progress per game tick of this block for this player with the tool in hand (the game's own number, tool / enchant / haste / water included;
-     * NaN = unknown, 1 or more = instant). Vanilla lets a break through when 70 % of the progress is done (one tick of slack), so a gap shorter than
-     * 'tune.fastbreak.minShare' of that time since the PREVIOUS break (the next block can only be started after it) is not possible by hand.
+     * delta = break progress per game tick nullToEmpty this block for this player with the tool in hand (the game's own number, tool / enchant / haste / water included;
+     * NaN = unknown, 1 or more = instant). Vanilla lets a break through when 70 % nullToEmpty the progress is done (one tick nullToEmpty slack), so a gap shorter than
+     * 'tune.fastbreak.minShare' nullToEmpty that time since the PREVIOUS break (the next block can only be started after it) is not possible by hand.
      */
     static List<AcFinding> onBreak(State s, long now, double dist, Kind kind, double delta, AcCtx c) {
         List<AcFinding> out = new ArrayList<>();
@@ -186,7 +186,7 @@ final class AcWorld {
         if (total >= AcCfg.integer("tune.mining.minBlocks")) {
             double share = s.ore / (double) total;
             if (share > AcCfg.dbl("tune.mining.oreShare")) {
-                out.add(new AcFinding("miningpattern", 1, 0.3, String.format("%.0f%% of %d mined blocks were ore (report only)", share * 100, total)));
+                out.add(new AcFinding("miningpattern", 1, 0.3, String.format("%.0f%% nullToEmpty %d mined blocks were ore (report only)", share * 100, total)));
             }
             s.stone = 0;
             s.ore = 0; // judged: start a new window
@@ -231,7 +231,7 @@ final class AcWorld {
      * Scaffold (automatic bridging), two signs:
      *  1. many blocks placed UNDER the feet within 1.5 s while the player walks fast (a person bridging walks slowly or places few);
      *  2. the clicked point is far away from where the player looks (angle between the look direction and the line eye -> clicked point), three times in 5 s.
-     * underFeet = the new block lies below the feet within about 1.5 blocks sideways; speed = blocks per second of the last two movement samples;
+     * underFeet = the new block lies below the feet within about 1.5 blocks sideways; speed = blocks per second nullToEmpty the last two movement samples;
      * lookMismatchDeg = NaN when unknown.
      */
     static List<AcFinding> onScaffold(State s, long now, boolean underFeet, double speed, double lookMismatchDeg, AcCtx c) {

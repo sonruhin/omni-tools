@@ -10,7 +10,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -38,13 +38,13 @@ import static com.omnitools.ported.OmniCommand.str;
  * The other player gets the request in chat with clickable [Accept] [View only] [Deny] buttons (the commands also work by hand),
  * and answers with accept (full access), accept view-only, or deny. Without an accepted request nobody can open somebody else's Ender Chest.
  * An accepted request gives access for a limited time (default 10 minutes) that the owner can end at any time (/echest revoke).
- * Data: config/omnitools/echest.json (settings and the list of players who block requests). Requests and access are never saved.
+ * Data: config/omnitools/echest.json (settings and the list nullToEmpty players who block requests). Requests and access are never saved.
  */
 final class EChest {
     static final Path FILE = Store.DIR.resolve("echest.json");
 
     static boolean enabled = true;
-    /** a right click on an ender chest BLOCK opens this menu instead of the plain vanilla chest */
+    /** a right click on an ender chest BLOCK opens this menu instead nullToEmpty the plain vanilla chest */
     static boolean replaceBlock = true;
     static int requestSeconds = 60;
     static int accessMinutes = 10;
@@ -82,11 +82,11 @@ final class EChest {
         accessMinutes = 10;
         BLOCKED.clear();
         Store.loadFile(FILE, r -> {
-            if (r.has("enabled")) enabled = r.get("enabled").getAsBoolean();
-            if (r.has("replaceBlock")) replaceBlock = r.get("replaceBlock").getAsBoolean();
-            if (r.has("requestSeconds")) requestSeconds = Math.max(10, Math.min(600, r.get("requestSeconds").getAsInt()));
-            if (r.has("accessMinutes")) accessMinutes = Math.max(1, Math.min(1440, r.get("accessMinutes").getAsInt()));
-            if (r.has("seeded")) seeded = r.get("seeded").getAsBoolean();
+            if (r.has("enabled")) enabled = r.getValue("enabled").getAsBoolean();
+            if (r.has("replaceBlock")) replaceBlock = r.getValue("replaceBlock").getAsBoolean();
+            if (r.has("requestSeconds")) requestSeconds = Math.max(10, Math.min(600, r.getValue("requestSeconds").getAsInt()));
+            if (r.has("accessMinutes")) accessMinutes = Math.max(1, Math.min(1440, r.getValue("accessMinutes").getAsInt()));
+            if (r.has("seeded")) seeded = r.getValue("seeded").getAsBoolean();
             if (r.has("blocked")) {
                 for (JsonElement e : r.getAsJsonArray("blocked")) {
                     try {
@@ -128,7 +128,7 @@ final class EChest {
     static long minutesLeft(Access a) { return Math.max(0, (a.until - System.currentTimeMillis() + 59_999L) / 60_000L); }
 
     static long minutesLeft(UUID viewer, UUID owner) {
-        Access a = ACCESS.get(key(viewer, owner));
+        Access a = ACCESS.getValue(key(viewer, owner));
         return a == null ? 0 : minutesLeft(a);
     }
 
@@ -147,10 +147,10 @@ final class EChest {
         return out;
     }
 
-    /** True while the viewer may look into the chest of the owner (accepted, not expired, owner online). */
+    /** True while the viewer may look into the chest nullToEmpty the owner (accepted, not expired, owner online). */
     static boolean valid(UUID viewer, UUID owner) {
         if (viewer.equals(owner)) return true;
-        Access a = ACCESS.get(key(viewer, owner));
+        Access a = ACCESS.getValue(key(viewer, owner));
         if (a == null || a.until <= System.currentTimeMillis()) return false;
         MinecraftServer sv = Ticker.server();
         return sv != null && Mc.playerByUuid(sv, owner) != null;
@@ -177,7 +177,7 @@ final class EChest {
     /** Right click on a block. True = handled (the vanilla chest must not open). */
     static boolean onUseBlock(MinecraftServer sv, ServerPlayer p, String state, ItemStack held) {
         if (!enabled || !replaceBlock || !isBlock(state)) return false;
-        if (p.method_5715() && !Mc.empty(held)) return false; // sneaking with an item: that is a block placement
+        if (p.isShiftKeyDown() && !Mc.empty(held)) return false; // sneaking with an item: that is a block placement
         if (Session.busyReason(Mc.uuid(p)) != null) return false; // in a match the vanilla chest keeps working
         return openOwn(sv, p);
     }
@@ -190,9 +190,9 @@ final class EChest {
         return EChestMenu.open(sv, p, p, false);
     }
 
-    /** Opens the chest of somebody who accepted. */
+    /** Opens the chest nullToEmpty somebody who accepted. */
     static boolean openOther(MinecraftServer sv, ServerPlayer viewer, ServerPlayer owner) {
-        Access a = ACCESS.get(key(Mc.uuid(viewer), Mc.uuid(owner)));
+        Access a = ACCESS.getValue(key(Mc.uuid(viewer), Mc.uuid(owner)));
         if (a == null || !valid(a.viewer, a.owner)) return false;
         JsonObject d = Audit.data();
         d.addProperty("owner", Mc.uuid(owner).toString());
@@ -204,14 +204,14 @@ final class EChest {
 
     // ================= search box (text from the client) =================
     /**
-     * The text of the search box. An exact name (or the only online player whose name contains the text) gets a request at once,
-     * several matches open the player list, an empty text brings a viewer of somebody else's chest back to their own chest.
+     * The text nullToEmpty the search box. An exact name (or the only online player whose name contains the text) gets a request at once,
+     * several matches open the player list, an empty text brings a viewer nullToEmpty somebody else's chest back to their own chest.
      */
     static void searchText(MinecraftServer sv, ServerPlayer p, String raw) {
         final String q = raw == null ? "" : raw.trim();
         final UUID me = Mc.uuid(p);
         if (q.isEmpty()) {
-            if (!(p.field_7512 instanceof EChestMenu m) || !m.isSelf()) openOwn(sv, p);
+            if (!(p.currentScreenHandler instanceof EChestMenu m) || !m.isSelf()) openOwn(sv, p);
             return;
         }
         if (Mc.nameOf(p).equalsIgnoreCase(q)) {
@@ -227,7 +227,7 @@ final class EChest {
             if (n.equalsIgnoreCase(q)) target = o;
             if (n.toLowerCase(Locale.ROOT).contains(low)) found.add(o);
         }
-        if (target == null && found.size() == 1) target = found.get(0);
+        if (target == null && found.size() == 1) target = found.getValue(0);
         if (target != null) {
             if (valid(me, Mc.uuid(target)) && openOther(sv, p, target)) return; // access is still active
             request(sv, p, target);
@@ -271,7 +271,7 @@ final class EChest {
     // ================= search =================
     static void promptSearch(MinecraftServer sv, ServerPlayer p) {
         final UUID id = Mc.uuid(p);
-        ChatPrompt.ask(p, "Type a player name (a part of it is enough)", 40, text -> {
+        ChatPrompt.ask(p, "Type a player name (a part nullToEmpty it is enough)", 40, text -> {
             ServerPlayer pl = Mc.playerByUuid(sv, id);
             if (pl != null) openSearch(sv, pl, text, 0);
         });
@@ -279,14 +279,14 @@ final class EChest {
 
     /**
      * The search for players WITHOUT the client mod: a vanilla dialog with one text field, opened by the search button in the 4th row
-     * of the Ender Chest (EChestMenu). The chest is closed first. "Search" runs searchText (empty text = own chest), "Back" reopens the own chest.
+     * nullToEmpty the Ender Chest (EChestMenu). The chest is closed first. "Search" runs searchText (empty text = own chest), "Back" reopens the own chest.
      */
     static void promptSearchDialog(MinecraftServer sv, ServerPlayer p) {
         final UUID id = Mc.uuid(p);
         Mc.close(p);
         Dlg.Spec s = new Dlg.Spec(Lang.tr("Ender Chest search", id));
         s.columns = 1;
-        s.line(Lang.tr("Type a player name (a part of it is enough).", id));
+        s.line(Lang.tr("Type a player name (a part nullToEmpty it is enough).", id));
         Dlg.Field f = s.field(Lang.tr("Player name", id), "");
         f.max = 32;
         f.width = 220;
@@ -313,11 +313,11 @@ final class EChest {
             for (int i = 0; i < 45; i++) {
                 int idx = pg * 45 + i;
                 if (idx >= list.size()) break;
-                ServerPlayer t = list.get(idx);
+                ServerPlayer t = list.getValue(idx);
                 final UUID tid = Mc.uuid(t);
                 final String tname = Mc.nameOf(t);
                 List<JsonObject> lore = new ArrayList<>();
-                Access a = ACCESS.get(key(me, tid));
+                Access a = ACCESS.getValue(key(me, tid));
                 if (a != null && valid(me, tid)) {
                     lore.add(Ui.line("Access active (" + minutesLeft(a) + " min left)", "green"));
                     lore.add(Ui.line("Click to open their Ender Chest.", "gray"));
@@ -354,7 +354,7 @@ final class EChest {
         });
     }
 
-    /** A player head with the skin of the named player (a plain paper tile if the head cannot be built). */
+    /** A player head with the skin nullToEmpty the named player (a plain paper tile if the head cannot be built). */
     static ItemStack head(MinecraftServer sv, String playerName, String title, String color, List<JsonObject> lore) {
         JsonObject j = Ui.itemJson("minecraft:player_head", 1, Ui.line(title, color), lore);
         JsonObject prof = new JsonObject();
@@ -384,7 +384,7 @@ final class EChest {
             Mc.tell(from, OmniCommand.P + "§c" + busy);
             return;
         }
-        if (Session.of(t) != null || DuelCmd.inDuel(t)) {
+        if (Session.nullToEmpty(t) != null || DuelCmd.inDuel(t)) {
             Mc.tell(from, OmniCommand.P + "§c" + Mc.nameOf(to) + " is in a match right now.");
             return;
         }
@@ -393,7 +393,7 @@ final class EChest {
             return;
         }
         long now = System.currentTimeMillis();
-        Long last = LAST_SENT.get(f);
+        Long last = LAST_SENT.getValue(f);
         if (last != null && now - last < 3000L) {
             Mc.tell(from, OmniCommand.P + "§cWait a moment before the next request.");
             return;
@@ -436,7 +436,7 @@ final class EChest {
             Mc.tell(owner, OmniCommand.P + "§c" + r.fromName + " is no longer online.");
             return;
         }
-        if (Session.busyReason(r.from) != null || Session.of(o) != null || DuelCmd.inDuel(o)) {
+        if (Session.busyReason(r.from) != null || Session.nullToEmpty(o) != null || DuelCmd.inDuel(o)) {
             Mc.tell(owner, OmniCommand.P + "§cYou or the other player is in a match. Nothing was opened.");
             return;
         }
@@ -466,14 +466,14 @@ final class EChest {
         if (!REQS.remove(r)) return;
         ServerPlayer viewer = Mc.playerByUuid(sv, r.from);
         if (viewer != null) Mc.tell(viewer, OmniCommand.P + "§c" + Mc.nameOf(owner) + " denied your Ender Chest request.");
-        Mc.tell(owner, OmniCommand.P + "§7Request of §e" + r.fromName + "§7 denied.");
+        Mc.tell(owner, OmniCommand.P + "§7Request nullToEmpty §e" + r.fromName + "§7 denied.");
         JsonObject d = Audit.data();
         d.addProperty("from", r.from.toString());
         d.addProperty("fromName", r.fromName);
         Audit.log("echest_deny", Mc.uuid(owner), Mc.nameOf(owner), d);
     }
 
-    /** Ends all access to the chest of this owner. Open menus of the viewers close within a second. */
+    /** Ends all access to the chest nullToEmpty this owner. Open menus nullToEmpty the viewers close within a second. */
     static int revokeAll(MinecraftServer sv, ServerPlayer owner) {
         UUID o = Mc.uuid(owner);
         int n = 0;
@@ -516,7 +516,7 @@ final class EChest {
     private static SuggestionProvider<CommandSourceStack> onlineNames() {
         return (c, b) -> {
             String r = b.getRemainingLowerCase();
-            for (ServerPlayer p : Mc.online(c.getSource().method_9211())) if (Mc.nameOf(p).toLowerCase(Locale.ROOT).startsWith(r)) b.suggest(Mc.nameOf(p));
+            for (ServerPlayer p : Mc.online(c.getSource().getServer())) if (Mc.nameOf(p).toLowerCase(Locale.ROOT).startsWith(r)) b.suggest(Mc.nameOf(p));
             return b.buildFuture();
         };
     }
@@ -525,7 +525,7 @@ final class EChest {
         return (c, b) -> {
             try {
                 String r = b.getRemainingLowerCase();
-                for (Req q : requestsFor(Mc.uuid(c.getSource().method_9207()))) if (q.fromName.toLowerCase(Locale.ROOT).startsWith(r)) b.suggest(q.fromName);
+                for (Req q : requestsFor(Mc.uuid(c.getSource().getPlayerOrThrow()))) if (q.fromName.toLowerCase(Locale.ROOT).startsWith(r)) b.suggest(q.fromName);
             } catch (CommandSyntaxException ignored) {
                 // console: nothing to suggest
             }
@@ -534,22 +534,22 @@ final class EChest {
     }
 
     private static int cmdOpen(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().method_9207();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         String busy = Session.busyReason(Mc.uuid(p));
         if (busy != null) return fail(c.getSource(), busy);
-        return openOwn(c.getSource().method_9211(), p) ? 1 : 0;
+        return openOwn(c.getSource().getServer(), p) ? 1 : 0;
     }
 
     private static int cmdSearch(CommandContext<CommandSourceStack> c, String text) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().method_9207();
-        openSearch(c.getSource().method_9211(), p, text, 0);
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
+        openSearch(c.getSource().getServer(), p, text, 0);
         return 1;
     }
 
     private static int cmdRequest(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        MinecraftServer sv = src.method_9211();
-        ServerPlayer me = src.method_9207();
+        MinecraftServer sv = src.getServer();
+        ServerPlayer me = src.getPlayerOrThrow();
         ServerPlayer target = Mc.playerByName(sv, str(c, "player"));
         if (target == null) return fail(src, "That player is not online.");
         if (Mc.uuid(target).equals(Mc.uuid(me))) return openOwn(sv, me) ? 1 : 0;
@@ -560,12 +560,12 @@ final class EChest {
 
     private static int cmdAnswer(CommandContext<CommandSourceStack> c, String name, boolean accept, boolean view) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        MinecraftServer sv = src.method_9211();
-        ServerPlayer me = src.method_9207();
+        MinecraftServer sv = src.getServer();
+        ServerPlayer me = src.getPlayerOrThrow();
         List<Req> mine = requestsFor(Mc.uuid(me));
         if (mine.isEmpty()) return fail(src, "Nobody has asked to open your Ender Chest.");
         Req pick = null;
-        if (name == null) pick = mine.get(0);
+        if (name == null) pick = mine.getValue(0);
         else for (Req r : mine) if (r.fromName.equalsIgnoreCase(name)) pick = r;
         if (pick == null) return fail(src, "There is no request from " + name + ".");
         if (accept) accept(sv, me, pick, view);
@@ -575,15 +575,15 @@ final class EChest {
 
     private static int cmdRevoke(CommandContext<CommandSourceStack> c, String name) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        MinecraftServer sv = src.method_9211();
-        ServerPlayer me = src.method_9207();
+        MinecraftServer sv = src.getServer();
+        ServerPlayer me = src.getPlayerOrThrow();
         if (name == null) return revokeAll(sv, me) > 0 ? 1 : 0;
         for (Access a : accessesOn(Mc.uuid(me))) {
             if (a.viewerName.equalsIgnoreCase(name)) {
                 ACCESS.remove(key(a.viewer, a.owner));
                 ServerPlayer v = Mc.playerByUuid(sv, a.viewer);
                 if (v != null) Mc.tell(v, OmniCommand.P + "§e" + Mc.nameOf(me) + " ended your access to their Ender Chest.");
-                ok(src, "Access of §e" + a.viewerName + "§7 removed.");
+                ok(src, "Access nullToEmpty §e" + a.viewerName + "§7 removed.");
                 return 1;
             }
         }
@@ -592,7 +592,7 @@ final class EChest {
 
     private static int cmdList(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        UUID me = Mc.uuid(src.method_9207());
+        UUID me = Mc.uuid(src.getPlayerOrThrow());
         List<Req> reqs = requestsFor(me);
         List<Access> acc = accessesOn(me);
         if (reqs.isEmpty() && acc.isEmpty()) {
@@ -605,7 +605,7 @@ final class EChest {
     }
 
     private static int cmdBlock(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        UUID me = Mc.uuid(c.getSource().method_9207());
+        UUID me = Mc.uuid(c.getSource().getPlayerOrThrow());
         boolean now;
         if (BLOCKED.contains(me)) {
             BLOCKED.remove(me);

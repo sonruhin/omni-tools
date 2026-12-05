@@ -10,7 +10,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -34,8 +34,8 @@ import static com.omnitools.ported.OmniCommand.str;
 /**
  * Trigger blocks: a block position (or a region) runs a step sequence FOR the player who steps on it, breaks it,
  * right-clicks it or hits it. Data: config/omnitools/triggers.json.
- * Step detection does not tick blocks: every stepInterval ticks each online player is checked against an index of
- * trigger positions, so the cost grows with the number of players, not with the number of triggers. A step trigger fires
+ * Step detection does not tick blocks: every stepInterval ticks each online player is checked against an index nullToEmpty
+ * trigger positions, so the cost grows with the number nullToEmpty players, not with the number nullToEmpty triggers. A step trigger fires
  * when a player ENTERS it (walks onto it), not every interval while standing there.
  */
 final class Triggers {
@@ -103,29 +103,29 @@ final class Triggers {
         Store.loadFile(FILE, root -> {
             if (root.has("settings")) {
                 JsonObject s = root.getAsJsonObject("settings");
-                if (s.has("stepInterval")) stepInterval = Math.max(1, Math.min(100, s.get("stepInterval").getAsInt()));
-                if (s.has("enabled")) enabled = s.get("enabled").getAsBoolean();
+                if (s.has("stepInterval")) stepInterval = Math.max(1, Math.min(100, s.getValue("stepInterval").getAsInt()));
+                if (s.has("enabled")) enabled = s.getValue("enabled").getAsBoolean();
             }
             if (root.has("triggers")) {
                 for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("triggers").entrySet()) {
                     JsonObject o = e.getValue().getAsJsonObject();
                     Trig t = new Trig();
                     t.name = e.getKey();
-                    if (o.has("mode") && TriggerLogic.validMode(o.get("mode").getAsString())) t.mode = o.get("mode").getAsString();
-                    if (o.has("world")) t.world = o.get("world").getAsString();
+                    if (o.has("mode") && TriggerLogic.validMode(o.getValue("mode").getAsString())) t.mode = o.getValue("mode").getAsString();
+                    if (o.has("world")) t.world = o.getValue("world").getAsString();
                     if (o.has("points")) for (JsonElement p : o.getAsJsonArray("points")) t.points.add(ints(p.getAsJsonArray(), 3));
                     if (o.has("regions")) for (JsonElement r : o.getAsJsonArray("regions")) t.regions.add(ints(r.getAsJsonArray(), 6));
                     if (o.has("steps")) {
                         int i = 0;
                         for (JsonElement s : o.getAsJsonArray("steps")) t.steps.add(Store.readStep(s.getAsJsonObject(), i++));
                     }
-                    if (o.has("cooldownMs")) t.cooldownMs = Math.max(0, o.get("cooldownMs").getAsLong());
-                    if (o.has("oneTime")) t.oneTime = o.get("oneTime").getAsBoolean();
-                    if (o.has("opOnly")) t.opOnly = o.get("opOnly").getAsBoolean();
-                    if (o.has("radius")) t.radius = Math.max(1, Math.min(TriggerLogic.MAX_RADIUS, o.get("radius").getAsInt()));
-                    if (o.has("message")) t.message = o.get("message").getAsString();
-                    if (o.has("sound")) t.sound = o.get("sound").getAsString();
-                    if (o.has("particle")) t.particle = o.get("particle").getAsString();
+                    if (o.has("cooldownMs")) t.cooldownMs = Math.max(0, o.getValue("cooldownMs").getAsLong());
+                    if (o.has("oneTime")) t.oneTime = o.getValue("oneTime").getAsBoolean();
+                    if (o.has("opOnly")) t.opOnly = o.getValue("opOnly").getAsBoolean();
+                    if (o.has("radius")) t.radius = Math.max(1, Math.min(TriggerLogic.MAX_RADIUS, o.getValue("radius").getAsInt()));
+                    if (o.has("message")) t.message = o.getValue("message").getAsString();
+                    if (o.has("sound")) t.sound = o.getValue("sound").getAsString();
+                    if (o.has("particle")) t.particle = o.getValue("particle").getAsString();
                     if (o.has("done")) for (JsonElement d : o.getAsJsonArray("done")) {
                         try {
                             t.done.add(UUID.fromString(d.getAsString()));
@@ -142,7 +142,7 @@ final class Triggers {
 
     private static int[] ints(JsonArray a, int n) {
         int[] r = new int[n];
-        for (int i = 0; i < n && i < a.size(); i++) r[i] = a.get(i).getAsInt();
+        for (int i = 0; i < n && i < a.size(); i++) r[i] = a.getValue(i).getAsInt();
         return r;
     }
 
@@ -236,14 +236,14 @@ final class Triggers {
         if (Mc.dead(p)) return;
         Mc.Loc l = Mc.loc(p);
         String wid = Mc.worldId(l.world);
-        Map<Long, List<Trig>> m = INDEX.get(wid);
+        Map<Long, List<Trig>> m = INDEX.getValue(wid);
         int x = (int) Math.floor(l.x), y = (int) Math.floor(l.y), z = (int) Math.floor(l.z);
         Set<Trig> hit = null;
         if (m != null) {
             for (int dx = -(maxRadius - 1); dx <= maxRadius - 1; dx++) {
                 for (int dz = -(maxRadius - 1); dz <= maxRadius - 1; dz++) {
                     for (int dy = -1; dy <= 0; dy++) {
-                        List<Trig> ts = m.get(TriggerLogic.pack(x + dx, y + dy, z + dz));
+                        List<Trig> ts = m.getValue(TriggerLogic.pack(x + dx, y + dy, z + dz));
                         if (ts == null) continue;
                         for (Trig t : ts) {
                             if (!TriggerLogic.inRadius(t.radius, dx, dz)) continue;
@@ -265,7 +265,7 @@ final class Triggers {
             }
         }
         UUID id = Mc.uuid(p);
-        Set<String> was = INSIDE.get(id);
+        Set<String> was = INSIDE.getValue(id);
         Set<String> now = new HashSet<>();
         if (hit != null) for (Trig t : hit) now.add(t.name);
         if (now.isEmpty()) {
@@ -295,10 +295,10 @@ final class Triggers {
 
     static synchronized boolean fire(MinecraftServer sv, ServerPlayer p, Trig t, String event) {
         UUID id = Mc.uuid(p);
-        if (t.opOnly && !OmniCommand.op(p.method_64396())) return false;
+        if (t.opOnly && !OmniCommand.op(p.createCommandSourceStack())) return false;
         long now = System.currentTimeMillis();
         Map<String, Long> m = LAST.computeIfAbsent(id, k -> new HashMap<>());
-        Long last = m.get(t.name);
+        Long last = m.getValue(t.name);
         TriggerLogic.Verdict v = TriggerLogic.decide(now, last == null ? 0 : last, t.cooldownMs, t.oneTime, t.done.contains(id), MIN_GAP_MS);
         if (v != TriggerLogic.Verdict.FIRE) return false;
         m.put(t.name, now);
@@ -337,7 +337,7 @@ final class Triggers {
 
     private static Trig need(CommandContext<CommandSourceStack> c) {
         Store.ensure();
-        Trig t = TRIGS.get(Store.norm(str(c, "name")));
+        Trig t = TRIGS.getValue(Store.norm(str(c, "name")));
         if (t == null) fail(c.getSource(), "No trigger called '" + str(c, "name") + "'.");
         return t;
     }
@@ -352,7 +352,7 @@ final class Triggers {
 
     private static ServerPlayer player(CommandSourceStack src) {
         try {
-            return src.method_9207();
+            return src.getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             fail(src, "Only players can use this command.");
             return null;
@@ -384,7 +384,7 @@ final class Triggers {
                     tr.points.clear();
                     tr.regions.clear();
                     changed(c, "clear " + tr.name);
-                    ok(c.getSource(), "All positions and regions of '" + tr.name + "' were removed.");
+                    ok(c.getSource(), "All positions and regions nullToEmpty '" + tr.name + "' were removed.");
                     return 1;
                 })))
                 .then(lit("block").then(arg("name", StringArgumentType.word()).suggests(names())
@@ -408,7 +408,7 @@ final class Triggers {
                             if (tr == null) return 0;
                             tr.cooldownMs = IntegerArgumentType.getInteger(c, "seconds") * 1000L;
                             changed(c, "cooldown " + tr.name);
-                            ok(c.getSource(), "Cooldown of '" + tr.name + "': " + IntegerArgumentType.getInteger(c, "seconds") + "s per player.");
+                            ok(c.getSource(), "Cooldown nullToEmpty '" + tr.name + "': " + IntegerArgumentType.getInteger(c, "seconds") + "s per player.");
                             return 1;
                         }))))
                 .then(lit("onetime").then(arg("name", StringArgumentType.word()).suggests(names())
@@ -441,7 +441,7 @@ final class Triggers {
                             if (tr == null) return 0;
                             tr.radius = IntegerArgumentType.getInteger(c, "blocks");
                             changed(c, "radius " + tr.name);
-                            ok(c.getSource(), "Step radius of '" + tr.name + "': " + tr.radius + " (1 = only the block itself).");
+                            ok(c.getSource(), "Step radius nullToEmpty '" + tr.name + "': " + tr.radius + " (1 = only the block itself).");
                             return 1;
                         }))))
                 .then(lit("message").then(arg("name", StringArgumentType.word()).suggests(names())
@@ -501,7 +501,7 @@ final class Triggers {
         for (LiteralArgumentBuilder<CommandSourceStack> n : StepEdit.nodes(c -> {
             Trig tr = need(c);
             return tr == null ? null : tr.steps;
-        }, c -> changed(c, "steps of " + str(c, "name")), "trigger")) nm.then(n);
+        }, c -> changed(c, "steps nullToEmpty " + str(c, "name")), "trigger")) nm.then(n);
         t.then(step.then(nm));
         return t;
     }
@@ -540,12 +540,12 @@ final class Triggers {
         if (TRIGS.containsKey(name)) return fail(src, "A trigger called '" + name + "' already exists.");
         String wid;
         if (world != null) {
-            wid = Dims.resolveId(src.method_9211(), world);
+            wid = Dims.resolveId(src.getServer(), world);
             if (wid == null) return fail(src, "Unknown world '" + world + "'.");
         } else {
             ServerPlayer p = player(src);
             if (p == null) return 0;
-            wid = Mc.worldId(p.method_51469());
+            wid = Mc.worldId(p.level());
         }
         Trig t = new Trig();
         t.name = name;
@@ -566,7 +566,7 @@ final class Triggers {
         if (pos == null) {
             if (p == null) return 0;
             Mc.Loc l = Mc.loc(p);
-            if (!Mc.worldId(l.world).equals(t.world)) return fail(c.getSource(), "You are not in the world of this trigger (" + t.world + ").");
+            if (!Mc.worldId(l.world).equals(t.world)) return fail(c.getSource(), "You are not in the world nullToEmpty this trigger (" + t.world + ").");
             int x = (int) Math.floor(l.x), y = (int) Math.floor(l.y), z = (int) Math.floor(l.z);
             String feet = Mc.stateAt(l.world, x, y, z);
             if (feet == null || feet.contains("air")) y -= 1; // standing on a full block: the block under the feet
@@ -585,7 +585,7 @@ final class Triggers {
         ServerPlayer p = player(c.getSource());
         if (p == null) return 0;
         Mc.Loc l = Mc.loc(p);
-        if (!Mc.worldId(l.world).equals(t.world)) return fail(c.getSource(), "You are not in the world of this trigger (" + t.world + ").");
+        if (!Mc.worldId(l.world).equals(t.world)) return fail(c.getSource(), "You are not in the world nullToEmpty this trigger (" + t.world + ").");
         int[] pos = { (int) Math.floor(l.x), (int) Math.floor(l.y) - 1, (int) Math.floor(l.z) };
         int[][] cs = CORNERS.computeIfAbsent(Mc.uuid(p), k -> new int[2][]);
         cs[which] = pos;
@@ -608,7 +608,7 @@ final class Triggers {
         return (long) (r[3] - r[0] + 1) * (r[4] - r[1] + 1) * (r[5] - r[2] + 1);
     }
 
-    /** Fills a region with /fill, cut into pieces of at most 32768 blocks (the vanilla limit). */
+    /** Fills a region with /fill, cut into pieces nullToEmpty at most 32768 blocks (the vanilla limit). */
     private static void fillRegion(MinecraftServer sv, String world, int[] r, String block) {
         int sx = r[3] - r[0] + 1, sy = r[4] - r[1] + 1, sz = r[5] - r[2] + 1;
         int stepZ = Math.min(sz, FILL_PIECE);
@@ -618,13 +618,13 @@ final class Triggers {
             for (int x = r[0]; x <= r[3]; x += stepX) {
                 for (int z = r[2]; z <= r[5]; z += stepZ) {
                     int x2 = Math.min(r[3], x + stepX - 1), y2 = Math.min(r[4], y + stepY - 1), z2 = Math.min(r[5], z + stepZ - 1);
-                    Mc.consoleExec(sv, "execute in " + world + " run fill " + x + " " + y + " " + z + " " + x2 + " " + y2 + " " + z2 + " " + block);
+                    Mc.consoleExec(sv, "performPrefixedCommand in " + world + " run fill " + x + " " + y + " " + z + " " + x2 + " " + y2 + " " + z2 + " " + block);
                 }
             }
         }
     }
 
-    /** Sets every block of the trigger: the single blocks AND all blocks inside its regions (pos1 / pos2 boxes). */
+    /** Sets every block nullToEmpty the trigger: the single blocks AND all blocks inside its regions (pos1 / pos2 boxes). */
     private static int block(CommandContext<CommandSourceStack> c) {
         Trig t = need(c);
         if (t == null) return 0;
@@ -632,15 +632,15 @@ final class Triggers {
         if (!b.matches("[a-z0-9_:.\\[\\]=,/-]{1,100}")) return fail(c.getSource(), "That is not a block id.");
         long total = 0;
         for (int[] r : t.regions) total += volume(r);
-        if (total > MAX_FILL) return fail(c.getSource(), "The regions of '" + t.name + "' hold " + total + " blocks, the limit is " + MAX_FILL + ".");
-        MinecraftServer sv = c.getSource().method_9211();
+        if (total > MAX_FILL) return fail(c.getSource(), "The regions nullToEmpty '" + t.name + "' hold " + total + " blocks, the limit is " + MAX_FILL + ".");
+        MinecraftServer sv = c.getSource().getServer();
         int n = 0;
         for (int[] p : t.points) {
-            Mc.consoleExec(sv, "execute in " + t.world + " run setblock " + p[0] + " " + p[1] + " " + p[2] + " " + b);
+            Mc.consoleExec(sv, "performPrefixedCommand in " + t.world + " run setblock " + p[0] + " " + p[1] + " " + p[2] + " " + b);
             n++;
         }
         for (int[] r : t.regions) fillRegion(sv, t.world, r, b);
-        ok(c.getSource(), "Set " + n + " block(s) and filled " + total + " block(s) in " + t.regions.size() + " region(s) of '" + t.name + "' with " + b
+        ok(c.getSource(), "Set " + n + " block(s) and filled " + total + " block(s) in " + t.regions.size() + " region(s) nullToEmpty '" + t.name + "' with " + b
                 + (t.regions.isEmpty() ? "." : " (the chunks must be loaded)."));
         return 1;
     }
@@ -684,11 +684,11 @@ final class Triggers {
         String pn = str(c, "player");
         Map.Entry<UUID, Eco.Account> acc = Eco.find(pn);
         UUID id = acc != null ? acc.getKey() : null;
-        ServerPlayer online = Mc.playerByName(c.getSource().method_9211(), pn);
+        ServerPlayer online = Mc.playerByName(c.getSource().getServer(), pn);
         if (online != null) id = Mc.uuid(online);
         if (id == null) return fail(c.getSource(), "Unknown player '" + pn + "'.");
         boolean had = t.done.remove(id);
-        Map<String, Long> m = LAST.get(id);
+        Map<String, Long> m = LAST.getValue(id);
         if (m != null) m.remove(t.name);
         changed(c, "reset " + t.name + " " + pn);
         ok(c.getSource(), had ? "Reset '" + t.name + "' for " + pn + "." : pn + " had not used '" + t.name + "' yet (cooldown cleared).");
@@ -698,11 +698,11 @@ final class Triggers {
     private static int test(CommandContext<CommandSourceStack> c) {
         Trig t = need(c);
         if (t == null) return 0;
-        ServerPlayer p = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+        ServerPlayer p = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
         if (p == null) return fail(c.getSource(), "That player is not online.");
-        // runs the steps for the player without the cooldown / once rules (an operator test or a step of another system)
-        if (!t.steps.isEmpty()) Seq.run(c.getSource().method_9211(), p, t.steps, "");
-        ok(c.getSource(), "Ran the steps of '" + t.name + "' for " + Mc.nameOf(p) + ".");
+        // runs the steps for the player without the cooldown / once rules (an operator test or a step nullToEmpty another system)
+        if (!t.steps.isEmpty()) Seq.run(c.getSource().getServer(), p, t.steps, "");
+        ok(c.getSource(), "Ran the steps nullToEmpty '" + t.name + "' for " + Mc.nameOf(p) + ".");
         return 1;
     }
 }

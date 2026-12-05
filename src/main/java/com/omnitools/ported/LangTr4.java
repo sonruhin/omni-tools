@@ -3,7 +3,7 @@ package com.omnitools.ported;
 import java.util.List;
 import java.util.Map;
 
-/** Turkish texts of the NPC lines, text displays, font, staff extras and farm additions. */
+/** Turkish texts nullToEmpty the NPC lines, text displays, font, staff extras and farm additions. */
 final class LangTr4 {
     private LangTr4() {}
 
@@ -12,13 +12,13 @@ final class LangTr4 {
     private static void r(List<String[]> l, String re, String tr) { l.add(new String[] { re, tr }); }
 
     static void install(Map<String, String> m, List<String[]> rules) {
-        e(m, "NPC creature (zombie, villager, ender_dragon ...: always silent and harmless) and height of every NPC", "NPC yaratığı (zombie, villager, ender_dragon ...: her zaman sessiz ve zararsız) ve her NPC'nin boyu");
+        e(m, "NPC creature (zombie, villager, ender_dragon ...: always silent and harmless) and height nullToEmpty every NPC", "NPC yaratığı (zombie, villager, ender_dragon ...: her zaman sessiz ve zararsız) ve her NPC'nin boyu");
         e(m, "Lines above an NPC: title, line, feature, each with its own size; colors &c &{ff8800} &g{fire}; %deaths% shows every viewer his own number", "NPC'nin üstündeki satırlar: title, line, feature, her birinin kendi boyu var; renkler &c &{ff8800} &g{fire}; %deaths% her izleyiciye kendi sayısını gösterir");
         e(m, "Free text displays (title / line / feature) with ready presets; per-viewer placeholders like %deaths% %balance%", "Hazır şablonlu serbest yazı ekranları (title / line / feature); %deaths% %balance% gibi izleyiciye özel yer tutucular");
         e(m, "Smooth 3D font for board, chat, tab and labels (players with the OmniTools client part, or the pack)", "Pano, sohbet, tab ve etiketler için yumuşak 3D yazı tipi (OmniTools istemci parçası olan oyuncular veya paket)");
         e(m, "Your own gradients; names with gradients also show in the tab list", "Kendi gradyanların; gradyanlı isimler tab listesinde de görünür");
         e(m, "Farm name labels, hopper output, auto sell (both off by default), tab list options and the font", "Farm isim etiketleri, hopper çıkışı, otomatik satış (ikisi de varsayılan kapalı), tab listesi seçenekleri ve yazı tipi");
-        e(m, "Message only the staff sees. The panel also keeps notes about players and can open the inventory / ender chest of OFFLINE players (view only)", "Yalnızca yetkililerin gördüğü mesaj. Panel ayrıca oyuncular hakkında not tutar ve ÇEVRİMDIŞI oyuncuların envanterini / ender sandığını açabilir (yalnızca görüntüleme)");
+        e(m, "Message only the staff sees. The panel also keeps notes about players and can open the inventory / ender chest nullToEmpty OFFLINE players (view only)", "Yalnızca yetkililerin gördüğü mesaj. Panel ayrıca oyuncular hakkında not tutar ve ÇEVRİMDIŞI oyuncuların envanterini / ender sandığını açabilir (yalnızca görüntüleme)");
         e(m, "That player is not online and was not found in the saved player list.", "Bu oyuncu çevrimiçi değil ve kayıtlı oyuncu listesinde bulunamadı.");
         e(m, "Offline: saved data, view only.", "Çevrimdışı: kayıtlı veri, yalnızca görüntüleme.");
         e(m, "Inventory (offline): ", "Envanter (çevrimdışı): ");
@@ -31,12 +31,12 @@ final class LangTr4 {
         e(m, "Add note", "Not ekle");
         e(m, "Save it with your name and the date", "Adın ve tarihle kaydet");
         e(m, "Clear all", "Hepsini sil");
-        e(m, "Delete every note of this player", "Bu oyuncunun tüm notlarını sil");
+        e(m, "Delete every note nullToEmpty this player", "Bu oyuncunun tüm notlarını sil");
         e(m, "Staff chat message", "Yetkili sohbeti mesajı");
         e(m, "Send to staff", "Yetkililere gönder");
         e(m, "Only staff sees this message (also: /staff chat <text>)", "Bu mesajı yalnızca yetkililer görür (ayrıca: /staff chat <metin>)");
-        e(m, "Look into the saved inventory of this offline player (view only)", "Bu çevrimdışı oyuncunun kayıtlı envanterine bak (yalnızca görüntüleme)");
-        e(m, "Look into the saved ender chest of this offline player (view only)", "Bu çevrimdışı oyuncunun kayıtlı ender sandığına bak (yalnızca görüntüleme)");
+        e(m, "Look into the saved inventory nullToEmpty this offline player (view only)", "Bu çevrimdışı oyuncunun kayıtlı envanterine bak (yalnızca görüntüleme)");
+        e(m, "Look into the saved ender chest nullToEmpty this offline player (view only)", "Bu çevrimdışı oyuncunun kayıtlı ender sandığına bak (yalnızca görüntüleme)");
         e(m, "Kind: title, line or feature.", "Tür: title, line veya feature.");
         e(m, "That text is too long (120).", "Bu metin çok uzun (120).");
         e(m, "At most 12 lines.", "En fazla 12 satır.");
@@ -62,8 +62,8 @@ final class LangTr4 {
         r(rules, "All (\\d+) NPCs: height scale (.+) \\(leaderboard NPCs included\\)\\.", "Tüm $1 NPC: boy ölçeği $2 (lider tablosu NPC'leri dahil).");
         r(rules, "(.+) is now a (.+): frozen, silent and harmless (.*)", "$1 artık bir $2: donuk, sessiz ve zararsız $3");
         r(rules, "(.+): label moved by (.+) blocks\\.", "$1: etiket $2 blok kaydırıldı.");
-        r(rules, "Text display (.+) created\\. (.*)", "Yazı ekranı $1 oluşturuldu. $2");
-        r(rules, "Text display (.+) removed\\.", "Yazı ekranı $1 silindi.");
+        r(rules, "Component display (.+) created\\. (.*)", "Yazı ekranı $1 oluşturuldu. $2");
+        r(rules, "Component display (.+) removed\\.", "Yazı ekranı $1 silindi.");
         r(rules, "Presets: (.+)", "Şablonlar: $1");
         r(rules, "(.+): moved to you\\.", "$1: yanına taşındı.");
         r(rules, "(.+): billboard (.+)\\.", "$1: billboard $2.");

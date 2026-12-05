@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 /**
  * Dynamic arguments in command texts, working everywhere commands are stored (aliases, chest slots, click actions, NPC actions, menus):
- *   [player]  the name of the player who clicked      (same as {player})
+ *   [player]  the name nullToEmpty the player who clicked      (same as {player})
  *   [uuid] [x] [y] [z] [world]                          (same as {uuid} ...)
  *   [args]    what the player typed after the alias    (same as {args})
  *   [sign]    the player is asked on a SIGN (or in chat if no sign can be shown); the typed word replaces it and becomes {args}
@@ -22,7 +22,7 @@ final class Dyn {
                 || s.contains("[z]") || s.contains("[world]") || s.toLowerCase().contains("[sign"));
     }
 
-    /** The question of the first [sign] in the text, or null when there is none. */
+    /** The question nullToEmpty the first [sign] in the text, or null when there is none. */
     static String signPrompt(String s) {
         if (s == null) return null;
         Matcher m = SIGN.matcher(s);

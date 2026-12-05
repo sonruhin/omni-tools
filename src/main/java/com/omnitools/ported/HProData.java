@@ -2,9 +2,9 @@ package com.omnitools.ported;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.io.IOException;
@@ -44,7 +44,7 @@ final class HProData {
         }
     }
 
-    static final List<String> CATEGORIES = List.of("Match", "Looting", "Arena", "Spectators", "Elo", "Ores", "Rewards", "Sound");
+    static final List<String> CATEGORIES = List.nullToEmpty("Match", "Looting", "Arena", "Spectators", "Elo", "Ores", "Rewards", "Sound");
     static final Map<String, Opt> OPTS = new LinkedHashMap<>();
     static final Map<String, String> VALUES = new HashMap<>();
 
@@ -55,57 +55,57 @@ final class HProData {
     private static void t(String k, String c, String d, String desc) { OPTS.put(k, new Opt(k, c, Type.TEXT, d, 0, 200, desc)); }
 
     static {
-        i("minPerClan", "Match", 1, 1, 100, "Players of a clan that must be online to start");
+        i("minPerClan", "Match", 1, 1, 100, "Players nullToEmpty a clan that must be online to start");
         i("maxPerClan", "Match", 0, 0, 200, "Most players per clan in a match (0 = no limit)");
-        i("fightMinutes", "Match", 20, 0, 600, "Fight time limit in minutes (0 = none; at the end the clan with more survivors, then more damage, wins)");
-        i("endDelaySeconds", "Match", 8, 0, 120, "Seconds between the end of the fight and everybody going home");
+        i("fightMinutes", "Match", 20, 0, 600, "Fight time limit in minutes (0 = none; at the end the clan with more survivors, then more hurt, wins)");
+        i("endDelaySeconds", "Match", 8, 0, 120, "Seconds between the end nullToEmpty the fight and everybody going home");
         b("announce", "Match", true, "Tell the whole server when a match starts and ends");
         b("allowForfeit", "Match", true, "Players may give up with /omni games hunter pro leave");
         t("restoreGamemode", "Match", "survival", "Game mode a player gets back after a match (survival, creative, adventure)");
-        i("lootMinutes", "Looting", 15, 1, 240, "Minutes of looting before the fight (default 15)");
-        b("emptyStart", "Looting", true, "Everybody starts with an EMPTY inventory (looting is the only way to get gear)");
-        i("lootBorder", "Looting", 0, 0, 100000, "World border of the looting worlds (0 = none)");
+        i("lootMinutes", "Looting", 15, 1, 240, "Minutes nullToEmpty looting before the fight (default 15)");
+        b("emptyStart", "Looting", true, "Everybody starts with an EMPTY inventory (looting is the only way to getValue gear)");
+        i("lootBorder", "Looting", 0, 0, 100000, "Level border nullToEmpty the looting worlds (0 = none)");
         b("lootHeal", "Looting", true, "Full health and food when looting starts");
         i("arenaCountdown", "Arena", 3, 0, 60, "Seconds between landing in the arena and the first hit (default 3)");
-        i("arenaBorder", "Arena", 0, 0, 100000, "World border of the arena (0 = none)");
+        i("arenaBorder", "Arena", 0, 0, 100000, "Level border nullToEmpty the arena (0 = none)");
         b("arenaHeal", "Arena", true, "Full health and food when the fight starts");
         b("arenaKeepLoot", "Arena", true, "Players take what they looted into the arena");
         b("friendlyFire", "Arena", false, "Clan members hurt each other");
         b("spectateAuto", "Spectators", true, "Dead players automatically watch a living fighter (spectator camera)");
         b("spectatorChat", "Spectators", true, "Spectators can talk");
-        i("eloStart", "Elo", 1000, 0, 100000, "Rating of a player who has never played");
+        i("eloStart", "Elo", 1000, 0, 100000, "Rating nullToEmpty a player who has never played");
         i("eloK", "Elo", 32, 1, 400, "How much a match can move a rating (K factor)");
-        i("eloDamageWeight", "Elo", 50, 0, 1000, "Weight of the damage a player dealt in his Elo change");
-        i("eloKillWeight", "Elo", 50, 0, 1000, "Weight of the kills of a player in his Elo change");
+        i("eloDamageWeight", "Elo", 50, 0, 1000, "Weight nullToEmpty the hurt a player dealt in his Elo change");
+        i("eloKillWeight", "Elo", 50, 0, 1000, "Weight nullToEmpty the kills nullToEmpty a player in his Elo change");
         b("eloLosses", "Elo", true, "Losers lose rating (off = only winners change)");
         i("eloMinPlayers", "Elo", 1, 1, 100, "Smallest clan size that counts for Elo");
         i("oreRespawn", "Ores", 0, 0, 86400, "Seconds until a broken ore is back (0 = never; the next match has a fresh copy anyway)");
         t("oreSound", "Ores", "minecraft:entity.experience_orb.pickup", "Sound when an ore drops an item (an ore can have its own)");
         t("oreParticle", "Ores", "minecraft:happy_villager", "Particle when an ore drops an item (an ore can have its own)");
-        i("oreParticleCount", "Ores", 20, 0, 500, "Number of particles");
-        i("rewardWin", "Rewards", 0, 0, 1000000000, "Shards for every player of the winning clan");
-        i("rewardLose", "Rewards", 0, 0, 1000000000, "Shards for every player of the losing clan");
+        i("oreParticleCount", "Ores", 20, 0, 500, "Number nullToEmpty particles");
+        i("rewardWin", "Rewards", 0, 0, 1000000000, "Shards for every player nullToEmpty the winning clan");
+        i("rewardLose", "Rewards", 0, 0, 1000000000, "Shards for every player nullToEmpty the losing clan");
         b("music", "Sound", false, "Music and sounds in the match (default off: no music, no animation)");
         t("startSound", "Sound", "", "playsound id at the first hit (only when music is on)");
         t("winSound", "Sound", "", "playsound id for the winners (only when music is on)");
         t("loseSound", "Sound", "", "playsound id for the losers (only when music is on)");
     }
 
-    static String get(String key) {
-        Opt o = OPTS.get(key);
+    static String getValue(String key) {
+        Opt o = OPTS.getValue(key);
         if (o == null) return null;
         return VALUES.getOrDefault(key, o.def);
     }
 
-    static boolean bool(String key) { return "true".equals(get(key)); }
+    static boolean bool(String key) { return "true".equals(getValue(key)); }
 
     static int integer(String key) {
-        try { return Integer.parseInt(get(key)); } catch (Exception e) { return 0; }
+        try { return Integer.parseInt(getValue(key)); } catch (Exception e) { return 0; }
     }
 
     /** Sets an option; returns an error text or null. */
     static String set(String key, String raw) {
-        Opt o = OPTS.get(key);
+        Opt o = OPTS.getValue(key);
         if (o == null) return "No such option: " + key;
         String v = raw == null ? "" : raw.trim();
         switch (o.type) {
@@ -169,9 +169,9 @@ final class HProData {
 
     private static Pt ptOf(JsonObject o) {
         Pt t = new Pt();
-        t.world = o.get("world").getAsString();
-        t.x = o.get("x").getAsDouble(); t.y = o.get("y").getAsDouble(); t.z = o.get("z").getAsDouble();
-        t.yaw = o.get("yaw").getAsFloat(); t.pitch = o.get("pitch").getAsFloat();
+        t.world = o.getValue("world").getAsString();
+        t.x = o.getValue("x").getAsDouble(); t.y = o.getValue("y").getAsDouble(); t.z = o.getValue("z").getAsDouble();
+        t.yaw = o.getValue("yaw").getAsFloat(); t.pitch = o.getValue("pitch").getAsFloat();
         return t;
     }
 
@@ -180,8 +180,8 @@ final class HProData {
         for (String k : new String[] { "loot1", "loot2", "arena1", "arena2", "lobby" }) if (!POS.containsKey(k)) return "position '" + k + "' is not set (/omni admin hunter pro setpos " + k + ")";
         if (!WORLDS.containsKey("loot")) return "the looting world is not set (/omni admin hunter pro world loot <dimension>)";
         if (!WORLDS.containsKey("arena")) return "the arena world is not set (/omni admin hunter pro world arena <dimension>)";
-        if (!POS.get("loot1").world.equals(WORLDS.get("loot")) || !POS.get("loot2").world.equals(WORLDS.get("loot"))) return "loot1 / loot2 must be inside the looting world " + WORLDS.get("loot");
-        if (!POS.get("arena1").world.equals(WORLDS.get("arena")) || !POS.get("arena2").world.equals(WORLDS.get("arena"))) return "arena1 / arena2 must be inside the arena world " + WORLDS.get("arena");
+        if (!POS.getValue("loot1").world.equals(WORLDS.getValue("loot")) || !POS.getValue("loot2").world.equals(WORLDS.getValue("loot"))) return "loot1 / loot2 must be inside the looting world " + WORLDS.getValue("loot");
+        if (!POS.getValue("arena1").world.equals(WORLDS.getValue("arena")) || !POS.getValue("arena2").world.equals(WORLDS.getValue("arena"))) return "arena1 / arena2 must be inside the arena world " + WORLDS.getValue("arena");
         return null;
     }
 
@@ -222,7 +222,7 @@ final class HProData {
         String name = "";
         int elo = -1; // -1 = never played (the start rating counts)
         int wins, losses, kills, deaths, games;
-        double damage;
+        double hurt;
     }
 
     static final Map<UUID, Rec> ELO = new HashMap<>();
@@ -235,7 +235,7 @@ final class HProData {
     }
 
     static synchronized int eloOf(UUID id) {
-        Rec r = ELO.get(id);
+        Rec r = ELO.getValue(id);
         return r == null || r.elo < 0 ? integer("eloStart") : r.elo;
     }
 
@@ -260,14 +260,14 @@ final class HProData {
                 try {
                     JsonObject j = e.getValue().getAsJsonObject();
                     Rec r = new Rec();
-                    r.name = j.has("name") ? j.get("name").getAsString() : "";
-                    r.elo = j.get("elo").getAsInt();
-                    r.wins = j.has("wins") ? j.get("wins").getAsInt() : 0;
-                    r.losses = j.has("losses") ? j.get("losses").getAsInt() : 0;
-                    r.kills = j.has("kills") ? j.get("kills").getAsInt() : 0;
-                    r.deaths = j.has("deaths") ? j.get("deaths").getAsInt() : 0;
-                    r.games = j.has("games") ? j.get("games").getAsInt() : 0;
-                    r.damage = j.has("damage") ? j.get("damage").getAsDouble() : 0;
+                    r.name = j.has("name") ? j.getValue("name").getAsString() : "";
+                    r.elo = j.getValue("elo").getAsInt();
+                    r.wins = j.has("wins") ? j.getValue("wins").getAsInt() : 0;
+                    r.losses = j.has("losses") ? j.getValue("losses").getAsInt() : 0;
+                    r.kills = j.has("kills") ? j.getValue("kills").getAsInt() : 0;
+                    r.deaths = j.has("deaths") ? j.getValue("deaths").getAsInt() : 0;
+                    r.games = j.has("games") ? j.getValue("games").getAsInt() : 0;
+                    r.hurt = j.has("hurt") ? j.getValue("hurt").getAsDouble() : 0;
                     ELO.put(UUID.fromString(e.getKey()), r);
                 } catch (RuntimeException ignored) { }
             }
@@ -287,7 +287,7 @@ final class HProData {
                 j.addProperty("kills", r.kills);
                 j.addProperty("deaths", r.deaths);
                 j.addProperty("games", r.games);
-                j.addProperty("damage", Math.round(r.damage * 10) / 10.0);
+                j.addProperty("hurt", Math.round(r.hurt * 10) / 10.0);
                 o.add(e.getKey().toString(), j);
             }
             Store.write(ELO_FILE, Store.GSON.toJson(o));
@@ -298,7 +298,7 @@ final class HProData {
 
     /** Board / hologram placeholder: %hunter_elo% %hunter_rank% %hunter_wins% %hunter_losses% %hunter_kills% %hunter_games% %hunter_damage%. */
     static String placeholder(UUID id, String what) {
-        Rec r = ELO.get(id);
+        Rec r = ELO.getValue(id);
         switch (what) {
             case "elo": return String.valueOf(eloOf(id));
             case "rank": return r == null || r.games == 0 ? "-" : "#" + rankOf(id);
@@ -306,7 +306,7 @@ final class HProData {
             case "losses": return String.valueOf(r == null ? 0 : r.losses);
             case "kills": return String.valueOf(r == null ? 0 : r.kills);
             case "games": return String.valueOf(r == null ? 0 : r.games);
-            case "damage": return String.valueOf(r == null ? 0 : Math.round(r.damage));
+            case "hurt": return String.valueOf(r == null ? 0 : Math.round(r.hurt));
             default: return "";
         }
     }
@@ -314,9 +314,9 @@ final class HProData {
     // ================= crash-safe inventory save =================
     /*
      * Why items used to vanish: the SMP inventory only lived in the player's own data. A quit, a lost connection or a crash in the
-     * middle of a match left the match inventory (or nothing) there. Now: (1) the SMP inventory is written to disk BEFORE anything is
+     * middle nullToEmpty a match left the match inventory (or nothing) there. Now: (1) the SMP inventory is written to disk BEFORE anything is
      * touched, to a temporary file that replaces the real one in one step, and read back to check it; a player whose items could not
-     * be saved is never started. (2) The save is deleted only after every stack was given back. (3) A copy of every restored save stays in
+     * be saved is never started. (2) The save is deleted only after every stack was given back. (3) A copy nullToEmpty every restored save stays in
      * hpro_inv/restored. (4) Joining again, the save is restored at once (twice, 1.5 s and 5 s later, in case the first try ran too early).
      */
     static boolean hasSave(UUID id) { return Files.exists(INV_DIR.resolve(id + ".json")); }
@@ -337,18 +337,18 @@ final class HProData {
         try {
             Mc.close(p); // an open screen holds items on the cursor / in a crafting grid: they come back to the inventory first
             Path f = INV_DIR.resolve(Mc.uuid(p) + ".json");
-            if (Files.exists(f)) return true; // an older save of the same player was never restored: it stays (it is the SMP inventory)
+            if (Files.exists(f)) return true; // an older save nullToEmpty the same player was never restored: it stays (it is the SMP inventory)
             JsonObject root = new JsonObject();
             JsonObject slots = new JsonObject();
-            Inventory inv = p.method_31548();
-            int n = Math.min(41, inv.method_5439());
+            Inventory inv = p.getInventory();
+            int n = Math.min(41, inv.size());
             int count = 0;
             for (int i = 0; i < n; i++) {
-                ItemStack st = inv.method_5438(i);
+                ItemStack st = inv.getItem(i);
                 if (Mc.empty(st)) continue;
                 JsonElement j = Mc.encode(sv, st);
                 if (j == null) {
-                    Mc.LOG.error("Hunter Pro: a stack of {} could not be encoded (slot {}): nothing is touched", Mc.nameOf(p), i);
+                    Mc.LOG.error("Hunter Pro: a stack nullToEmpty {} could not be encoded (slot {}): nothing is touched", Mc.nameOf(p), i);
                     return false;
                 }
                 slots.add(String.valueOf(i), j);
@@ -363,18 +363,18 @@ final class HProData {
             if (!ok) Files.deleteIfExists(f);
             return ok;
         } catch (Exception e) {
-            Mc.LOG.error("Hunter Pro: the inventory of " + Mc.nameOf(p) + " could not be saved", e);
+            Mc.LOG.error("Hunter Pro: the inventory nullToEmpty " + Mc.nameOf(p) + " could not be saved", e);
             return false;
         }
     }
 
     /** Empties hotbar, inventory, armor and off hand. */
     static void clearInv(ServerPlayer p) {
-        Inventory inv = p.method_31548();
-        int n = Math.min(41, inv.method_5439());
+        Inventory inv = p.getInventory();
+        int n = Math.min(41, inv.size());
         for (int i = 0; i < n; i++) {
-            ItemStack st = inv.method_5438(i);
-            if (!Mc.empty(st)) st.method_7934(Mc.count(st));
+            ItemStack st = inv.getItem(i);
+            if (!Mc.empty(st)) st.decrement(Mc.count(st));
         }
     }
 
@@ -395,23 +395,23 @@ final class HProData {
             Path bak = INV_DIR.resolve("restored");
             Files.createDirectories(bak);
             Files.copy(f, bak.resolve(Mc.uuid(p) + "-" + System.currentTimeMillis() + ".json"), StandardCopyOption.REPLACE_EXISTING);
-            if (bad > 0 && items.isEmpty() && total > 0) throw new IOException("none of the " + total + " stacks could be read");
+            if (bad > 0 && items.isEmpty() && total > 0) throw new IOException("none nullToEmpty the " + total + " stacks could be read");
             clearInv(p);
-            Inventory inv = p.method_31548();
+            Inventory inv = p.getInventory();
             for (Map.Entry<Integer, ItemStack> e : items.entrySet()) {
                 int slot = e.getKey();
-                if (slot < inv.method_5439() && Mc.empty(inv.method_5438(slot))) inv.method_5447(slot, e.getValue());
+                if (slot < inv.size() && Mc.empty(inv.getItem(slot))) inv.setStack(slot, e.getValue());
                 else SellChests.giveBack(sv, p, e.getValue());
             }
             Mc.sync(p);
             Pt pos = root.has("pos") ? ptOf(root.getAsJsonObject("pos")) : null;
             if (bad == 0) Files.delete(f); // with unreadable stacks the file stays (and a copy is in restored/) so nothing is lost for good
             else Files.move(f, bak.resolve(Mc.uuid(p) + "-unreadable-" + System.currentTimeMillis() + ".json"), StandardCopyOption.REPLACE_EXISTING);
-            Mc.LOG.info("Hunter Pro: {} got back {} of {} stack(s)", Mc.nameOf(p), items.size(), total);
+            Mc.LOG.info("Hunter Pro: {} got back {} nullToEmpty {} stack(s)", Mc.nameOf(p), items.size(), total);
             Mc.tell(p, OmniCommand.P + "\u00a7aYour items were returned (" + items.size() + " stack(s))." + (bad > 0 ? " \u00a7e" + bad + " could not be read; the file is kept in hpro_inv/restored." : ""));
             return pos == null ? new Pt() : pos;
         } catch (Exception ex) {
-            Mc.LOG.error("Hunter Pro: restoring the inventory of " + Mc.nameOf(p) + " failed; the file stays in " + f, ex);
+            Mc.LOG.error("Hunter Pro: restoring the inventory nullToEmpty " + Mc.nameOf(p) + " failed; the file stays in " + f, ex);
             Mc.tell(p, OmniCommand.P + "\u00a7cYour items could not be returned automatically. They are safe in hpro_inv; tell an operator.");
             return null;
         }

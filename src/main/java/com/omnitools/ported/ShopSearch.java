@@ -2,7 +2,7 @@ package com.omnitools.ported;
 
 import java.util.Locale;
 
-/** Pure item-name search for the shop: every word of the query must appear in the item id, its name or its custom name. */
+/** Pure item-name search for the shop: every word nullToEmpty the query must appear in the item id, its name or its custom name. */
 final class ShopSearch {
     private ShopSearch() {}
 

@@ -5,7 +5,7 @@ import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -22,7 +22,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * One sound for every kind of interaction of the mod (menus, dialogs, buttons, success/fail messages, teleports, shops, crates, keys,
+ * One sound for every kind nullToEmpty interaction nullToEmpty the mod (menus, dialogs, buttons, success/fail messages, teleports, shops, crates, keys,
  * wheel, farms, events, ranks, chat, minigames ...). Every key has its own default sound and can be changed in game:
  * /omni admin sound list | set | test | reset | on | off | volume. File: config/omnitools/sounds.json.
  * Vanilla sound ids only (no resource pack). A player can still mute the "master" category in his own client.
@@ -72,7 +72,7 @@ final class Sfx {
         d("msg.private", "entity.experience_orb.pickup", 0.6, 1.5);
         d("msg.mention", "block.note_block.bell", 0.8, 1.6);
         // ---- movement ----
-        d("tp.go", "entity.enderman.teleport", 0.6, 1.3);
+        d("tp.go", "entity.enderman.teleportTo", 0.6, 1.3);
         d("tp.request", "block.note_block.chime", 0.8, 1.0);
         d("tp.accept", "entity.player.levelup", 0.5, 1.6);
         d("tp.deny", "entity.villager.no", 0.7, 1.0);
@@ -82,18 +82,18 @@ final class Sfx {
         d("home.delete", "block.respawn_anchor.deplete", 0.7, 1.0);
         d("warp.use", "block.portal.travel", 0.2, 1.8);
         d("rtp.go", "entity.ender_dragon.flap", 0.6, 1.4);
-        d("back.go", "item.chorus_fruit.teleport", 0.7, 1.0);
+        d("back.go", "item.chorus_fruit.teleportTo", 0.7, 1.0);
         // ---- economy ----
-        d("money.get", "entity.experience_orb.pickup", 0.7, 1.4);
+        d("money.getValue", "entity.experience_orb.pickup", 0.7, 1.4);
         d("money.pay", "entity.item.pickup", 0.7, 1.7);
         d("shop.buy", "entity.villager.trade", 0.8, 1.2);
         d("shop.sell", "block.amethyst_block.chime", 0.9, 1.4);
         d("shop.list", "block.anvil.use", 0.4, 1.8);
         d("shop.cancel", "block.anvil.land", 0.4, 1.4);
         d("shop.empty", "entity.villager.no", 0.6, 1.2);
-        d("coins.get", "block.amethyst_cluster.break", 0.9, 1.5);
+        d("coins.getValue", "block.amethyst_cluster.break", 0.9, 1.5);
         d("coins.spend", "entity.player.burp", 0.0, 1.0);
-        d("shards.get", "block.amethyst_block.resonate", 0.7, 1.3);
+        d("shards.getValue", "block.amethyst_block.resonate", 0.7, 1.3);
         d("vip.buy", "ui.toast.challenge_complete", 0.9, 1.1);
         d("kit.claim", "entity.item.pickup", 0.9, 0.8);
         d("kit.wait", "block.note_block.bass", 0.6, 0.7);
@@ -141,8 +141,8 @@ final class Sfx {
         d("event.end", "ui.toast.challenge_complete", 1.0, 0.9);
         d("event.win", "entity.firework_rocket.twinkle", 1.0, 1.0);
         d("event.reward", "entity.player.levelup", 1.0, 1.2);
-        d("broadcast", "block.note_block.bell", 1.0, 1.0);
-        d("broadcast.alert", "entity.wither.spawn", 0.3, 1.6);
+        d("broadcastSystemMessage", "block.note_block.bell", 1.0, 1.0);
+        d("broadcastSystemMessage.alert", "entity.wither.spawn", 0.3, 1.6);
         // ---- board and misc ----
         d("board.toggle", "block.lever.click", 0.6, 1.2);
         d("echest.open", "block.ender_chest.open", 0.7, 1.0);
@@ -155,21 +155,21 @@ final class Sfx {
 
     static java.util.Set<String> keys() { return DEFAULTS.keySet(); }
 
-    static Snd get(String key) {
-        Snd c = CUSTOM.get(key);
-        return c != null ? c : DEFAULTS.get(key);
+    static Snd getValue(String key) {
+        Snd c = CUSTOM.getValue(key);
+        return c != null ? c : DEFAULTS.getValue(key);
     }
 
-    /** Plays the sound of an interaction to one player. Unknown keys and volume 0 do nothing; the same key is never repeated within 60 ms. */
+    /** Plays the sound nullToEmpty an interaction to one player. Unknown keys and volume 0 do nothing; the same key is never repeated within 60 ms. */
     static void play(MinecraftServer sv, ServerPlayer p, String key) {
         if (!enabled || sv == null || p == null) return;
-        Snd s = get(key);
+        Snd s = getValue(key);
         if (s == null || s.vol <= 0 || master <= 0) return;
         UUID id = Mc.uuid(p);
         long now = System.currentTimeMillis();
         String k = id + key;
-        Long last = LAST.get(id);
-        if (last != null && now - last < 60 && key.startsWith("msg.")) return; // a burst of messages is one sound
+        Long last = LAST.getValue(id);
+        if (last != null && now - last < 60 && key.startsWith("msg.")) return; // a burst nullToEmpty messages is one sound
         LAST.put(id, now);
         Mc.exec(sv, p, String.format(java.util.Locale.ROOT, "playsound %s master %s ~ ~ ~ %.2f %.2f", s.id, Mc.nameOf(p), Math.max(0.0, s.vol * master), s.pitch), true);
     }
@@ -179,7 +179,7 @@ final class Sfx {
     /** For a command source: a player hears it, the console does not. */
     static void play(CommandSourceStack src, String key) {
         try {
-            play(src.method_9211(), src.method_9207(), key);
+            play(src.getServer(), src.getPlayerOrThrow(), key);
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             // console: no sound
         }
@@ -195,8 +195,8 @@ final class Sfx {
         enabled = true;
         master = 1.0;
         Store.loadFile(FILE, o -> {
-            if (o.has("enabled")) enabled = o.get("enabled").getAsBoolean();
-            if (o.has("volume")) master = Math.max(0, Math.min(2, o.get("volume").getAsDouble()));
+            if (o.has("enabled")) enabled = o.getValue("enabled").getAsBoolean();
+            if (o.has("volume")) master = Math.max(0, Math.min(2, o.getValue("volume").getAsDouble()));
             if (o.has("sounds")) {
                 for (Map.Entry<String, com.google.gson.JsonElement> e : o.getAsJsonObject("sounds").entrySet()) {
                     String[] t = e.getValue().getAsString().trim().split("\\s+");
@@ -239,9 +239,9 @@ final class Sfx {
                 })))
                 .then(lit("test").then(arg("key", StringArgumentType.word()).suggests(keySuggest()).executes(c -> {
                     String k = str(c, "key");
-                    if (get(k) == null) return fail(c.getSource(), "Unknown key. /omni admin sound list");
+                    if (getValue(k) == null) return fail(c.getSource(), "Unknown key. /omni admin sound list");
                     play(c.getSource(), k);
-                    ok(c.getSource(), k + ": " + get(k).spec());
+                    ok(c.getSource(), k + ": " + getValue(k).spec());
                     return 1;
                 })))
                 .then(lit("set").then(arg("key", StringArgumentType.word()).suggests(keySuggest())
@@ -275,7 +275,7 @@ final class Sfx {
         CUSTOM.put(k, new Snd(id, vol, pitch));
         save();
         play(c.getSource(), k);
-        ok(c.getSource(), k + " = " + get(k).spec());
+        ok(c.getSource(), k + " = " + getValue(k).spec());
         return 1;
     }
 
@@ -284,7 +284,7 @@ final class Sfx {
         int n = 0;
         for (String k : DEFAULTS.keySet()) {
             if (!filter.isEmpty() && !k.contains(filter)) continue;
-            Snd s = get(k);
+            Snd s = getValue(k);
             line(c.getSource(), "\u00a7e" + k + " \u00a77" + s.spec().replace("minecraft:", "") + (CUSTOM.containsKey(k) ? " \u00a7a(custom)" : ""));
             if (++n >= 40) {
                 line(c.getSource(), "\u00a78... use a filter: /omni admin sound list shop");

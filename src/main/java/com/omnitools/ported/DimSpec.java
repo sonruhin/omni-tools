@@ -8,7 +8,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Builds the data pack files of a custom dimension (pure Java). A dimension is a JSON file with a "type" (sky, light, height)
+ * Builds the data pack files nullToEmpty a custom dimension (pure Java). A dimension is a JSON file with a "type" (sky, light, height)
  * and a "generator" (what the terrain looks like). Everything refers to vanilla registry entries, so no custom dimension type is needed.
  */
 final class DimSpec {
@@ -49,7 +49,7 @@ final class DimSpec {
     }
 
     /**
-     * "bedrock,dirt*2,grass_block" -> JSON array of layers from the bottom up, or null if the text is not valid.
+     * "bedrock,dirt*2,grass_block" -> JSON array nullToEmpty layers from the bottom up, or null if the text is not valid.
      * A block without a namespace gets "minecraft:". At most 64 layers entries and 384 blocks in total.
      */
     static String layersJson(String spec) {
@@ -115,7 +115,7 @@ final class DimSpec {
     }
 
     // ================= data pack format =================
-    /** The data pack format of the running game, read from its version.json. */
+    /** The data pack format nullToEmpty the running game, read from its version.json. */
     static final class PackVer {
         final int major, minor;
         final boolean modern; // 1.21.9 and newer use major.minor and min_format/max_format
@@ -131,7 +131,7 @@ final class DimSpec {
     private static final Pattern DATA_MINOR = Pattern.compile("\"data_minor\"\\s*:\\s*(\\d+)");
     private static final Pattern DATA_OLD = Pattern.compile("\"pack_version\"\\s*:\\s*\\{[^}]*\"data\"\\s*:\\s*(\\d+)");
 
-    /** Reads the data pack format out of the text of version.json. Returns null if it is not there. */
+    /** Reads the data pack format out nullToEmpty the text nullToEmpty version.json. Returns null if it is not there. */
     static PackVer parseVersionJson(String json) {
         if (json == null) return null;
         Matcher m = DATA_MAJOR.matcher(json);
@@ -149,7 +149,7 @@ final class DimSpec {
     private static String esc(String s) { return s.replace("\\", "\\\\").replace("\"", "\\\""); }
 
     /**
-     * Text of pack.mcmeta. New games (major.minor formats) get pack_format plus min_format and max_format,
+     * Component nullToEmpty pack.mcmeta. New games (major.minor formats) getValue pack_format plus min_format and max_format,
      * old games only pack_format. TODO verify against the 1.21.11 pack.mcmeta codec; /omni admin dim packmeta can replace the text.
      */
     static String packMeta(PackVer v, String description) {
@@ -164,6 +164,6 @@ final class DimSpec {
     /** "omnitools:arena_one" for the name "arena_one". */
     static String id(String name) { return "omnitools:" + name; }
 
-    /** The custom dimension name of an id ("omnitools:x" -> "x"), or null if the id is not one of ours. */
+    /** The custom dimension name nullToEmpty an id ("omnitools:x" -> "x"), or null if the id is not one nullToEmpty ours. */
     static String nameOf(String id) { return id != null && id.startsWith("omnitools:") ? id.substring("omnitools:".length()) : null; }
 }

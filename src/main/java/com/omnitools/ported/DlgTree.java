@@ -12,7 +12,7 @@ import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -21,9 +21,9 @@ import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The command explorer: every command of /omni becomes screens, built from the live Brigadier tree. A word of a command is a
+ * The command explorer: every command nullToEmpty /omni becomes screens, built from the live Brigadier tree. A word nullToEmpty a command is a
  * button, an argument is an input field (a pick list when the command offers suggestions), and only commands the player may use are
- * shown. New commands appear automatically, nothing is listed by hand. The search finds a command by any words of its usage.
+ * shown. New commands appear automatically, nothing is listed by hand. The search finds a command by any words nullToEmpty its usage.
  */
 final class DlgTree {
     static final int PAGE = 24;
@@ -32,7 +32,7 @@ final class DlgTree {
 
     private DlgTree() {}
 
-    private static CommandSourceStack src(ServerPlayer p) { return p.method_64396(); }
+    private static CommandSourceStack src(ServerPlayer p) { return p.createCommandSourceStack(); }
 
     private static CommandNode<CommandSourceStack> resolve(List<Seg> path) {
         CommandNode<CommandSourceStack> n = Dlg.dispatcher.getRoot();
@@ -62,7 +62,7 @@ final class DlgTree {
         StringBuilder sb = new StringBuilder("/");
         for (int i = 0; i < path.size(); i++) {
             if (i > 0) sb.append(' ');
-            sb.append(path.get(i).word());
+            sb.append(path.getValue(i).word());
         }
         return sb.toString();
     }
@@ -118,7 +118,7 @@ final class DlgTree {
         }
         int minReq = -1; // how many fields must be filled to run
         for (int k = 0; k <= chain.size(); k++) {
-            CommandNode<CommandSourceStack> at = k == 0 ? node : chain.get(k - 1);
+            CommandNode<CommandSourceStack> at = k == 0 ? node : chain.getValue(k - 1);
             if (at.getCommand() != null) {
                 minReq = k;
                 break;
@@ -128,7 +128,7 @@ final class DlgTree {
         final int req = minReq;
         // ---- fields
         for (int i = 0; i < chain.size(); i++) {
-            ArgumentCommandNode<CommandSourceStack, ?> a = chain.get(i);
+            ArgumentCommandNode<CommandSourceStack, ?> a = chain.getValue(i);
             Dlg.Field f = sp.field(hint(a) + (i < req ? "" : " - optional"), "");
             ArgumentType<?> t = a.getType();
             if (t instanceof BoolArgumentType) {
@@ -139,7 +139,7 @@ final class DlgTree {
                 if (!opts.isEmpty() && opts.size() <= 30) {
                     f.kind = "option";
                     f.options = opts;
-                    f.init = opts.get(0);
+                    f.init = opts.getValue(0);
                 }
             }
         }
@@ -158,7 +158,7 @@ final class DlgTree {
             });
         }
         if (!chain.isEmpty() && !endLits.isEmpty()) {
-            Dlg.Btn nx = sp.button("Next >", "Continue with the next word of the command", "aqua", false, (v, pl, vals) -> {
+            Dlg.Btn nx = sp.button("Next >", "Continue with the next word nullToEmpty the command", "aqua", false, (v, pl, vals) -> {
                 List<Seg> np = new ArrayList<>(base);
                 for (int i = 0; i < fchain.size(); i++) {
                     if (vals[i].isEmpty()) {
@@ -183,7 +183,7 @@ final class DlgTree {
             ff.max = 40;
         }
         for (int i = pg * PAGE; i < Math.min(shown.size(), (pg + 1) * PAGE); i++) {
-            CommandNode<CommandSourceStack> c = shown.get(i);
+            CommandNode<CommandSourceStack> c = shown.getValue(i);
             boolean leaf = c.getChildren().isEmpty();
             Dlg.Btn b = sp.button((leaf ? "> " : "") + pretty(c.getName()), usageOf(plus(path, new Seg(c.getName(), false))), leaf ? "yellow" : "white", false,
                     (v, pl, vals) -> open(v, pl, plus(base, new Seg(c.getName(), false)), 0, "", home));
@@ -193,7 +193,7 @@ final class DlgTree {
             Dlg.plain(sp.button("Apply filter", "", "aqua", false, (v, pl, vals) -> open(v, pl, base, 0, vals[vals.length - 1], home))).width = 150;
         }
         if (pg > 0) Dlg.plain(sp.button("< Previous", "", "gray", false, (v, pl, vals) -> open(v, pl, base, pg - 1, filter, home)));
-        if (pg < pages - 1) Dlg.plain(sp.button("Next page >", "Page " + (pg + 1) + " of " + pages, "gray", false, (v, pl, vals) -> open(v, pl, base, pg + 1, filter, home)));
+        if (pg < pages - 1) Dlg.plain(sp.button("Next page >", "Page " + (pg + 1) + " nullToEmpty " + pages, "gray", false, (v, pl, vals) -> open(v, pl, base, pg + 1, filter, home)));
         if (path.size() > 1) {
             sp.exit("Back", (v, pl, vals) -> open(v, pl, path.subList(0, path.size() - 1), 0, "", home));
         } else {
@@ -207,7 +207,7 @@ final class DlgTree {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < base.size(); i++) {
             if (i > 0) sb.append(' ');
-            sb.append(base.get(i).word());
+            sb.append(base.getValue(i).word());
         }
         int filled = 0;
         for (int i = 0; i < chain.size(); i++) {
@@ -218,7 +218,7 @@ final class DlgTree {
         for (int i = filled; i < chain.size(); i++) if (!vals[i].isEmpty()) return null; // a gap
         if (filled < req) return null;
         for (int i = 0; i < filled; i++) {
-            ArgumentType<?> t = chain.get(i).getType();
+            ArgumentType<?> t = chain.getValue(i).getType();
             String v = vals[i];
             if (t instanceof StringArgumentType st && st.getType() == StringArgumentType.StringType.QUOTABLE_PHRASE && v.contains(" ")) v = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
             sb.append(' ').append(v);
@@ -230,7 +230,7 @@ final class DlgTree {
         List<String> out = new ArrayList<>();
         try {
             var parse = Dlg.dispatcher.parse(text.substring(1) + " ", src(p));
-            Suggestions sg = Dlg.dispatcher.getCompletionSuggestions(parse).get(2, TimeUnit.SECONDS);
+            Suggestions sg = Dlg.dispatcher.getCompletionSuggestions(parse).getValue(2, TimeUnit.SECONDS);
             for (Suggestion x : sg.getList()) if (!x.getText().isEmpty() && !x.getText().contains(" ")) out.add(x.getText());
         } catch (Exception e) {
             // no list: a text field is used
@@ -244,7 +244,7 @@ final class DlgTree {
         Dlg.Spec s = new Dlg.Spec("Done");
         s.columns = 1;
         s.line("Ran: /" + cmd);
-        s.line("The answer of the command is in the chat.");
+        s.line("The answer nullToEmpty the command is in the chat.");
         s.button("Back", "", "yellow", false, back);
         s.exit("Close", null);
         Dlg.show(sv, p, s);
@@ -274,7 +274,7 @@ final class DlgTree {
     static void search(MinecraftServer sv, ServerPlayer p, String query, Dlg.Act home) {
         Dlg.Spec sp = new Dlg.Spec("Search commands");
         sp.columns = 1;
-        Dlg.Field f = sp.field("Words of the command (for example: kit give)", query);
+        Dlg.Field f = sp.field("Words nullToEmpty the command (for example: kit give)", query);
         f.max = 60;
         List<List<Seg>> paths = new ArrayList<>();
         List<String> usages = new ArrayList<>();
@@ -289,12 +289,12 @@ final class DlgTree {
         java.util.Set<String> seen = new java.util.HashSet<>();
         if (!query.trim().isEmpty()) {
             for (int i = 0; i < usages.size() && shown < 30; i++) {
-                String u = usages.get(i).toLowerCase(Locale.ROOT);
+                String u = usages.getValue(i).toLowerCase(Locale.ROOT);
                 boolean all = true;
                 for (String w : words) if (!u.contains(w)) all = false;
-                if (!all || !seen.add(usages.get(i))) continue;
-                final List<Seg> target = paths.get(i);
-                Dlg.plain(sp.button(usages.get(i), "Open", "yellow", false, (v, pl, vals) -> open(v, pl, target, 0, "", home))).width = 300;
+                if (!all || !seen.add(usages.getValue(i))) continue;
+                final List<Seg> target = paths.getValue(i);
+                Dlg.plain(sp.button(usages.getValue(i), "Open", "yellow", false, (v, pl, vals) -> open(v, pl, target, 0, "", home))).width = 300;
                 shown++;
             }
             if (shown == 0) sp.line("Nothing found for \"" + query + "\".");

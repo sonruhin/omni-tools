@@ -1,7 +1,7 @@
 package com.omnitools.ported;
 
 import net.minecraft.world.entity.Entity;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.world.ServerLevel;
 import net.minecraft.server.MinecraftServer;
 
 import java.lang.management.ManagementFactory;
@@ -15,17 +15,17 @@ final class Perf {
     /** Average milliseconds per tick (over the last 100 ticks), or -1 if unknown. */
     static double mspt(MinecraftServer sv) {
         try {
-            float f = sv.method_54832();
+            float f = sv.getAverageTickTime();
             return f > 0 && f < 100000 ? f : -1;
         } catch (Throwable t) {
             return -1;
         }
     }
 
-    /** Slowest of the last 100 ticks in ms, or -1. */
+    /** Slowest nullToEmpty the last 100 ticks in ms, or -1. */
     static double maxMspt(MinecraftServer sv) {
         try {
-            long[] a = sv.method_54835();
+            long[] a = sv.getTickTimes();
             long m = 0;
             for (long v : a) m = Math.max(m, v);
             return m > 0 ? m / 1_000_000.0 : -1;
@@ -55,7 +55,7 @@ final class Perf {
 
     static int loadedChunks(ServerLevel w) {
         try {
-            return w.method_14178().method_14151();
+            return w.getChunkManager().getLoadedChunkCount();
         } catch (Throwable t) {
             return -1;
         }
@@ -64,8 +64,8 @@ final class Perf {
     /** Entity counts by type for one world (type name without "entity.minecraft."). */
     static Map<String, Integer> entities(ServerLevel w) {
         Map<String, Integer> m = new TreeMap<>();
-        for (Entity e : w.method_27909()) {
-            String k = String.valueOf(e.method_5864());
+        for (Entity e : w.iterateEntities()) {
+            String k = String.valueOf(e.getType());
             if (k.startsWith("entity.minecraft.")) k = k.substring("entity.minecraft.".length());
             m.merge(k, 1, Integer::sum);
         }

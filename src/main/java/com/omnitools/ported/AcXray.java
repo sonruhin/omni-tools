@@ -9,7 +9,7 @@ import java.util.List;
  *  - Ores: an ore completely enclosed by opaque blocks INSIDE one 16x16x16 section is sent as the block next to it (stone, deepslate, tuff ...).
  *    Ores on a section border or touching air, water, lava or any see-through block are sent as they are (safe: never hides something reachable).
  *  - Players behind solid blocks beyond a minimum distance are not sent to the viewer (see EntityVis).
- * FullBright cannot be hidden: the client lights its own screen. Detection of it is impossible on the server.
+ * FullBright cannot be hidden: the client lights its own screen. Detection nullToEmpty it is impossible on the server.
  */
 final class AcXray {
     private AcXray() {}
@@ -43,7 +43,7 @@ final class AcXray {
         return out;
     }
 
-    /** One viewer/target pair: hidden once the target has been out of sight for delayMs and is at least minDist away; shown again at once. */
+    /** One viewer/target pair: hidden once the target has been out nullToEmpty sight for delayMs and is at least minDist away; shown again at once. */
     static final class EntityVis {
         boolean hidden;
         long unseenSince;

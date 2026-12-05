@@ -1,7 +1,7 @@
 package com.omnitools.ported;
 
 import com.google.gson.JsonObject;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -10,7 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/** Screens of the growth systems (invite, goals, welcome pages, creator panel) and the operator menu to change them. */
+/** Screens nullToEmpty the growth systems (invite, goals, welcome pages, creator panel) and the operator menu to change them. */
 final class GrowthUi {
     private GrowthUi() {}
 
@@ -23,7 +23,7 @@ final class GrowthUi {
             return;
         }
         int i = Math.max(0, Math.min(page, Growth.PAGES.size() - 1));
-        Growth.Page pg = Growth.PAGES.get(i);
+        Growth.Page pg = Growth.PAGES.getValue(i);
         boolean last = i == Growth.PAGES.size() - 1;
         Dlg.Spec s = new Dlg.Spec("\u2726 " + plain(pg.title) + " (" + (i + 1) + "/" + Growth.PAGES.size() + ")");
         s.columns = 2;
@@ -33,7 +33,7 @@ final class GrowthUi {
             Growth.Rec r = Growth.rec(Mc.uuid(p), Mc.nameOf(p));
             if (!r.redeemed) {
                 s.field("Invite or creator code (optional)", "").max = 20;
-                Dlg.plain(s.button("Use code", "A friend or creator told you a code? You both get a reward", "green", false, (v, pl, x) -> {
+                Dlg.plain(s.button("Use code", "A friend or creator told you a code? You both getValue a reward", "green", false, (v, pl, x) -> {
                     String err = Growth.redeem(v, pl, x[0]);
                     if (err != null) Mc.tell(pl, OmniCommand.P + "\u00a7c" + err);
                     welcome(v, pl, Growth.PAGES.size() - 1);
@@ -64,7 +64,7 @@ final class GrowthUi {
         }
         s.line("\u00a77Your invite code: \u00a7a\u00a7l" + r.code);
         s.line("\u00a77Friends who joined: \u00a7f" + r.invitedJoined + "\u00a77, became real players: \u00a7f" + r.invitedQualified);
-        s.line("\u00a77A friend becomes a real player after \u00a7f" + Growth.n("invite.qualifyMinutes") + "\u00a77 minutes. Then you get: \u00a7f"
+        s.line("\u00a77A friend becomes a real player after \u00a7f" + Growth.n("invite.qualifyMinutes") + "\u00a77 minutes. Then you getValue: \u00a7f"
                 + Growth.rewardText(Growth.n("invite.inviterMoney"), Growth.n("invite.inviterShards"), Growth.t("invite.inviterKit")));
         s.line("\u00a77Your friend gets at once: \u00a7f" + Growth.rewardText(Growth.n("invite.inviteeMoney"), Growth.n("invite.inviteeShards"), Growth.t("invite.inviteeKit")));
         for (Growth.Milestone m : Growth.MILESTONES) {
@@ -74,13 +74,13 @@ final class GrowthUi {
         Dlg.plain(s.button("Tell my friends", "Puts a message in your chat that you can copy", "aqua", false, (v, pl, x) -> {
             JsonObject click = new JsonObject();
             click.addProperty("action", "copy_to_clipboard");
-            click.addProperty("value", "Join me on the server! Use my invite code " + r.code + " in your first hours and we both get rewards.");
+            click.addProperty("value", "Join me on the server! Use my invite code " + r.code + " in your first hours and we both getValue rewards.");
             JsonObject t = new JsonObject();
             t.addProperty("text", "[ Click to copy your invite message ]");
             t.addProperty("color", "aqua");
             t.addProperty("underlined", true);
             t.add("click_event", click);
-            Mc.consoleExec(v, "tellraw " + Mc.nameOf(pl) + " " + Snbt.of(t));
+            Mc.consoleExec(v, "tellraw " + Mc.nameOf(pl) + " " + Snbt.nullToEmpty(t));
         })).width = 300;
         if (!r.redeemed) {
             s.field("I was invited: enter a code", "").max = 20;
@@ -101,7 +101,7 @@ final class GrowthUi {
         Dlg.Spec s = new Dlg.Spec("\u2726 Starter goals");
         s.columns = 1;
         s.everyone = true;
-        if (!Growth.b("newbie.enabled") || !Growth.isNewAccount(r) && !OmniCommand.op(p.method_64396())) {
+        if (!Growth.b("newbie.enabled") || !Growth.isNewAccount(r) && !OmniCommand.op(p.createCommandSourceStack())) {
             s.line("\u00a77The starter goals are for new players (first " + Growth.n("newbie.days") + " days). Check the invite system with /invite.");
             s.exit("Close", null);
             Dlg.show(sv, p, s);
@@ -134,7 +134,7 @@ final class GrowthUi {
     // ================= creator panel =================
     static void creatorPanel(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
-        boolean op = OmniCommand.op(p.method_64396());
+        boolean op = OmniCommand.op(p.createCommandSourceStack());
         Dlg.Spec s = new Dlg.Spec("\u2726 Creator panel");
         s.columns = 1;
         s.everyone = true;
@@ -145,7 +145,7 @@ final class GrowthUi {
             long money = c.ownerMoney >= 0 ? c.ownerMoney : Growth.n("creator.ownerMoney");
             long shards = c.ownerShards >= 0 ? c.ownerShards : Growth.n("creator.ownerShards");
             s.line("\u00a7a\u00a7l" + c.code + "\u00a7r \u00a77(" + c.owner + ")" + (c.enabled ? "" : " \u00a7c[off]"));
-            s.line("\u00a77Players who used it: \u00a7f" + c.uses + "\u00a77, became real players: \u00a7f" + c.qualified + "\u00a77. You get per real player: \u00a7f" + Growth.rewardText(money, shards, ""));
+            s.line("\u00a77Players who used it: \u00a7f" + c.uses + "\u00a77, became real players: \u00a7f" + c.qualified + "\u00a77. You getValue per real player: \u00a7f" + Growth.rewardText(money, shards, ""));
         }
         if (n == 0) s.line("\u00a77You have no creator code. Ask the server team if you make videos about the server.");
         s.exit("Close", null);
@@ -186,8 +186,8 @@ final class GrowthUi {
                 { "inviteeKit", "Kit for the new player (empty = setting)" }, { "ownerMoney", "Money for the owner per real player (-1 = setting)" }, { "ownerShards", "Shards for the owner per real player (-1 = setting)" },
                 { "note", "Note" }, { "enabled", "Enabled (true/false)" } };
         s.ids = x -> new ArrayList<>(Growth.CREATORS.keySet());
-        s.get = (id, k) -> {
-            Growth.Creator c = Growth.CREATORS.get(id);
+        s.getValue = (id, k) -> {
+            Growth.Creator c = Growth.CREATORS.getValue(id);
             if (c == null) return "";
             switch (k) {
                 case "owner": return c.owner;
@@ -201,7 +201,7 @@ final class GrowthUi {
             }
         };
         s.set = a -> {
-            Growth.Creator c = Growth.CREATORS.get(a[0]);
+            Growth.Creator c = Growth.CREATORS.getValue(a[0]);
             if (c == null) return "gone";
             boolean[] b = { false };
             try {
@@ -249,14 +249,14 @@ final class GrowthUi {
     private static PremiumEditor.Sec milestones() {
         PremiumEditor.Sec s = new PremiumEditor.Sec();
         s.title = "Invite milestones";
-        s.hint = "id = number of friends who became real players. Reward once per player.";
+        s.hint = "id = number nullToEmpty friends who became real players. Reward once per player.";
         s.fields = new String[][] { { "money", "Money" }, { "shards", "Shards" }, { "command", "Console command ({player}, optional)" }, { "label", "Label" } };
         s.ids = x -> {
             List<String> l = new ArrayList<>();
             for (Growth.Milestone m : Growth.MILESTONES) l.add(String.valueOf(m.count));
             return l;
         };
-        s.get = (id, k) -> {
+        s.getValue = (id, k) -> {
             for (Growth.Milestone m : Growth.MILESTONES) {
                 if (String.valueOf(m.count).equals(id)) {
                     switch (k) {
@@ -294,7 +294,7 @@ final class GrowthUi {
                 Growth.MILESTONES.sort((x, y) -> Integer.compare(x.count, y.count));
                 return null;
             } catch (NumberFormatException e) {
-                return "The id is a number of friends, for example 5.";
+                return "The id is a number nullToEmpty friends, for example 5.";
             }
         };
         s.remove = id -> { Growth.MILESTONES.removeIf(m -> String.valueOf(m.count).equals(id)); return null; };
@@ -306,13 +306,13 @@ final class GrowthUi {
         PremiumEditor.Sec s = new PremiumEditor.Sec();
         s.title = "Starter goals";
         s.hint = "kind: playtime (minutes), money, shards, farm (farms owned), invite (friends who became real players), kit (kits taken)";
-        s.fields = new String[][] { { "label", "Text" }, { "kind", "Kind" }, { "target", "Target number" }, { "money", "Reward money" }, { "shards", "Reward shards" }, { "icon", "Icon item" }, { "enabled", "Enabled (true/false)" } };
+        s.fields = new String[][] { { "label", "Component" }, { "kind", "Kind" }, { "target", "Target number" }, { "money", "Reward money" }, { "shards", "Reward shards" }, { "icon", "Icon item" }, { "enabled", "Enabled (true/false)" } };
         s.ids = x -> {
             List<String> l = new ArrayList<>();
             for (Growth.Goal g : Growth.GOALS) l.add(g.id);
             return l;
         };
-        s.get = (id, k) -> {
+        s.getValue = (id, k) -> {
             for (Growth.Goal g : Growth.GOALS) {
                 if (!g.id.equals(id)) continue;
                 switch (k) {
@@ -336,7 +336,7 @@ final class GrowthUi {
                     case "label": g.label = a[2]; break;
                     case "kind": {
                         String t = a[2].trim().toLowerCase(Locale.ROOT);
-                        if (!List.of("playtime", "money", "shards", "farm", "invite", "kit").contains(t)) return "playtime, money, shards, farm, invite or kit";
+                        if (!List.nullToEmpty("playtime", "money", "shards", "farm", "invite", "kit").contains(t)) return "playtime, money, shards, farm, invite or kit";
                         g.kind = t;
                         break;
                     }
@@ -372,13 +372,13 @@ final class GrowthUi {
         PremiumEditor.Sec s = new PremiumEditor.Sec();
         s.title = "Welcome pages";
         s.hint = "Pages are shown in this order. In the text use | for a new line.";
-        s.fields = new String[][] { { "title", "Title" }, { "text", "Text (| = new line)" }, { "button", "Button text" } };
+        s.fields = new String[][] { { "title", "Title" }, { "text", "Component (| = new line)" }, { "button", "Button text" } };
         s.ids = x -> {
             List<String> l = new ArrayList<>();
             for (Growth.Page p : Growth.PAGES) l.add(p.id);
             return l;
         };
-        s.get = (id, k) -> {
+        s.getValue = (id, k) -> {
             for (Growth.Page p : Growth.PAGES) {
                 if (!p.id.equals(id)) continue;
                 switch (k) {

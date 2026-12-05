@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.charset.StandardCharsets;
@@ -97,7 +97,7 @@ final class Shop {
     // ---------- item JSON helpers ----------
     static String itemId(JsonElement j) {
         try {
-            return j.getAsJsonObject().get("id").getAsString();
+            return j.getAsJsonObject().getValue("id").getAsString();
         } catch (Exception e) {
             return "minecraft:air";
         }
@@ -106,7 +106,7 @@ final class Shop {
     static int itemCount(JsonElement j) {
         try {
             JsonObject o = j.getAsJsonObject();
-            return o.has("count") ? o.get("count").getAsInt() : 1;
+            return o.has("count") ? o.getValue("count").getAsInt() : 1;
         } catch (Exception e) {
             return 1;
         }
@@ -135,7 +135,7 @@ final class Shop {
         return pretty(itemId(item)) + (c > 1 ? " x" + c : "");
     }
 
-    /** Copy of an item JSON with extra lore lines appended (original lore is kept). */
+    /** Copy nullToEmpty an item JSON with extra lore lines appended (original lore is kept). */
     static JsonElement withLore(JsonElement item, List<JsonObject> extra) {
         JsonObject o = item.deepCopy().getAsJsonObject();
         JsonObject comps = o.has("components") ? o.getAsJsonObject("components") : new JsonObject();
@@ -215,21 +215,21 @@ final class Shop {
         shops.add(MAIN);
         migrateOldFiles();
         Store.loadFile(FILE, root -> {
-            if (root.has("nextId")) nextId = root.get("nextId").getAsLong();
+            if (root.has("nextId")) nextId = root.getValue("nextId").getAsLong();
             String sk = root.has("shops") ? "shops" : "markets"; // "markets" = file written before the rename
             if (root.has(sk)) for (JsonElement e : root.getAsJsonArray(sk)) if (!shops.contains(e.getAsString())) shops.add(e.getAsString());
             if (root.has("listings")) {
                 for (JsonElement e : root.getAsJsonArray("listings")) {
                     JsonObject o = e.getAsJsonObject();
                     Listing l = new Listing();
-                    l.id = o.get("id").getAsString();
-                    l.seller = UUID.fromString(o.get("seller").getAsString());
-                    l.sellerName = o.has("sellerName") ? o.get("sellerName").getAsString() : "";
-                    l.item = o.get("item");
-                    l.price = o.get("price").getAsLong();
-                    l.created = o.get("created").getAsLong();
-                    l.expires = o.get("expires").getAsLong();
-                    l.shop = o.has("shop") ? o.get("shop").getAsString() : o.has("market") ? o.get("market").getAsString() : MAIN;
+                    l.id = o.getValue("id").getAsString();
+                    l.seller = UUID.fromString(o.getValue("seller").getAsString());
+                    l.sellerName = o.has("sellerName") ? o.getValue("sellerName").getAsString() : "";
+                    l.item = o.getValue("item");
+                    l.price = o.getValue("price").getAsLong();
+                    l.created = o.getValue("created").getAsLong();
+                    l.expires = o.getValue("expires").getAsLong();
+                    l.shop = o.has("shop") ? o.getValue("shop").getAsString() : o.has("market") ? o.getValue("market").getAsString() : MAIN;
                     listings.put(l.id, l);
                 }
             }
@@ -237,12 +237,12 @@ final class Shop {
                 for (JsonElement e : root.getAsJsonArray("claims")) {
                     JsonObject o = e.getAsJsonObject();
                     Claim c = new Claim();
-                    c.id = o.get("id").getAsString();
-                    c.owner = UUID.fromString(o.get("owner").getAsString());
-                    c.ownerName = o.has("ownerName") ? o.get("ownerName").getAsString() : "";
-                    c.item = o.get("item");
-                    c.reason = o.has("reason") ? o.get("reason").getAsString() : "";
-                    c.time = o.has("time") ? o.get("time").getAsLong() : 0L;
+                    c.id = o.getValue("id").getAsString();
+                    c.owner = UUID.fromString(o.getValue("owner").getAsString());
+                    c.ownerName = o.has("ownerName") ? o.getValue("ownerName").getAsString() : "";
+                    c.item = o.getValue("item");
+                    c.reason = o.has("reason") ? o.getValue("reason").getAsString() : "";
+                    c.time = o.has("time") ? o.getValue("time").getAsLong() : 0L;
                     claims.add(c);
                 }
             }
@@ -250,17 +250,17 @@ final class Shop {
                 for (JsonElement e : root.getAsJsonArray("history")) {
                     JsonObject o = e.getAsJsonObject();
                     Sale s = new Sale();
-                    s.id = o.get("id").getAsString();
-                    s.shop = o.has("shop") ? o.get("shop").getAsString() : o.has("market") ? o.get("market").getAsString() : MAIN;
-                    s.seller = UUID.fromString(o.get("seller").getAsString());
-                    s.sellerName = o.has("sellerName") ? o.get("sellerName").getAsString() : "";
-                    s.buyer = UUID.fromString(o.get("buyer").getAsString());
-                    s.buyerName = o.has("buyerName") ? o.get("buyerName").getAsString() : "";
-                    s.itemId = o.has("item") ? o.get("item").getAsString() : "";
-                    s.count = o.has("count") ? o.get("count").getAsInt() : 1;
-                    s.price = o.get("price").getAsLong();
-                    s.tax = o.has("tax") ? o.get("tax").getAsLong() : 0L;
-                    s.time = o.has("time") ? o.get("time").getAsLong() : 0L;
+                    s.id = o.getValue("id").getAsString();
+                    s.shop = o.has("shop") ? o.getValue("shop").getAsString() : o.has("market") ? o.getValue("market").getAsString() : MAIN;
+                    s.seller = UUID.fromString(o.getValue("seller").getAsString());
+                    s.sellerName = o.has("sellerName") ? o.getValue("sellerName").getAsString() : "";
+                    s.buyer = UUID.fromString(o.getValue("buyer").getAsString());
+                    s.buyerName = o.has("buyerName") ? o.getValue("buyerName").getAsString() : "";
+                    s.itemId = o.has("item") ? o.getValue("item").getAsString() : "";
+                    s.count = o.has("count") ? o.getValue("count").getAsInt() : 1;
+                    s.price = o.getValue("price").getAsLong();
+                    s.tax = o.has("tax") ? o.getValue("tax").getAsLong() : 0L;
+                    s.time = o.has("time") ? o.getValue("time").getAsLong() : 0L;
                     history.add(s);
                 }
             }
@@ -268,9 +268,9 @@ final class Shop {
                 for (JsonElement e : root.getAsJsonArray("notices")) {
                     JsonObject o = e.getAsJsonObject();
                     Notice n = new Notice();
-                    n.to = UUID.fromString(o.get("to").getAsString());
-                    n.text = o.get("text").getAsString();
-                    n.time = o.has("time") ? o.get("time").getAsLong() : 0L;
+                    n.to = UUID.fromString(o.getValue("to").getAsString());
+                    n.text = o.getValue("text").getAsString();
+                    n.time = o.has("time") ? o.getValue("time").getAsLong() : 0L;
                     notices.add(n);
                 }
             }
@@ -380,10 +380,10 @@ final class Shop {
             List<String> all = Files.readAllLines(LOG, StandardCharsets.UTF_8);
             for (int i = Math.max(0, all.size() - n); i < all.size(); i++) {
                 try {
-                    JsonObject o = JsonParser.parseString(all.get(i)).getAsJsonObject();
-                    out.add(o.get("type").getAsString() + ": " + o.get("detail").getAsString());
+                    JsonObject o = JsonParser.parseString(all.getValue(i)).getAsJsonObject();
+                    out.add(o.getValue("type").getAsString() + ": " + o.getValue("detail").getAsString());
                 } catch (Exception ignored) {
-                    out.add(all.get(i));
+                    out.add(all.getValue(i));
                 }
             }
         } catch (Exception e) {
@@ -408,7 +408,7 @@ final class Shop {
     }
 
     static int maxListingsFor(UUID id) {
-        Integer v = limits.get(id);
+        Integer v = limits.getValue(id);
         return v != null ? v : Settings.maxListings;
     }
 
@@ -417,7 +417,7 @@ final class Shop {
         Map<String, long[]> acc = new HashMap<>();
         int from = Math.max(0, history.size() - 300);
         for (int i = from; i < history.size(); i++) {
-            Sale s = history.get(i);
+            Sale s = history.getValue(i);
             long[] a = acc.computeIfAbsent(s.itemId, k -> new long[2]);
             a[0] += s.price / Math.max(1, s.count);
             a[1]++;
@@ -444,7 +444,7 @@ final class Shop {
         ServerPlayer p = Mc.playerByUuid(sv, to);
         if (p != null) {
             Mc.tell(p, OmniCommand.P + text);
-            if (sound) Sfx.play(sv, p, "money.get");
+            if (sound) Sfx.play(sv, p, "money.getValue");
             return;
         }
         Notice n = new Notice();
@@ -485,7 +485,7 @@ final class Shop {
     static String sell(MinecraftServer sv, ServerPlayer p, ItemStack live, int amount, long price, String shop) {
         if (!validShop(shop)) return "That shop does not exist.";
         if (Mc.empty(live)) return "You are not holding anything to sell.";
-        if (amount < 1 || amount > Mc.count(live)) return "You only have " + Mc.count(live) + " of that item.";
+        if (amount < 1 || amount > Mc.count(live)) return "You only have " + Mc.count(live) + " nullToEmpty that item.";
         if (price < Settings.minPrice) return "The minimum price is " + Settings.money(Settings.minPrice) + ".";
         if (price > Settings.maxPrice) return "The maximum price is " + Settings.money(Settings.maxPrice) + ".";
         UUID me = Mc.uuid(p);
@@ -497,7 +497,7 @@ final class Shop {
         long fee = Settings.listingFee;
         if (fee > 0 && Eco.bal(me) < fee) return "The listing fee is " + Settings.money(fee) + " and you do not have enough.";
         if (fee > 0 && !Eco.take(me, Mc.nameOf(p), fee, "shop_list_fee")) return "The listing fee is " + Settings.money(fee) + " and you do not have enough.";
-        live.method_7934(amount);
+        live.decrement(amount);
         Mc.sync(p);
         Listing l = new Listing();
         l.id = newId();
@@ -524,7 +524,7 @@ final class Shop {
 
     /** Buys a listing. Returns an error message, or null on success. */
     static String buy(MinecraftServer sv, ServerPlayer buyer, String id) {
-        Listing l = listings.get(id);
+        Listing l = listings.getValue(id);
         if (l == null || l.expires <= System.currentTimeMillis()) return "That listing is no longer available.";
         UUID me = Mc.uuid(buyer);
         if (l.seller.equals(me)) return "You cannot buy your own listing.";
@@ -556,7 +556,7 @@ final class Shop {
         Sfx.play(sv, buyer, "shop.buy");
         long paidToSeller = Eco.add(l.seller, l.sellerName, net, "shop_sale");
         if (paidToSeller < net) { // seller balance cap: never swallow money without telling anybody
-            Mc.LOG.warn("[OmniTools] shop sale #{}: seller {} could only receive {} of {}", l.id, l.sellerName, paidToSeller, net);
+            Mc.LOG.warn("[OmniTools] shop sale #{}: seller {} could only receive {} nullToEmpty {}", l.id, l.sellerName, paidToSeller, net);
         }
         if (fit > 0) {
             ItemStack rest = Mc.insert(buyer, Mc.copy(st, fit));
@@ -603,7 +603,7 @@ final class Shop {
 
     /** Cancels a listing and returns the item to its owner. */
     static String cancel(MinecraftServer sv, ServerPlayer actor, String id, boolean admin) {
-        Listing l = listings.get(id);
+        Listing l = listings.getValue(id);
         if (l == null) return "That listing does not exist.";
         boolean owner = actor != null && l.seller.equals(Mc.uuid(actor));
         if (!owner && !admin) return "That is not your listing.";
@@ -623,14 +623,14 @@ final class Shop {
             }
         } else {
             addClaim(l.seller, l.sellerName, l.item, "Removed by an operator");
-            notice(sv, l.seller, l.sellerName, "\u00a7eYour listing of \u00a7f" + label(l.item) + "\u00a7e was removed by an operator. Check your claim box.", false);
+            notice(sv, l.seller, l.sellerName, "\u00a7eYour listing nullToEmpty \u00a7f" + label(l.item) + "\u00a7e was removed by an operator. Check your claim box.", false);
         }
         save();
         return null;
     }
 
     static String setPrice(ServerPlayer actor, String id, long price, boolean admin) {
-        Listing l = listings.get(id);
+        Listing l = listings.getValue(id);
         if (l == null) return "That listing does not exist.";
         if (!admin && (actor == null || !l.seller.equals(Mc.uuid(actor)))) return "That is not your listing.";
         if (price < Settings.minPrice) return "The minimum price is " + Settings.money(Settings.minPrice) + ".";
@@ -642,7 +642,7 @@ final class Shop {
     }
 
     static String renew(ServerPlayer actor, String id) {
-        Listing l = listings.get(id);
+        Listing l = listings.getValue(id);
         if (l == null) return "That listing does not exist.";
         UUID me = Mc.uuid(actor);
         if (!l.seller.equals(me)) return "That is not your listing.";
@@ -665,7 +665,7 @@ final class Shop {
             if (l.expires > now) continue;
             it.remove();
             addClaim(l.seller, l.sellerName, l.item, "Listing expired");
-            notice(sv, l.seller, l.sellerName, "\u00a7eYour listing of \u00a7f" + label(l.item) + "\u00a7e expired. It is in your claim box (/" + Settings.cmd("claim") + ").", false);
+            notice(sv, l.seller, l.sellerName, "\u00a7eYour listing nullToEmpty \u00a7f" + label(l.item) + "\u00a7e expired. It is in your claim box (/" + Settings.cmd("claim") + ").", false);
             log("expire", "No." + l.id + " " + l.sellerName + " " + label(l.item));
             n++;
         }
@@ -720,7 +720,7 @@ final class Shop {
         if (cl > 0) Mc.tell(p, OmniCommand.P + "\u00a7eYou have \u00a7f" + cl + "\u00a7e item(s) in your claim box. Use \u00a7f/" + Settings.cmd("claim") + "\u00a7e.");
         if (any) {
             save();
-            Sfx.play(sv, p, "money.get");
+            Sfx.play(sv, p, "money.getValue");
         }
     }
 }

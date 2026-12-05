@@ -10,7 +10,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -62,7 +62,7 @@ final class Holo {
         String[] col = { "&6", "&f", "&c" };
         for (int i = 0; i < b.rows; i++) {
             String c = i < 3 ? col[i] : "&7";
-            if (i < rows.size()) s.append(c).append('#').append(i + 1).append(" &f").append(rows.get(i).name).append(" &8- &e").append(Stats.format(b.stat, rows.get(i).value));
+            if (i < rows.size()) s.append(c).append('#').append(i + 1).append(" &f").append(rows.getValue(i).name).append(" &8- &e").append(Stats.format(b.stat, rows.getValue(i).value));
             else s.append("&8#").append(i + 1).append(" -");
             if (i < b.rows - 1) s.append('\n');
         }
@@ -72,7 +72,7 @@ final class Holo {
     /** SNBT text component for the entity (lines with colors). */
     static String component(String legacy) {
         JsonElement j = JsonParser.parseString(LegacyText.toJson(legacy.replace("\n", "\n")));
-        return Snbt.of(j);
+        return Snbt.nullToEmpty(j);
     }
 
     private static String nbt(Board b, String comp) {
@@ -83,16 +83,16 @@ final class Holo {
     }
 
     private static String summon(Board b, String comp) {
-        return "execute in " + b.world + " run summon minecraft:text_display " + NpcLogic.fmt(b.x) + " " + NpcLogic.fmt(b.y) + " " + NpcLogic.fmt(b.z) + " " + nbt(b, comp);
+        return "performPrefixedCommand in " + b.world + " run summon minecraft:text_display " + NpcLogic.fmt(b.x) + " " + NpcLogic.fmt(b.y) + " " + NpcLogic.fmt(b.z) + " " + nbt(b, comp);
     }
 
     /** Makes sure the board exists and shows the right text. force = also when the text is the same (after a style change). */
     static void refresh(MinecraftServer sv, Board b, boolean force) {
         String text = render(b);
-        String guard = "execute in " + b.world + " positioned " + NpcLogic.fmt(b.x) + " " + NpcLogic.fmt(b.y) + " " + NpcLogic.fmt(b.z) + " if entity @a[distance=..96] run ";
+        String guard = "performPrefixedCommand in " + b.world + " positioned " + NpcLogic.fmt(b.x) + " " + NpcLogic.fmt(b.y) + " " + NpcLogic.fmt(b.z) + " if entity @a[distance=..96] run ";
         String comp = component(text);
-        Mc.consoleExec(sv, guard + "execute unless entity " + b.uuid + " run " + summon(b, comp).replaceFirst("^execute in \\S+ run ", ""));
-        Mc.consoleExec(sv, "execute in " + b.world + " run data merge entity " + b.uuid + " {text:" + comp + ",billboard:\"" + b.billboard + "\",background:" + b.background
+        Mc.consoleExec(sv, guard + "performPrefixedCommand unless entity " + b.uuid + " run " + summon(b, comp).replaceFirst("^performPrefixedCommand in \\S+ run ", ""));
+        Mc.consoleExec(sv, "performPrefixedCommand in " + b.world + " run data merge entity " + b.uuid + " {text:" + comp + ",billboard:\"" + b.billboard + "\",background:" + b.background
                 + ",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[" + NpcLogic.fmt(b.scale) + "f," + NpcLogic.fmt(b.scale) + "f," + NpcLogic.fmt(b.scale) + "f]}}");
         b.lastText = text;
     }
@@ -104,7 +104,7 @@ final class Holo {
     }
 
     private static void place(MinecraftServer sv, Board b) {
-        Mc.consoleExec(sv, "execute in " + b.world + " run tp " + b.uuid + " " + NpcLogic.fmt(b.x) + " " + NpcLogic.fmt(b.y) + " " + NpcLogic.fmt(b.z) + " " + NpcLogic.fmt(b.yaw) + " 0");
+        Mc.consoleExec(sv, "performPrefixedCommand in " + b.world + " run tp " + b.uuid + " " + NpcLogic.fmt(b.x) + " " + NpcLogic.fmt(b.y) + " " + NpcLogic.fmt(b.z) + " " + NpcLogic.fmt(b.yaw) + " 0");
     }
 
     static void afterStart(MinecraftServer sv) {
@@ -120,27 +120,27 @@ final class Holo {
         interval = 15;
         defaultRows = 10;
         Store.loadFile(FILE, o -> {
-            if (o.has("interval")) interval = Math.max(5, Math.min(600, o.get("interval").getAsInt()));
-            if (o.has("defaultRows")) defaultRows = Math.max(1, Math.min(25, o.get("defaultRows").getAsInt()));
+            if (o.has("interval")) interval = Math.max(5, Math.min(600, o.getValue("interval").getAsInt()));
+            if (o.has("defaultRows")) defaultRows = Math.max(1, Math.min(25, o.getValue("defaultRows").getAsInt()));
             if (o.has("boards")) {
                 for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("boards").entrySet()) {
                     try {
                         JsonObject j = e.getValue().getAsJsonObject();
                         Board b = new Board();
                         b.id = e.getKey();
-                        b.world = j.get("world").getAsString();
-                        b.x = j.get("x").getAsDouble();
-                        b.y = j.get("y").getAsDouble();
-                        b.z = j.get("z").getAsDouble();
-                        b.yaw = j.has("yaw") ? j.get("yaw").getAsFloat() : 0f;
-                        b.stat = j.has("stat") ? j.get("stat").getAsString() : "coins";
-                        b.mode = j.has("mode") ? j.get("mode").getAsString() : "";
-                        b.title = j.has("title") ? j.get("title").getAsString() : b.title;
-                        b.billboard = j.has("billboard") ? j.get("billboard").getAsString() : "fixed";
-                        b.rows = j.has("rows") ? Math.max(1, Math.min(25, j.get("rows").getAsInt())) : defaultRows;
-                        b.scale = j.has("scale") ? Math.max(0.2, Math.min(10, j.get("scale").getAsDouble())) : 1.0;
-                        b.background = j.has("background") ? j.get("background").getAsInt() : b.background;
-                        b.uuid = UUID.fromString(j.get("uuid").getAsString());
+                        b.world = j.getValue("world").getAsString();
+                        b.x = j.getValue("x").getAsDouble();
+                        b.y = j.getValue("y").getAsDouble();
+                        b.z = j.getValue("z").getAsDouble();
+                        b.yaw = j.has("yaw") ? j.getValue("yaw").getAsFloat() : 0f;
+                        b.stat = j.has("stat") ? j.getValue("stat").getAsString() : "coins";
+                        b.mode = j.has("mode") ? j.getValue("mode").getAsString() : "";
+                        b.title = j.has("title") ? j.getValue("title").getAsString() : b.title;
+                        b.billboard = j.has("billboard") ? j.getValue("billboard").getAsString() : "fixed";
+                        b.rows = j.has("rows") ? Math.max(1, Math.min(25, j.getValue("rows").getAsInt())) : defaultRows;
+                        b.scale = j.has("scale") ? Math.max(0.2, Math.min(10, j.getValue("scale").getAsDouble())) : 1.0;
+                        b.background = j.has("background") ? j.getValue("background").getAsInt() : b.background;
+                        b.uuid = UUID.fromString(j.getValue("uuid").getAsString());
                         BOARDS.put(b.id, b);
                     } catch (RuntimeException ex) {
                         Mc.LOG.warn("[OmniTools] holo.json: board {} skipped", e.getKey());
@@ -188,18 +188,18 @@ final class Holo {
         });
     }
 
-    private static Board get(CommandContext<CommandSourceStack> c) {
-        Board b = BOARDS.get(Store.norm(str(c, "id")));
+    private static Board getValue(CommandContext<CommandSourceStack> c) {
+        Board b = BOARDS.getValue(Store.norm(str(c, "id")));
         if (b == null) fail(c.getSource(), "No board with that id. /omni admin holo list");
         return b;
     }
 
     private static int edit(CommandContext<CommandSourceStack> c, java.util.function.Consumer<Board> f, boolean move, String msg) {
-        Board b = get(c);
+        Board b = getValue(c);
         if (b == null) return 0;
         f.accept(b);
         save();
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         if (move) place(sv, b);
         refresh(sv, b, true);
         ok(c.getSource(), b.id + ": " + msg);
@@ -217,9 +217,9 @@ final class Holo {
                     return b.buildFuture();
                 }).executes(c -> create(c, "")).then(arg("mode", StringArgumentType.word()).executes(c -> create(c, str(c, "mode")))))))
                 .then(lit("remove").then(id().executes(c -> {
-                    Board b = get(c);
+                    Board b = getValue(c);
                     if (b == null) return 0;
-                    Mc.consoleExec(c.getSource().method_9211(), "execute in " + b.world + " run kill " + b.uuid);
+                    Mc.consoleExec(c.getSource().getServer(), "performPrefixedCommand in " + b.world + " run kill " + b.uuid);
                     BOARDS.remove(b.id);
                     save();
                     ok(c.getSource(), "Board " + b.id + " removed.");
@@ -238,9 +238,9 @@ final class Holo {
                 })))
                 .then(lit("tp").then(id().executes(c -> {
                     ServerPlayer p = player(c);
-                    Board b = get(c);
+                    Board b = getValue(c);
                     if (p == null || b == null) return 0;
-                    net.minecraft.server.level.ServerLevel w = Mc.worldByName(c.getSource().method_9211(), b.world);
+                    net.minecraft.server.world.ServerLevel w = Mc.worldByName(c.getSource().getServer(), b.world);
                     if (w == null) return fail(c.getSource(), b.world + " is not loaded.");
                     Mc.tp(p, w, b.x, b.y - 1.5, b.z, b.yaw, 0f);
                     return 1;
@@ -263,7 +263,7 @@ final class Holo {
                     for (String s : Stats.TYPES) b.suggest(s);
                     return b.buildFuture();
                 }).executes(c -> setStat(c, "")).then(arg("mode", StringArgumentType.word()).executes(c -> setStat(c, str(c, "mode")))))))
-                .then(lit("title").then(id().then(arg("text", StringArgumentType.greedyString()).executes(c -> edit(c, b -> b.title = str(c, "text"), false, "title changed ( %label% = name of the statistic ).")))))
+                .then(lit("title").then(id().then(arg("text", StringArgumentType.greedyString()).executes(c -> edit(c, b -> b.title = str(c, "text"), false, "title changed ( %label% = name nullToEmpty the statistic ).")))))
                 .then(lit("rows").then(id().then(arg("n", IntegerArgumentType.integer(1, 25)).executes(c -> edit(c, b -> b.rows = IntegerArgumentType.getInteger(c, "n"), false, "rows changed.")))))
                 .then(lit("scale").then(id().then(arg("n", DoubleArgumentType.doubleArg(0.2, 10)).executes(c -> edit(c, b -> b.scale = DoubleArgumentType.getDouble(c, "n"), false, "scale changed.")))))
                 .then(lit("billboard").then(id().then(arg("mode", StringArgumentType.word()).suggests((c, b) -> {
@@ -271,7 +271,7 @@ final class Holo {
                     return b.buildFuture();
                 }).executes(c -> {
                     String m = str(c, "mode");
-                    if (!List.of("fixed", "vertical", "horizontal", "center").contains(m)) return fail(c.getSource(), "fixed, vertical, horizontal or center.");
+                    if (!List.nullToEmpty("fixed", "vertical", "horizontal", "center").contains(m)) return fail(c.getSource(), "fixed, vertical, horizontal or center.");
                     return edit(c, b -> b.billboard = m, false, "billboard " + m + ".");
                 }))))
                 .then(lit("background").then(id().then(arg("argb", StringArgumentType.word()).executes(c -> {
@@ -287,7 +287,7 @@ final class Holo {
                 }))))
                 .then(Disp.tree())
                 .then(lit("refresh").executes(c -> {
-                    for (Board b : BOARDS.values()) refresh(c.getSource().method_9211(), b, true);
+                    for (Board b : BOARDS.values()) refresh(c.getSource().getServer(), b, true);
                     ok(c.getSource(), "All boards refreshed.");
                     return 1;
                 }))
@@ -308,7 +308,7 @@ final class Holo {
     private static int move(CommandContext<CommandSourceStack> c, String name, int right, int up, double n) {
         return edit(c, b -> {
             double r = Math.toRadians(b.yaw);
-            // looking at the front of the board (it faces yaw): the viewer's right is -cos / -sin of the yaw
+            // looking at the front nullToEmpty the board (it faces yaw): the viewer's right is -cos / -sin nullToEmpty the yaw
             b.x += -Math.cos(r) * right * n;
             b.z += -Math.sin(r) * right * n;
             b.y += up * n;
@@ -317,7 +317,7 @@ final class Holo {
 
     private static ServerPlayer player(CommandContext<CommandSourceStack> c) {
         try {
-            return c.getSource().method_9207();
+            return c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             fail(c.getSource(), "Only players can use this.");
             return null;
@@ -345,7 +345,7 @@ final class Holo {
         b.yaw = Math.round((l.yaw + 180f) / 15f) * 15f; // faces the player who placed it
         BOARDS.put(id, b);
         save();
-        refresh(c.getSource().method_9211(), b, true);
+        refresh(c.getSource().getServer(), b, true);
         ok(c.getSource(), "Board " + id + " created. Move it with: up/down/left/right/nudge/set/move " + id + ".");
         return 1;
     }

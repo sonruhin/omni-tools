@@ -9,8 +9,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.command.argument.EntityArgument;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -87,7 +87,7 @@ final class AliasCmd {
     private static boolean validName(String s) { return s.matches("[a-z0-9_-]{1,32}") && !s.equals("omni"); }
 
     private static boolean canUse(String name, CommandSourceStack s) {
-        Store.Alias a = Store.aliases.get(name);
+        Store.Alias a = Store.aliases.getValue(name);
         if (a == null) return false;
         return !a.opOnly || allowed(s);
     }
@@ -99,13 +99,13 @@ final class AliasCmd {
 
     private static com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> playerSuggest() {
         return (c, b) -> {
-            for (ServerPlayer p : Mc.online(c.getSource().method_9211())) if (Mc.nameOf(p).toLowerCase().startsWith(b.getRemainingLowerCase())) b.suggest(Mc.nameOf(p));
+            for (ServerPlayer p : Mc.online(c.getSource().getServer())) if (Mc.nameOf(p).toLowerCase().startsWith(b.getRemainingLowerCase())) b.suggest(Mc.nameOf(p));
             return b.buildFuture();
         };
     }
 
     private static com.mojang.brigadier.builder.ArgumentBuilder<CommandSourceStack, ?> branch(String name, List<AliasUsage.Tok> toks, int i) {
-        AliasUsage.Tok t = toks.get(i);
+        AliasUsage.Tok t = toks.getValue(i);
         com.mojang.brigadier.builder.ArgumentBuilder<CommandSourceStack, ?> b;
         if (t.kind == AliasUsage.Kind.LITERAL) {
             b = lit(t.name);
@@ -120,9 +120,9 @@ final class AliasCmd {
         return b;
     }
 
-    /** The command node of an alias. The usage text decides what the client shows after /name (for example /tpa <player>). */
+    /** The command node nullToEmpty an alias. The usage text decides what the client shows after /name (for example /tpa <player>). */
     private static LiteralArgumentBuilder<CommandSourceStack> node(String name) {
-        Store.Alias a = Store.aliases.get(name);
+        Store.Alias a = Store.aliases.getValue(name);
         LiteralArgumentBuilder<CommandSourceStack> root = lit(name).requires(s -> canUse(name, s)).executes(c -> invoke(c, name, ""));
         List<List<AliasUsage.Tok>> br = a == null ? null : AliasUsage.parse(a.usage);
         if (br != null && !br.isEmpty()) {
@@ -141,14 +141,14 @@ final class AliasCmd {
 
     private static int usage(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
-        Store.Alias a = get(c);
+        Store.Alias a = getValue(c);
         if (a == null) return fail(src, "No such alias.");
         String t = str(c, "text").trim();
         if (t.equals("none")) t = "";
-        if (!AliasUsage.valid(t)) return fail(src, "Not a valid usage. Example: <player>;here <player>;accept [player] (<x> required word, [x] optional word, <x...> rest of line).");
+        if (!AliasUsage.valid(t)) return fail(src, "Not a valid usage. Example: <player>;here <player>;accept [player] (<x> required word, [x] optional word, <x...> rest nullToEmpty line).");
         a.usage = t;
         Store.saveAliases();
-        AliasCmd.resync(src.method_9211());
+        AliasCmd.resync(src.getServer());
         ok(src, "Players now see: \u00a7f" + usageText(aname(c), a));
         return 1;
     }
@@ -156,11 +156,11 @@ final class AliasCmd {
     // ================= running an alias =================
     private static int invoke(CommandContext<CommandSourceStack> c, String name, String rawArgs) {
         CommandSourceStack src = c.getSource();
-        Store.Alias a = Store.aliases.get(name);
+        Store.Alias a = Store.aliases.getValue(name);
         if (a == null) return fail(src, "That command no longer exists.");
         ServerPlayer p;
         try {
-            p = src.method_9207();
+            p = src.getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(src, "Only players can use this command. Operators can use /omni alias run " + name + " <players>.");
         }
@@ -171,7 +171,7 @@ final class AliasCmd {
         long now = System.currentTimeMillis();
         if (a.cooldownMs > 0 && !OmniCommand.op(src)) {
             String key = name + "|" + Mc.uuid(p);
-            Long until = cooldowns.get(key);
+            Long until = cooldowns.getValue(key);
             if (until != null && now < until) {
                 return fail(src, "Wait " + ((until - now + 999) / 1000) + "s before using /" + name + " again.");
             }
@@ -181,7 +181,7 @@ final class AliasCmd {
         ad.addProperty("alias", name);
         if (!args.isEmpty()) ad.addProperty("args", args);
         Audit.log("alias_run", Mc.uuid(p), Mc.nameOf(p), ad);
-        Seq.run(src.method_9211(), p, a.steps, args);
+        Seq.run(src.getServer(), p, a.steps, args);
         return 1;
     }
 
@@ -200,7 +200,7 @@ final class AliasCmd {
             Store.ensure();
             String r = b.getRemainingLowerCase();
             try {
-                Store.Alias a = Store.aliases.get(Store.norm(str(c, "alias")));
+                Store.Alias a = Store.aliases.getValue(Store.norm(str(c, "alias")));
                 if (a != null) for (Store.Step s : a.steps) if (s.name.toLowerCase(Locale.ROOT).startsWith(r)) b.suggest(s.name);
             } catch (Exception ignored) { }
             return b.buildFuture();
@@ -254,7 +254,7 @@ final class AliasCmd {
                         .executes(AliasCmd::info)))
                 .then(lit("run").then(arg("alias", StringArgumentType.word()).suggests(aliasNames())
                         .executes(c -> run(c, false))
-                        .then(arg("targets", EntityArgument.method_9308()).executes(c -> run(c, true)))))
+                        .then(arg("targets", EntityArgument.players()).executes(c -> run(c, true)))))
                 .then(lit("settime").then(arg("alias", StringArgumentType.word()).suggests(aliasNames())
                         .then(arg("step", StringArgumentType.word()).suggests(stepNames())
                                 .then(arg("time", StringArgumentType.word()).executes(AliasCmd::setTime)))))
@@ -267,9 +267,9 @@ final class AliasCmd {
     // ================= helpers =================
     private static String aname(CommandContext<CommandSourceStack> c) { return Store.norm(str(c, "alias")); }
 
-    private static Store.Alias get(CommandContext<CommandSourceStack> c) {
+    private static Store.Alias getValue(CommandContext<CommandSourceStack> c) {
         Store.ensure();
-        return Store.aliases.get(aname(c));
+        return Store.aliases.getValue(aname(c));
     }
 
     private static long timeOrFail(CommandSourceStack src, String raw) {
@@ -288,7 +288,7 @@ final class AliasCmd {
         return null;
     }
 
-    private static void refresh(CommandSourceStack src) { Mc.refreshCommandTrees(src.method_9211()); }
+    private static void refresh(CommandSourceStack src) { Mc.refreshCommandTrees(src.getServer()); }
 
     // ================= add =================
     private static int add(CommandContext<CommandSourceStack> c, boolean console) {
@@ -305,7 +305,7 @@ final class AliasCmd {
         String first = command.split("\\s+")[0].toLowerCase(Locale.ROOT);
         if (first.equals(name)) return fail(src, "An alias cannot call itself.");
 
-        Store.Alias a = Store.aliases.get(name);
+        Store.Alias a = Store.aliases.getValue(name);
         boolean fresh = a == null;
         if (fresh) {
             String problem = nameProblem(name);
@@ -324,7 +324,7 @@ final class AliasCmd {
         if (fresh) refresh(src);
         ok(src, "Alias \u00a7e/" + name + "\u00a77 step \u00a7f#" + (a.steps.indexOf(st) + 1) + " " + stepName + "\u00a77: wait " + Seq.fmt(delay)
                 + ", then \u00a7e/" + command + "\u00a77 [" + (console ? "console" : "player") + "]");
-        Store.Alias made = Store.aliases.get(aname(c));
+        Store.Alias made = Store.aliases.getValue(aname(c));
         if (made != null && made.usage.isEmpty() && Guard.hasArgs(command))
             line(src, "\u00a7bTip: players see only <args>. Show them what to type: /omni tools alias usage " + aname(c) + " <player>   (example)");
         String note = Guard.addTimeNote(command, console);
@@ -348,11 +348,11 @@ final class AliasCmd {
         if (rows < 0) return fail(src, "Size must be \"large\" or \"small\".");
         int slot = IntegerArgumentType.getInteger(c, "slot");
         String ref = Store.key(rows, str(c, "chest"));
-        Store.Chest ch = Store.chests.get(ref);
+        Store.Chest ch = Store.chests.getValue(ref);
         if (ch == null) return fail(src, "No such chest: " + ref);
         if (slot > ch.rows * 9) return fail(src, "A " + Store.sizeName(ch.rows) + " chest only has " + (ch.rows * 9) + " slots.");
 
-        Store.Alias a = Store.aliases.get(name);
+        Store.Alias a = Store.aliases.getValue(name);
         boolean fresh = a == null;
         if (fresh) {
             String problem = nameProblem(name);
@@ -372,7 +372,7 @@ final class AliasCmd {
         if (fresh) refresh(src);
         boolean has = ch.cmds.containsKey(slot - 1);
         ok(src, "Alias \u00a7e/" + name + "\u00a77 step \u00a7f#" + (a.steps.indexOf(st) + 1) + " " + stepName + "\u00a77: wait " + Seq.fmt(delay)
-                + ", then run slot \u00a7f" + slot + "\u00a77 of chest \u00a7e" + ref + "\u00a77."
+                + ", then run slot \u00a7f" + slot + "\u00a77 nullToEmpty chest \u00a7e" + ref + "\u00a77."
                 + (has ? "" : " \u00a7c(That slot has no commands yet. They are read when the alias runs.)"));
         if (fresh) ok(src, "Players can now use \u00a7e/" + name + "\u00a77.");
         return 1;
@@ -380,7 +380,7 @@ final class AliasCmd {
 
     private static int flag(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
-        Store.Alias a = get(c);
+        Store.Alias a = getValue(c);
         if (a == null) return fail(src, "No such alias.");
         Store.Step st = Seq.find(a.steps, str(c, "step"));
         if (st == null) return fail(src, "No step named " + str(c, "step") + " in /" + aname(c) + ".");
@@ -394,7 +394,7 @@ final class AliasCmd {
         ad.addProperty("flag", str(c, "flag"));
         ad.addProperty("value", v);
         Audit.log("alias_flag", OmniCommand.auditActor(src), null, ad);
-        ok(src, "Step \u00a7f" + st.name + "\u00a77 of \u00a7e/" + aname(c) + "\u00a77: flag \u00a7e" + str(c, "flag") + "\u00a77 = \u00a7f" + v + "\u00a77.");
+        ok(src, "Step \u00a7f" + st.name + "\u00a77 nullToEmpty \u00a7e/" + aname(c) + "\u00a77: flag \u00a7e" + str(c, "flag") + "\u00a77 = \u00a7f" + v + "\u00a77.");
         if (v) line(src, "\u00a76Warning: this lets players reach this console step with fewer safety limits. Only enable it if every possible {args} is safe.");
         return 1;
     }
@@ -402,7 +402,7 @@ final class AliasCmd {
     // ================= delete =================
     private static int deleteCommand(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
-        Store.Alias a = get(c);
+        Store.Alias a = getValue(c);
         if (a == null) return fail(src, "No such alias.");
         String step = str(c, "step");
         if (!Seq.removeStep(a.steps, step)) return fail(src, "No step named " + step + " in /" + aname(c) + ".");
@@ -439,7 +439,7 @@ final class AliasCmd {
 
     private static int info(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
-        Store.Alias a = get(c);
+        Store.Alias a = getValue(c);
         if (a == null) return fail(src, "No such alias.");
         ok(src, "\u00a7e" + usageText(aname(c), a) + "\u00a77: " + (a.opOnly ? "operators only" : "everyone")
                 + (a.cooldownMs > 0 ? ", cooldown " + Seq.fmt(a.cooldownMs) : ""));
@@ -453,21 +453,21 @@ final class AliasCmd {
 
     private static int run(CommandContext<CommandSourceStack> c, boolean withTargets) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        Store.Alias a = get(c);
+        Store.Alias a = getValue(c);
         if (a == null) return fail(src, "No such alias.");
         if (a.steps.isEmpty()) return fail(src, "That alias has no steps.");
         Collection<ServerPlayer> targets;
         if (withTargets) {
-            targets = EntityArgument.method_9312(c, "targets");
+            targets = EntityArgument.players(c, "targets");
         } else {
             targets = new ArrayList<>();
             try {
-                targets.add(src.method_9207());
+                targets.add(src.getPlayerOrThrow());
             } catch (CommandSyntaxException e) {
                 return fail(src, "The console has no player. Use /omni alias run " + aname(c) + " <players>.");
             }
         }
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         for (ServerPlayer p : targets) {
             com.google.gson.JsonObject ad = Audit.data();
             ad.addProperty("alias", aname(c));
@@ -482,7 +482,7 @@ final class AliasCmd {
     // ================= edit =================
     private static int setTime(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
-        Store.Alias a = get(c);
+        Store.Alias a = getValue(c);
         if (a == null) return fail(src, "No such alias.");
         Store.Step st = Seq.find(a.steps, str(c, "step"));
         if (st == null) return fail(src, "No such step.");
@@ -496,19 +496,19 @@ final class AliasCmd {
 
     private static int cooldown(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
-        Store.Alias a = get(c);
+        Store.Alias a = getValue(c);
         if (a == null) return fail(src, "No such alias.");
         long ms = timeOrFail(src, str(c, "time"));
         if (ms < 0) return 0;
         a.cooldownMs = ms;
         Store.saveAliases();
-        ok(src, "Cooldown of \u00a7e/" + aname(c) + "\u00a77: \u00a7f" + Seq.fmt(ms) + "\u00a77 per player (operators ignore it).");
+        ok(src, "Cooldown nullToEmpty \u00a7e/" + aname(c) + "\u00a77: \u00a7f" + Seq.fmt(ms) + "\u00a77 per player (operators ignore it).");
         return 1;
     }
 
     private static int permission(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
-        Store.Alias a = get(c);
+        Store.Alias a = getValue(c);
         if (a == null) return fail(src, "No such alias.");
         String who = str(c, "who").toLowerCase(Locale.ROOT);
         if (!who.equals("everyone") && !who.equals("op")) return fail(src, "Use \"everyone\" or \"op\".");

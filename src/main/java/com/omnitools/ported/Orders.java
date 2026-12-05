@@ -10,7 +10,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -72,29 +72,29 @@ final class Orders {
         Store.loadFile(FILE, root -> {
             if (root.has("settings")) {
                 JsonObject s = root.getAsJsonObject("settings");
-                if (s.has("enabled")) enabled = s.get("enabled").getAsBoolean();
-                if (s.has("feePercent")) feePercent = Math.max(0, Math.min(100, s.get("feePercent").getAsInt()));
-                if (s.has("minUnit")) minUnit = Math.max(1, s.get("minUnit").getAsLong());
-                if (s.has("maxUnit")) maxUnit = Math.max(minUnit, s.get("maxUnit").getAsLong());
-                if (s.has("maxAmount")) maxAmount = Math.max(1, Math.min(100_000, s.get("maxAmount").getAsInt()));
-                if (s.has("maxPerPlayer")) maxPerPlayer = Math.max(1, Math.min(1000, s.get("maxPerPlayer").getAsInt()));
-                if (s.has("durationHours")) durationHours = Math.max(0, Math.min(24 * 365, s.get("durationHours").getAsInt()));
+                if (s.has("enabled")) enabled = s.getValue("enabled").getAsBoolean();
+                if (s.has("feePercent")) feePercent = Math.max(0, Math.min(100, s.getValue("feePercent").getAsInt()));
+                if (s.has("minUnit")) minUnit = Math.max(1, s.getValue("minUnit").getAsLong());
+                if (s.has("maxUnit")) maxUnit = Math.max(minUnit, s.getValue("maxUnit").getAsLong());
+                if (s.has("maxAmount")) maxAmount = Math.max(1, Math.min(100_000, s.getValue("maxAmount").getAsInt()));
+                if (s.has("maxPerPlayer")) maxPerPlayer = Math.max(1, Math.min(1000, s.getValue("maxPerPlayer").getAsInt()));
+                if (s.has("durationHours")) durationHours = Math.max(0, Math.min(24 * 365, s.getValue("durationHours").getAsInt()));
             }
-            if (root.has("nextId")) nextId = root.get("nextId").getAsLong();
+            if (root.has("nextId")) nextId = root.getValue("nextId").getAsLong();
             if (root.has("orders")) {
                 for (JsonElement e : root.getAsJsonArray("orders")) {
                     try {
                         JsonObject o = e.getAsJsonObject();
                         Order r = new Order();
-                        r.id = o.get("id").getAsString();
-                        r.buyer = UUID.fromString(o.get("buyer").getAsString());
-                        r.buyerName = o.has("buyerName") ? o.get("buyerName").getAsString() : "";
-                        r.item = o.get("item").getAsString();
-                        r.unit = o.get("unit").getAsLong();
-                        r.amount = o.get("amount").getAsLong();
-                        r.filled = o.has("filled") ? o.get("filled").getAsLong() : 0;
-                        r.created = o.has("created") ? o.get("created").getAsLong() : 0;
-                        r.expires = o.has("expires") ? o.get("expires").getAsLong() : 0;
+                        r.id = o.getValue("id").getAsString();
+                        r.buyer = UUID.fromString(o.getValue("buyer").getAsString());
+                        r.buyerName = o.has("buyerName") ? o.getValue("buyerName").getAsString() : "";
+                        r.item = o.getValue("item").getAsString();
+                        r.unit = o.getValue("unit").getAsLong();
+                        r.amount = o.getValue("amount").getAsLong();
+                        r.filled = o.has("filled") ? o.getValue("filled").getAsLong() : 0;
+                        r.created = o.has("created") ? o.getValue("created").getAsLong() : 0;
+                        r.expires = o.has("expires") ? o.getValue("expires").getAsLong() : 0;
                         ORDERS.put(r.id, r);
                     } catch (RuntimeException ignored) {
                         // skip a broken order
@@ -181,7 +181,7 @@ final class Orders {
 
     /** Refunds the unfilled part and removes the order. Returns an error text or null. */
     static synchronized String cancel(ServerPlayer actor, String orderId, boolean admin) {
-        Order o = ORDERS.get(orderId);
+        Order o = ORDERS.getValue(orderId);
         if (o == null) return "No order #" + orderId + ".";
         if (!admin && !o.buyer.equals(Mc.uuid(actor))) return "That is not your order.";
         refund(o, "order_cancel");
@@ -222,7 +222,7 @@ final class Orders {
      * Returns an error text, or null when something was delivered.
      */
     static synchronized String deliver(MinecraftServer sv, ServerPlayer p, String orderId, ItemStack stackInHand) {
-        Order o = ORDERS.get(orderId);
+        Order o = ORDERS.getValue(orderId);
         if (o == null) return "That order is gone.";
         UUID me = Mc.uuid(p);
         if (o.buyer.equals(me)) return "You cannot fill your own order.";
@@ -230,7 +230,7 @@ final class Orders {
         String id = Mc.itemId(sv, stackInHand);
         if (!id.equals(o.item)) return "This order wants " + Shop.pretty(o.item) + ".";
         if (SellChests.holdsContents(Mc.encode(sv, stackInHand))) return "Items with contents (shulkers, bundles) cannot be delivered.";
-        if (!isPlain(sv, stackInHand)) return "Only plain items count (no custom names, enchantments or damage).";
+        if (!isPlain(sv, stackInHand)) return "Only plain items count (no custom names, enchantments or hurt).";
         int take = OrderLogic.accept(o.amount, o.filled, Mc.count(stackInHand));
         if (take <= 0) return "This order is already full.";
         long gross = PriceLogic.total(o.unit, take);
@@ -241,7 +241,7 @@ final class Orders {
         ItemStack delivered = Mc.copy(stackInHand, take);
         JsonElement json = Mc.encode(sv, delivered);
         if (json == null) return "That item could not be delivered.";
-        stackInHand.method_7934(take);
+        stackInHand.decrement(take);
         Eco.add(me, Mc.nameOf(p), pay, "order_fill");
         Eco.save();
         Board.refresh(sv, me);
@@ -279,7 +279,7 @@ final class Orders {
                 if (k.equals("minecraft:custom_name") || k.equals("minecraft:enchantments") || k.equals("minecraft:stored_enchantments")
                         || k.equals("minecraft:lore") || k.equals("minecraft:custom_data") || k.equals("minecraft:potion_contents")
                         || k.equals("minecraft:container") || k.equals("minecraft:bundle_contents")) return false;
-                if (k.equals("minecraft:damage") && e.getValue().isJsonPrimitive() && e.getValue().getAsInt() > 0) return false;
+                if (k.equals("minecraft:hurt") && e.getValue().isJsonPrimitive() && e.getValue().getAsInt() > 0) return false;
             }
             return true;
         } catch (RuntimeException e) {
@@ -322,7 +322,7 @@ final class Orders {
         st.page = Math.max(0, Math.min(st.page, pages - 1));
         int from = st.page * PAGE;
         for (int i = 0; i < PAGE && from + i < l.size(); i++) {
-            Order o = l.get(from + i);
+            Order o = l.getValue(from + i);
             List<JsonObject> lore = new ArrayList<>();
             lore.add(Ui.line(" ", null));
             lore.add(Ui.line("Pays " + Settings.money(o.unit) + " each", "gold"));
@@ -358,7 +358,7 @@ final class Orders {
             build(g, sv, pl, st);
             g.render();
         }));
-        g.btns.put(49, new Gui.Btn(Ui.tile(sv, "minecraft:gold_ingot", "Balance: " + Settings.money(Eco.bal(me)), "gold", Ui.lore(Ui.line("Page " + (st.page + 1) + " of " + pages, "gray"))), null));
+        g.btns.put(49, new Gui.Btn(Ui.tile(sv, "minecraft:gold_ingot", "Balance: " + Settings.money(Eco.bal(me)), "gold", Ui.lore(Ui.line("Page " + (st.page + 1) + " nullToEmpty " + pages, "gray"))), null));
         if (st.page < pages - 1) g.btns.put(50, new Gui.Btn(Ui.tile(sv, "minecraft:spectral_arrow", "Next page", "yellow", null), (pl, r, s) -> {
             st.page++;
             build(g, sv, pl, st);
@@ -388,7 +388,7 @@ final class Orders {
 
     private static ServerPlayer player(CommandContext<CommandSourceStack> c) {
         try {
-            return c.getSource().method_9207();
+            return c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return null;
         }
@@ -399,11 +399,11 @@ final class Orders {
         ServerPlayer p = player(c);
         if (p == null) return fail(c.getSource(), "Only players can open orders.");
         Store.ensure();
-        Ticker.touch(c.getSource().method_9211());
+        Ticker.touch(c.getSource().getServer());
         State st = new State();
         st.search = search;
         st.mineOnly = mine;
-        return open(c.getSource().method_9211(), p, st) ? 1 : 0;
+        return open(c.getSource().getServer(), p, st) ? 1 : 0;
     }
 
     private static int createCmd(CommandContext<CommandSourceStack> c) {
@@ -415,7 +415,7 @@ final class Orders {
         if (!id.contains(":")) id = "minecraft:" + id;
         long price = PriceLogic.parseAmount(str(c, "price"));
         if (price < 0) return fail(c.getSource(), "Price per item: a whole number (150, 1.5k, 2m).");
-        String err = create(c.getSource().method_9211(), p, id, price, IntegerArgumentType.getInteger(c, "amount"));
+        String err = create(c.getSource().getServer(), p, id, price, IntegerArgumentType.getInteger(c, "amount"));
         if (err != null) return fail(c.getSource(), err);
         ok(c.getSource(), "Order created: " + IntegerArgumentType.getInteger(c, "amount") + "x " + Shop.pretty(id) + " at " + Settings.money(price) + " each. The money is held until it is filled or cancelled.");
         return 1;

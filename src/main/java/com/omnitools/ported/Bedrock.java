@@ -2,7 +2,7 @@ package com.omnitools.ported;
 
 import com.google.gson.JsonObject;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -71,13 +71,13 @@ final class Bedrock {
 
     static void show(MinecraftServer sv, ServerPlayer p, Dlg.Spec s) {
         String[] vals = new String[s.fields.size()];
-        for (int i = 0; i < vals.length; i++) vals[i] = s.fields.get(i).init;
+        for (int i = 0; i < vals.length; i++) vals[i] = s.fields.getValue(i).init;
         open(sv, p, s, vals);
     }
 
     private static void open(MinecraftServer sv, ServerPlayer p, Dlg.Spec s, String[] vals) { open(sv, p, s, vals, 0); }
 
-    /** Number of pages a screen needs in the chest menu: slot 0 = info, last slot = exit, a screen that does not fit also gets two navigation slots. */
+    /** Number nullToEmpty pages a screen needs in the chest menu: slot 0 = info, last slot = exit, a screen that does not fit also gets two navigation slots. */
     static int pagesFor(int fields, int buttons) {
         int total = fields + buttons;
         int need = 2 + total;
@@ -110,7 +110,7 @@ final class Bedrock {
             for (int idx = pg * per; idx < Math.min(total, (pg + 1) * per); idx++) {
                 if (idx < nf) {
                     final int fi = idx;
-                    Dlg.Field f = s.fields.get(fi);
+                    Dlg.Field f = s.fields.getValue(fi);
                     List<String> lore = new ArrayList<>();
                     lore.add("Value: " + (vals[fi].isEmpty() ? "(empty)" : vals[fi]));
                     lore.add(f.kind.equals("text") ? "Click, then type it in chat" : "Click to change");
@@ -120,7 +120,7 @@ final class Bedrock {
                             open(sv, pl, s, vals, pg);
                         } else if (f.kind.equals("option") && !f.options.isEmpty()) {
                             int at = f.options.indexOf(vals[fi]);
-                            vals[fi] = f.options.get((at + 1) % f.options.size());
+                            vals[fi] = f.options.getValue((at + 1) % f.options.size());
                             open(sv, pl, s, vals, pg);
                         } else {
                             ChatPrompt.ask(pl, Growth.plain(Lang.view(f.label)), 60, text -> {
@@ -133,7 +133,7 @@ final class Bedrock {
                         }
                     }));
                 } else {
-                    final Dlg.Btn b = s.buttons.get(idx - nf);
+                    final Dlg.Btn b = s.buttons.getValue(idx - nf);
                     List<String> lore = b.tip.isEmpty() ? new ArrayList<>() : wrap(Growth.plain(Lang.view(b.tip)), 40);
                     gui.btns.put(slot++, new Gui.Btn(stack(sv, concrete(b.color), Growth.plain(Lang.view(b.label)), lore, "white"), (pl, right, shift) -> run(sv, pl, s, b, vals, holder[0])));
                 }
@@ -150,7 +150,7 @@ final class Bedrock {
     }
 
     private static void run(MinecraftServer sv, ServerPlayer pl, Dlg.Spec s, Dlg.Btn b, String[] vals, Gui self) {
-        boolean op = OmniCommand.op(pl.method_64396());
+        boolean op = OmniCommand.op(pl.createCommandSourceStack());
         if (!op && !s.everyone) return;
         if (b.admin && !op) return;
         if (b.act != null) {
@@ -160,6 +160,6 @@ final class Bedrock {
                 Mc.LOG.error("Bedrock menu action failed", e);
             }
         }
-        if (self != null && pl.field_7512 == self) Mc.close(pl); // nothing new was opened: close like a dialog does
+        if (self != null && pl.currentScreenHandler == self) Mc.close(pl); // nothing new was opened: close like a dialog does
     }
 }

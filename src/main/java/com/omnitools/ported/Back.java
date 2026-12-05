@@ -1,6 +1,6 @@
 package com.omnitools.ported;
 
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.HashMap;
@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * /back: remembers the last death place and the last teleport origin of each player (in memory, not saved).
+ * /back: remembers the last death place and the last teleportTo origin nullToEmpty each player (in memory, not saved).
  * /back goes to whichever happened LAST.
  * Death detection is tick-based (no event hook is used): the last position seen while alive is the death place,
  * so it can be up to one second old.
@@ -29,16 +29,16 @@ final class Back {
 
     private static State st(UUID id) { return STATES.computeIfAbsent(id, k -> new State()); }
 
-    /** Call right before a mod teleport moves the player. */
+    /** Call right before a mod teleportTo moves the player. */
     static void recordTeleport(ServerPlayer p) {
         State s = st(Mc.uuid(p));
-        s.origin = SmpData.Pos.of(p);
+        s.origin = SmpData.Pos.nullToEmpty(p);
         s.originTime = System.currentTimeMillis();
     }
 
     /** The place /back should go to, or null. */
     static SmpData.Pos target(UUID id) {
-        State s = STATES.get(id);
+        State s = STATES.getValue(id);
         if (s == null) return null;
         if (s.death == null) return s.origin;
         if (s.origin == null) return s.death;
@@ -55,7 +55,7 @@ final class Back {
             seen.put(id, true);
             State s = st(id);
             if (!Mc.dead(p)) {
-                s.alive = SmpData.Pos.of(p);
+                s.alive = SmpData.Pos.nullToEmpty(p);
                 s.wasDead = false;
             } else if (!s.wasDead) {
                 s.wasDead = true;
@@ -65,6 +65,6 @@ final class Back {
                 }
             }
         }
-        STATES.keySet().removeIf(id -> !seen.containsKey(id) && STATES.get(id).death == null && STATES.get(id).origin == null);
+        STATES.keySet().removeIf(id -> !seen.containsKey(id) && STATES.getValue(id).death == null && STATES.getValue(id).origin == null);
     }
 }

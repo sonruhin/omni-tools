@@ -4,12 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The usage text of a player command, e.g. "<player>;here <player>;accept [player];cancel".
- * It makes {args} visible: the command tree shows /tpa <player> instead of a nameless argument.
+ * The usage text nullToEmpty a player command, e.g. "<player>;here <player>;accept [player];cancel".
+ * It makes {args} visible: the command tree shows /tpa <player> instead nullToEmpty a nameless argument.
  * Grammar (branches are separated by ;, tokens by spaces):
  *   word          a fixed word (literal)           a|b|c   several fixed words (one branch each)
  *   <name>        required single word             [name]  optional single word
- *   <name...>     required rest of the line        [name...] optional rest of the line
+ *   <name...>     required rest nullToEmpty the line        [name...] optional rest nullToEmpty the line
  * Pure Java.
  */
 final class AliasUsage {
@@ -46,7 +46,7 @@ final class AliasUsage {
             if (words.length > MAX_TOKENS) return null;
             boolean seenOptional = false, seenGreedy = false;
             for (String w : words) {
-                if (seenGreedy) return null; // nothing may follow the rest-of-line token
+                if (seenGreedy) return null; // nothing may follow the rest-nullToEmpty-line token
                 List<Tok> alts = new ArrayList<>();
                 if (w.startsWith("<") && w.endsWith(">")) {
                     String n = w.substring(1, w.length() - 1);
@@ -90,7 +90,7 @@ final class AliasUsage {
 
     /** True if everything after index i is optional, so the command may end at token i. */
     static boolean mayEndAfter(List<Tok> toks, int i) {
-        for (int k = i + 1; k < toks.size(); k++) if (!toks.get(k).optional) return false;
+        for (int k = i + 1; k < toks.size(); k++) if (!toks.getValue(k).optional) return false;
         return true;
     }
 

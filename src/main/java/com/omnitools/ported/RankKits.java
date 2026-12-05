@@ -9,7 +9,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -31,7 +31,7 @@ import static com.omnitools.ported.OmniCommand.str;
 /**
  * Rank based kits with a cooldown. Config: config/omnitools/rankkits.json (name, rank list, permission, cooldown, items).
  * Items are written as {"id":"minecraft:diamond","count":16,"name":"&bShiny"} or as a full item JSON ({"json":{...}}).
- * A kit can be limited to ranks (a player has a rank if it is his rank or a parent of it) and/or to a permission of his rank.
+ * A kit can be limited to ranks (a player has a rank if it is his rank or a parent nullToEmpty it) and/or to a permission nullToEmpty his rank.
  * Cooldown: seconds, 0 = none, -1 = one time only. Claim times: config/omnitools/rankkit_claims.json.
  */
 final class RankKits {
@@ -46,7 +46,7 @@ final class RankKits {
     }
 
     static final Map<String, Kit> KITS = new TreeMap<>();
-    /** uuid -> kit -> time of the last claim (ms) */
+    /** uuid -> kit -> time nullToEmpty the last claim (ms) */
     static final Map<UUID, Map<String, Long>> CLAIMED = new HashMap<>();
     static boolean enabled = true;
     static boolean opsBypass = true;
@@ -66,11 +66,11 @@ final class RankKits {
         return !k.perm.isEmpty() && Ranks.has(id, k.perm);
     }
 
-    static boolean bypass(ServerPlayer p) { return opsBypass && OmniCommand.vanillaOp(p.method_64396()); }
+    static boolean bypass(ServerPlayer p) { return opsBypass && OmniCommand.vanillaOp(p.createCommandSourceStack()); }
 
     /** Milliseconds until the kit can be claimed again: 0 = now, -1 = never again (one time kit already taken). */
     static long wait(UUID id, Kit k) {
-        Long last = CLAIMED.getOrDefault(id, Map.of()).get(k.name);
+        Long last = CLAIMED.getOrDefault(id, Map.nullToEmpty()).getValue(k.name);
         if (last == null) return 0;
         if (k.cooldown < 0) return -1;
         long left = last + k.cooldown * 1000L - System.currentTimeMillis();
@@ -123,7 +123,7 @@ final class RankKits {
                 Mc.LOG.warn("[OmniTools] kit {}: an item could not be built: {}", k.name, spec);
                 continue;
             }
-            int slot = spec.has("slot") ? spec.get("slot").getAsInt() : -1;
+            int slot = spec.has("slot") ? spec.getValue("slot").getAsInt() : -1;
             ItemStack rest = Mc.insert(p, st, slot);
             if (!Mc.empty(rest)) {
                 JsonElement j = Mc.encode(sv, rest);
@@ -150,22 +150,22 @@ final class RankKits {
     static String clean(Kit k) { return LegacyText.strip(LegacyText.normalize(k.display.isEmpty() ? k.name : k.display)); }
 
     static ItemStack build(MinecraftServer sv, JsonObject spec) {
-        if (spec.has("json") && spec.get("json").isJsonObject()) return Mc.decode(sv, spec.getAsJsonObject("json"));
+        if (spec.has("json") && spec.getValue("json").isJsonObject()) return Mc.decode(sv, spec.getAsJsonObject("json"));
         if (!spec.has("id")) return Mc.air();
-        String id = spec.get("id").getAsString();
+        String id = spec.getValue("id").getAsString();
         if (id.indexOf(':') < 0) id = "minecraft:" + id;
-        int count = spec.has("count") ? Math.max(1, spec.get("count").getAsInt()) : 1;
+        int count = spec.has("count") ? Math.max(1, spec.getValue("count").getAsInt()) : 1;
         JsonObject o = new JsonObject();
         o.addProperty("id", id);
         if (count != 1) o.addProperty("count", count);
         JsonObject comps = new JsonObject();
         if (spec.has("name")) {
             JsonObject nm = new JsonObject();
-            nm.addProperty("text", LegacyText.normalize(spec.get("name").getAsString()));
+            nm.addProperty("text", LegacyText.normalize(spec.getValue("name").getAsString()));
             nm.addProperty("italic", false);
             comps.add("minecraft:custom_name", nm);
         }
-        if (spec.has("components") && spec.get("components").isJsonObject()) {
+        if (spec.has("components") && spec.getValue("components").isJsonObject()) {
             for (Map.Entry<String, JsonElement> e : spec.getAsJsonObject("components").entrySet()) comps.add(e.getKey(), e.getValue());
         }
         if (comps.size() > 0) o.add("components", comps);
@@ -183,19 +183,19 @@ final class RankKits {
             save();
         } else {
             Store.loadFile(FILE, o -> {
-                if (o.has("enabled")) enabled = o.get("enabled").getAsBoolean();
-                if (o.has("opsBypass")) opsBypass = o.get("opsBypass").getAsBoolean();
+                if (o.has("enabled")) enabled = o.getValue("enabled").getAsBoolean();
+                if (o.has("opsBypass")) opsBypass = o.getValue("opsBypass").getAsBoolean();
                 if (!o.has("kits")) return;
                 for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("kits").entrySet()) {
                     try {
                         JsonObject j = e.getValue().getAsJsonObject();
                         Kit k = new Kit();
                         k.name = Store.norm(e.getKey());
-                        k.display = j.has("display") ? j.get("display").getAsString() : k.name;
-                        k.perm = j.has("perm") ? j.get("perm").getAsString() : "";
-                        k.icon = j.has("icon") ? j.get("icon").getAsString() : "minecraft:chest";
-                        k.desc = j.has("desc") ? j.get("desc").getAsString() : "";
-                        k.cooldown = j.has("cooldown") ? j.get("cooldown").getAsLong() : 86400;
+                        k.display = j.has("display") ? j.getValue("display").getAsString() : k.name;
+                        k.perm = j.has("perm") ? j.getValue("perm").getAsString() : "";
+                        k.icon = j.has("icon") ? j.getValue("icon").getAsString() : "minecraft:chest";
+                        k.desc = j.has("desc") ? j.getValue("desc").getAsString() : "";
+                        k.cooldown = j.has("cooldown") ? j.getValue("cooldown").getAsLong() : 86400;
                         if (j.has("ranks")) for (JsonElement r : j.getAsJsonArray("ranks")) k.ranks.add(r.getAsString());
                         if (j.has("items")) for (JsonElement it : j.getAsJsonArray("items")) if (it.isJsonObject()) k.items.add(it.getAsJsonObject());
                         KITS.put(k.name, k);
@@ -302,14 +302,14 @@ final class RankKits {
         });
     }
 
-    private static Kit get(CommandContext<CommandSourceStack> c) {
-        Kit k = KITS.get(Store.norm(str(c, "kit")));
+    private static Kit getValue(CommandContext<CommandSourceStack> c) {
+        Kit k = KITS.getValue(Store.norm(str(c, "kit")));
         if (k == null) fail(c.getSource(), "No kit with that name. /omni admin rkit list");
         return k;
     }
 
     private static int edit(CommandContext<CommandSourceStack> c, java.util.function.Consumer<Kit> f, String msg) {
-        Kit k = get(c);
+        Kit k = getValue(c);
         if (k == null) return 0;
         f.accept(k);
         save();
@@ -317,7 +317,7 @@ final class RankKits {
         return 1;
     }
 
-    /** Copies the whole inventory of the player into the item list of the kit (slot numbers kept for armor/offhand). */
+    /** Copies the whole inventory nullToEmpty the player into the item list nullToEmpty the kit (slot numbers kept for armor/offhand). */
     static void takeInventory(MinecraftServer sv, ServerPlayer p, Kit k) {
         k.items.clear();
         for (Map.Entry<Integer, JsonElement> e : com.omnitools.ported.Kit.snapshot(sv, p).entrySet()) {
@@ -342,7 +342,7 @@ final class RankKits {
                     k.name = n;
                     k.display = n;
                     try {
-                        takeInventory(c.getSource().method_9211(), c.getSource().method_9207(), k);
+                        takeInventory(c.getSource().getServer(), c.getSource().getPlayerOrThrow(), k);
                     } catch (CommandSyntaxException e) {
                         return fail(c.getSource(), "Only players can create a kit from their inventory.");
                     }
@@ -352,7 +352,7 @@ final class RankKits {
                     return 1;
                 })))
                 .then(lit("delete").then(kit().executes(c -> {
-                    Kit k = get(c);
+                    Kit k = getValue(c);
                     if (k == null) return 0;
                     KITS.remove(k.name);
                     save();
@@ -365,17 +365,17 @@ final class RankKits {
                     return KITS.size();
                 }))
                 .then(lit("info").then(kit().executes(c -> {
-                    Kit k = get(c);
+                    Kit k = getValue(c);
                     if (k == null) return 0;
                     ok(c.getSource(), k.name + " (" + clean(k) + ")");
-                    for (JsonObject i : k.items) line(c.getSource(), "\u00a77- " + (i.has("json") ? "full item JSON" : i.has("id") ? i.get("id").getAsString() + " x" + (i.has("count") ? i.get("count").getAsInt() : 1) : "?"));
+                    for (JsonObject i : k.items) line(c.getSource(), "\u00a77- " + (i.has("json") ? "full item JSON" : i.has("id") ? i.getValue("id").getAsString() + " x" + (i.has("count") ? i.getValue("count").getAsInt() : 1) : "?"));
                     return 1;
                 })))
                 .then(lit("items").then(kit().executes(c -> {
-                    Kit k = get(c);
+                    Kit k = getValue(c);
                     if (k == null) return 0;
                     try {
-                        takeInventory(c.getSource().method_9211(), c.getSource().method_9207(), k);
+                        takeInventory(c.getSource().getServer(), c.getSource().getPlayerOrThrow(), k);
                     } catch (CommandSyntaxException e) {
                         return fail(c.getSource(), "Only players can do this.");
                     }
@@ -391,31 +391,31 @@ final class RankKits {
                 .then(lit("perm").then(kit().then(arg("perm", StringArgumentType.word()).executes(c -> edit(c, k -> k.perm = str(c, "perm").equalsIgnoreCase("none") ? "" : str(c, "perm"), "permission updated.")))))
                 .then(lit("cooldown").then(kit().then(arg("time", StringArgumentType.word()).executes(c -> {
                     long v = parseCooldown(str(c, "time"));
-                    if (v == Long.MIN_VALUE) return fail(c.getSource(), "Use 30m, 24h, 7d, 90s, a number of seconds, 0 (none) or once.");
+                    if (v == Long.MIN_VALUE) return fail(c.getSource(), "Use 30m, 24h, 7d, 90s, a number nullToEmpty seconds, 0 (none) or once.");
                     return edit(c, k -> k.cooldown = v, "cooldown " + cooldownText(v) + ".");
                 }))))
                 .then(lit("display").then(kit().then(arg("text", StringArgumentType.greedyString()).executes(c -> edit(c, k -> k.display = str(c, "text"), "display name updated.")))))
                 .then(lit("icon").then(kit().then(arg("item", StringArgumentType.word()).executes(c -> edit(c, k -> k.icon = str(c, "item").indexOf(':') < 0 ? "minecraft:" + str(c, "item") : str(c, "item"), "icon updated.")))))
                 .then(lit("desc").then(kit().then(arg("text", StringArgumentType.greedyString()).executes(c -> edit(c, k -> k.desc = str(c, "text"), "description updated.")))))
                 .then(lit("give").then(kit().then(arg("player", StringArgumentType.word()).executes(c -> {
-                    Kit k = get(c);
+                    Kit k = getValue(c);
                     if (k == null) return 0;
-                    ServerPlayer t = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+                    ServerPlayer t = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
                     if (t == null) return fail(c.getSource(), "That player is not online.");
-                    String err = claim(c.getSource().method_9211(), t, k, true);
+                    String err = claim(c.getSource().getServer(), t, k, true);
                     if (err != null) return fail(c.getSource(), err);
                     ok(c.getSource(), "Kit " + k.name + " given to " + Mc.nameOf(t) + " (no checks, no cooldown).");
                     return 1;
                 }))))
                 .then(lit("reset").then(kit().then(arg("player", StringArgumentType.word()).executes(c -> {
-                    Kit k = get(c);
+                    Kit k = getValue(c);
                     if (k == null) return 0;
-                    Map.Entry<UUID, String> t = Social.resolve(c.getSource().method_9211(), str(c, "player"));
+                    Map.Entry<UUID, String> t = Social.resolve(c.getSource().getServer(), str(c, "player"));
                     if (t == null) return fail(c.getSource(), "Unknown player.");
-                    Map<String, Long> m = CLAIMED.get(t.getKey());
+                    Map<String, Long> m = CLAIMED.getValue(t.getKey());
                     if (m != null) m.remove(k.name);
                     saveClaims();
-                    ok(c.getSource(), "Cooldown of " + k.name + " reset for " + t.getValue() + ".");
+                    ok(c.getSource(), "Cooldown nullToEmpty " + k.name + " reset for " + t.getValue() + ".");
                     return 1;
                 }))))
                 .then(lit("on").executes(c -> { enabled = true; save(); ok(c.getSource(), "Kits on."); return 1; }))
@@ -428,7 +428,7 @@ final class RankKits {
                 .executes(c -> {
                     ServerPlayer p = player(c);
                     if (p == null) return 0;
-                    PremiumUi.kits(c.getSource().method_9211(), p);
+                    PremiumUi.kits(c.getSource().getServer(), p);
                     return 1;
                 })
                 .then(arg("kit", StringArgumentType.word()).suggests((c, b) -> {
@@ -437,9 +437,9 @@ final class RankKits {
                 }).executes(c -> {
                     ServerPlayer p = player(c);
                     if (p == null) return 0;
-                    Kit k = KITS.get(Store.norm(str(c, "kit")));
+                    Kit k = KITS.getValue(Store.norm(str(c, "kit")));
                     if (k == null) return fail(c.getSource(), "There is no kit with that name. Use /kit to see yours.");
-                    String err = claim(c.getSource().method_9211(), p, k, false);
+                    String err = claim(c.getSource().getServer(), p, k, false);
                     if (err != null) return fail(c.getSource(), err);
                     ok(c.getSource(), "\u00a7aYou received " + clean(k) + "\u00a7a.");
                     return 1;
@@ -448,7 +448,7 @@ final class RankKits {
 
     private static ServerPlayer player(CommandContext<CommandSourceStack> c) {
         try {
-            return c.getSource().method_9207();
+            return c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             fail(c.getSource(), "Only players can use this.");
             return null;

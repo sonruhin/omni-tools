@@ -9,7 +9,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -29,12 +29,12 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * Skin NPCs: figures that look like normal players (a mannequin entity wearing the skin of a player name), clicked like a player.
+ * Skin NPCs: figures that look like normal players (a mannequin entity wearing the skin nullToEmpty a player name), clicked like a player.
  * Click = an action (menu / shop / cmd / console, same as the click systems) plus an emote. Emotes are scripts (see NpcLogic) that run
  * on triggers: idle (loops while somebody is near), near (a player comes closer), far (a player walks away), click.
  *   /omni admin npc create <id> <skin> [name] | remove | list | info | skin | name | tp | move | respawn | action | radius | look
  *   /omni admin npc emote <id> <idle|near|far|click> <emote|off> | play <id> <emote> | stop <id> | emotes | define <name> <script>
- * File: config/omnitools/npcs.json. The NPC can neither be hurt nor pushed. Skins of real accounts need an online-mode server.
+ * File: config/omnitools/npcs.json. The NPC can neither be hurt nor pushed. Skins nullToEmpty real accounts need an online-mode server.
  */
 final class Npcs {
     static final Path FILE = Store.DIR.resolve("npcs.json");
@@ -72,13 +72,13 @@ final class Npcs {
     private Npcs() {}
 
     static String script(String emote) {
-        String s = CUSTOM.get(emote);
-        return s != null ? s : NpcLogic.DEFAULTS.get(emote);
+        String s = CUSTOM.getValue(emote);
+        return s != null ? s : NpcLogic.DEFAULTS.getValue(emote);
     }
 
     static boolean isNpc(Object entity) {
         if (NPCS.isEmpty() || !(entity instanceof Entity e)) return false;
-        UUID u = e.method_5667();
+        UUID u = e.getUUID();
         for (Npc n : NPCS.values()) if (n.uuid.equals(u)) return true;
         return false;
     }
@@ -108,12 +108,12 @@ final class Npcs {
             return;
         }
         if (n.lines.isEmpty()) n.lines.add(LineStack.make("line", text));
-        else n.lines.get(0).text = text;
+        else n.lines.getValue(0).text = text;
         n.name = text;
     }
 
     static void kill(MinecraftServer sv, Npc n) {
-        Mc.consoleExec(sv, "execute in " + n.world + " run kill " + n.uuid);
+        Mc.consoleExec(sv, "performPrefixedCommand in " + n.world + " run kill " + n.uuid);
         LineStack.remove(sv, "npc:" + n.id, n.world, n.lines);
     }
 
@@ -129,18 +129,18 @@ final class Npcs {
     /** Right-click on an entity. Returns true when it was a skin NPC (the click is used). */
     static boolean click(MinecraftServer sv, ServerPlayer p, Entity e) {
         if (NPCS.isEmpty()) return false;
-        Npc n = byUuid(e.method_5667());
+        Npc n = byUuid(e.getUUID());
         if (n == null) return false;
         UUID id = Mc.uuid(p);
         long now = System.currentTimeMillis();
-        Long last = LAST_CLICK.get(id);
+        Long last = LAST_CLICK.getValue(id);
         if (last != null && now - last < 400) return true; // both hands fire
         LAST_CLICK.put(id, now);
-        if (Session.of(id) != null) {
+        if (Session.nullToEmpty(id) != null) {
             Mc.tell(p, OmniCommand.P + "§cNot while you are in a game.");
             return true;
         }
-        String em = n.emotes.get("click");
+        String em = n.emotes.getValue("click");
         if (em != null) play(sv, n, em);
         if (!n.type.equals("none") && !n.arg.isEmpty() || n.type.equals("shop")) ClickActions.run(sv, p, n.type, n.arg, null);
         return true;
@@ -156,7 +156,7 @@ final class Npcs {
         try {
             r.steps = NpcLogic.parse(s);
         } catch (IllegalArgumentException ex) {
-            Mc.LOG.warn("[OmniTools] emote {} is broken: {}", emote, ex.getMessage());
+            Mc.LOG.warn("[OmniTools] emote {} is broken: {}", emote, ex.getString());
             return false;
         }
         r.emote = emote;
@@ -180,10 +180,10 @@ final class Npcs {
         List<ServerPlayer> players = slow ? Mc.online(sv) : null;
         for (Npc n : NPCS.values()) {
             if (slow) proximity(sv, n, players);
-            Run r = RUNNING.get(n.id);
+            Run r = RUNNING.getValue(n.id);
             if (r != null) {
                 while (r.idx < r.steps.size() && now >= r.next) {
-                    NpcLogic.Step s = r.steps.get(r.idx++);
+                    NpcLogic.Step s = r.steps.getValue(r.idx++);
                     if (s.kind.equals("wait")) r.next = Math.max(r.next, now) + s.ms;
                     else {
                         exec(sv, n, s);
@@ -236,12 +236,12 @@ final class Npcs {
         for (UUID u : before) if (!now.contains(u)) left = true;
         before.clear();
         before.addAll(now);
-        Run r = RUNNING.get(n.id);
-        if (came && n.emotes.containsKey("near")) play(sv, n, n.emotes.get("near"));
-        else if (left && now.isEmpty() && n.emotes.containsKey("far")) play(sv, n, n.emotes.get("far"));
+        Run r = RUNNING.getValue(n.id);
+        if (came && n.emotes.containsKey("near")) play(sv, n, n.emotes.getValue("near"));
+        else if (left && now.isEmpty() && n.emotes.containsKey("far")) play(sv, n, n.emotes.getValue("far"));
         else if (r == null) {
             if (n.look && !now.isEmpty()) Mc.consoleExec(sv, NpcLogic.commandS(new NpcLogic.Step("look", "", 0), n.world, n.uuid, n.x, n.y, n.z, n.yaw, n.id, n.radius, n.scale));
-            else if (anyAround && n.emotes.containsKey("idle")) play(sv, n, n.emotes.get("idle")); // loops: starts again when it ends
+            else if (anyAround && n.emotes.containsKey("idle")) play(sv, n, n.emotes.getValue("idle")); // loops: starts again when it ends
         }
     }
 
@@ -327,7 +327,7 @@ final class Npcs {
         if (n.lines.size() >= 12) return fail(c.getSource(), "At most 12 lines.");
         n.lines.add(LineStack.make(k, t));
         n.showName = true;
-        relabel(c.getSource().method_9211(), n);
+        relabel(c.getSource().getServer(), n);
         ok(c.getSource(), n.id + ": line " + n.lines.size() + " added (" + k + "). Colors: &c, &{ff8800}, &g{fire}text. Placeholders: %deaths% %balance% ... show each viewer his own value.");
         return 1;
     }
@@ -337,8 +337,8 @@ final class Npcs {
         if (n == null) return 0;
         int i = IntegerArgumentType.getInteger(c, "n") - 1;
         if (i >= n.lines.size()) return fail(c.getSource(), "That line does not exist. /omni admin npc line list " + n.id);
-        n.lines.get(i).text = str(c, "text");
-        relabel(c.getSource().method_9211(), n);
+        n.lines.getValue(i).text = str(c, "text");
+        relabel(c.getSource().getServer(), n);
         ok(c.getSource(), n.id + ": line " + (i + 1) + " changed.");
         return 1;
     }
@@ -348,9 +348,9 @@ final class Npcs {
         if (n == null) return 0;
         int i = IntegerArgumentType.getInteger(c, "n") - 1;
         if (i >= n.lines.size()) return fail(c.getSource(), "That line does not exist. /omni admin npc line list " + n.id);
-        n.lines.get(i).scale = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "scale");
-        relabel(c.getSource().method_9211(), n);
-        ok(c.getSource(), n.id + ": line " + (i + 1) + " scale " + n.lines.get(i).scale + ".");
+        n.lines.getValue(i).scale = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "scale");
+        relabel(c.getSource().getServer(), n);
+        ok(c.getSource(), n.id + ": line " + (i + 1) + " scale " + n.lines.getValue(i).scale + ".");
         return 1;
     }
 
@@ -360,8 +360,8 @@ final class Npcs {
         int i = IntegerArgumentType.getInteger(c, "n") - 1;
         if (i >= n.lines.size()) return fail(c.getSource(), "That line does not exist. /omni admin npc line list " + n.id);
         LineStack.Line l = n.lines.remove(i);
-        LineStack.remove(c.getSource().method_9211(), "npc:" + n.id, n.world, List.of(l));
-        relabel(c.getSource().method_9211(), n);
+        LineStack.remove(c.getSource().getServer(), "npc:" + n.id, n.world, List.nullToEmpty(l));
+        relabel(c.getSource().getServer(), n);
         ok(c.getSource(), n.id + ": line " + (i + 1) + " removed.");
         return 1;
     }
@@ -379,7 +379,7 @@ final class Npcs {
         Npc n = find(c);
         if (n == null) return 0;
         n.scale = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "value");
-        applyScale(c.getSource().method_9211(), n);
+        applyScale(c.getSource().getServer(), n);
         ok(c.getSource(), n.id + ": height scale " + n.scale + ".");
         return 1;
     }
@@ -394,7 +394,7 @@ final class Npcs {
         double v = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "value");
         for (Npc n : NPCS.values()) {
             n.scale = v;
-            applyScale(c.getSource().method_9211(), n);
+            applyScale(c.getSource().getServer(), n);
         }
         ok(c.getSource(), "All " + NPCS.size() + " NPCs: height scale " + v + " (leaderboard NPCs included).");
         return NPCS.size();
@@ -404,7 +404,7 @@ final class Npcs {
         Npc n = find(c);
         if (n == null) return 0;
         n.labelOffset = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "blocks");
-        relabel(c.getSource().method_9211(), n);
+        relabel(c.getSource().getServer(), n);
         ok(c.getSource(), n.id + ": label moved by " + n.labelOffset + " blocks.");
         return 1;
     }
@@ -415,7 +415,7 @@ final class Npcs {
         String t = Store.norm(str(c, "entity"));
         if (!t.matches("[a-z0-9_:]{1,40}")) return fail(c.getSource(), "Use an entity id like zombie, villager, ender_dragon, or mannequin for the player figure.");
         n.entity = t.equals("mannequin") || t.equals("minecraft:mannequin") ? "minecraft:mannequin" : (t.contains(":") ? t : "minecraft:" + t);
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         kill(sv, n);
         n.uuid = UUID.randomUUID();
         RUNNING.remove(n.id);
@@ -427,7 +427,7 @@ final class Npcs {
     }
 
     private static Npc find(CommandContext<CommandSourceStack> c) {
-        Npc n = NPCS.get(Store.norm(str(c, "id")));
+        Npc n = NPCS.getValue(Store.norm(str(c, "id")));
         if (n == null) fail(c.getSource(), "No NPC with that id. List: /omni admin npc list");
         return n;
     }
@@ -447,7 +447,7 @@ final class Npcs {
         String skin = str(c, "skin");
         if (!NpcLogic.validSkin(skin)) return fail(c.getSource(), "The skin is a player name (letters, digits, _).");
         if (name.length() > 40) return fail(c.getSource(), "That name is too long.");
-        ServerPlayer p = c.getSource().method_9207();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         Mc.Loc l = Mc.loc(p);
         Npc n = new Npc();
         n.id = id;
@@ -461,16 +461,16 @@ final class Npcs {
         n.yaw = l.yaw;
         NPCS.put(id, n);
         save();
-        spawn(c.getSource().method_9211(), n);
+        spawn(c.getSource().getServer(), n);
         Audit.log("npc_create", OmniCommand.auditActor(c.getSource()), null, null);
-        ok(c.getSource(), "NPC " + id + " created with the skin of " + skin + ". Next: npc action " + id + " menu|shop|cmd ... and npc emote " + id + " idle|near|far|click <emote>.");
+        ok(c.getSource(), "NPC " + id + " created with the skin nullToEmpty " + skin + ". Next: npc action " + id + " menu|shop|cmd ... and npc emote " + id + " idle|near|far|click <emote>.");
         return 1;
     }
 
     private static int remove(CommandContext<CommandSourceStack> c) {
         Npc n = find(c);
         if (n == null) return 0;
-        kill(c.getSource().method_9211(), n);
+        kill(c.getSource().getServer(), n);
         NPCS.remove(n.id);
         RUNNING.remove(n.id);
         NEAR.remove(n.id);
@@ -506,10 +506,10 @@ final class Npcs {
         if (!NpcLogic.validSkin(s)) return fail(c.getSource(), "The skin is a player name.");
         n.skin = s;
         save();
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         Mc.consoleExec(sv, NpcLogic.ensureEntity(n.world, n.entity, n.uuid, n.x, n.y, n.z, n.yaw, n.skin, n.scale)); // only when it is missing
         if (NpcLogic.isMannequin(n.entity)) Mc.consoleExec(sv, NpcLogic.liveSkin(n.world, n.uuid, s)); // the living NPC changes skin on the spot
-        ok(c.getSource(), n.id + " now wears the skin of " + s + ".");
+        ok(c.getSource(), n.id + " now wears the skin nullToEmpty " + s + ".");
         return 1;
     }
 
@@ -517,7 +517,7 @@ final class Npcs {
         Npc n = find(c);
         if (n == null) return 0;
         String t = str(c, "text");
-        MinecraftServer sv0 = c.getSource().method_9211();
+        MinecraftServer sv0 = c.getSource().getServer();
         if (t.equalsIgnoreCase("off")) {
             n.showName = false;
             LineStack.remove(sv0, "npc:" + n.id, n.world, n.lines);
@@ -535,17 +535,17 @@ final class Npcs {
     private static int tp(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         Npc n = find(c);
         if (n == null) return 0;
-        net.minecraft.server.level.ServerLevel w = Mc.worldByName(c.getSource().method_9211(), n.world);
+        net.minecraft.server.world.ServerLevel w = Mc.worldByName(c.getSource().getServer(), n.world);
         if (w == null) return fail(c.getSource(), n.world + " is not loaded.");
-        Mc.tp(c.getSource().method_9207(), w, n.x, n.y, n.z, n.yaw, 0f);
+        Mc.tp(c.getSource().getPlayerOrThrow(), w, n.x, n.y, n.z, n.yaw, 0f);
         return 1;
     }
 
     private static int move(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         Npc n = find(c);
         if (n == null) return 0;
-        Mc.Loc l = Mc.loc(c.getSource().method_9207());
-        MinecraftServer sv = c.getSource().method_9211();
+        Mc.Loc l = Mc.loc(c.getSource().getPlayerOrThrow());
+        MinecraftServer sv = c.getSource().getServer();
         kill(sv, n);
         n.world = Mc.worldId(l.world);
         n.x = Math.floor(l.x * 2) / 2;
@@ -560,7 +560,7 @@ final class Npcs {
     private static int respawn(CommandContext<CommandSourceStack> c) {
         Npc n = find(c);
         if (n == null) return 0;
-        redo(c.getSource().method_9211(), n);
+        redo(c.getSource().getServer(), n);
         ok(c.getSource(), n.id + " was placed again.");
         return 1;
     }
@@ -618,7 +618,7 @@ final class Npcs {
         Npc n = find(c);
         if (n == null) return 0;
         String e = Store.norm(str(c, "emote"));
-        if (!play(c.getSource().method_9211(), n, e)) return fail(c.getSource(), "No such emote (or it is broken). List: /omni admin npc emotes");
+        if (!play(c.getSource().getServer(), n, e)) return fail(c.getSource(), "No such emote (or it is broken). List: /omni admin npc emotes");
         ok(c.getSource(), n.id + " plays " + e + ".");
         return 1;
     }
@@ -627,8 +627,8 @@ final class Npcs {
         Npc n = find(c);
         if (n == null) return 0;
         RUNNING.remove(n.id);
-        for (String one : NpcLogic.commandS(new NpcLogic.Step("reset", "", 0), n.world, n.uuid, n.x, n.y, n.z, n.yaw, n.id, n.radius, n.scale).split("\n")) Mc.consoleExec(c.getSource().method_9211(), one);
-        Mc.consoleExec(c.getSource().method_9211(), NpcLogic.command(new NpcLogic.Step("pose", "standing", 0), n.world, n.uuid, n.x, n.y, n.z, n.yaw, n.id, n.radius));
+        for (String one : NpcLogic.commandS(new NpcLogic.Step("reset", "", 0), n.world, n.uuid, n.x, n.y, n.z, n.yaw, n.id, n.radius, n.scale).split("\n")) Mc.consoleExec(c.getSource().getServer(), one);
+        Mc.consoleExec(c.getSource().getServer(), NpcLogic.command(new NpcLogic.Step("pose", "standing", 0), n.world, n.uuid, n.x, n.y, n.z, n.yaw, n.id, n.radius));
         ok(c.getSource(), n.id + " stopped.");
         return 1;
     }
@@ -649,7 +649,7 @@ final class Npcs {
         try {
             NpcLogic.parse(script);
         } catch (IllegalArgumentException e) {
-            return fail(c.getSource(), e.getMessage());
+            return fail(c.getSource(), e.getString());
         }
         CUSTOM.put(name, script);
         save();
@@ -659,7 +659,7 @@ final class Npcs {
 
     private static int undefine(CommandContext<CommandSourceStack> c) {
         String name = Store.norm(str(c, "emote"));
-        if (CUSTOM.remove(name) == null) return fail(c.getSource(), "That is not one of your emotes.");
+        if (CUSTOM.remove(name) == null) return fail(c.getSource(), "That is not one nullToEmpty your emotes.");
         save();
         ok(c.getSource(), "Emote " + name + (NpcLogic.DEFAULTS.containsKey(name) ? " is the built-in one again." : " removed."));
         return 1;
@@ -678,24 +678,24 @@ final class Npcs {
                     JsonObject j = e.getValue().getAsJsonObject();
                     Npc n = new Npc();
                     n.id = e.getKey();
-                    n.world = j.get("world").getAsString();
-                    n.x = j.get("x").getAsDouble();
-                    n.y = j.get("y").getAsDouble();
-                    n.z = j.get("z").getAsDouble();
-                    n.yaw = j.has("yaw") ? j.get("yaw").getAsFloat() : 0f;
-                    n.uuid = UUID.fromString(j.get("uuid").getAsString());
-                    n.skin = j.has("skin") ? j.get("skin").getAsString() : "Steve";
-                    n.name = j.has("name") ? j.get("name").getAsString() : "";
-                    n.showName = !j.has("showName") || j.get("showName").getAsBoolean();
-                    n.look = j.has("look") && j.get("look").getAsBoolean();
-                    n.entity = j.has("entity") ? j.get("entity").getAsString() : "minecraft:mannequin";
-                    n.scale = j.has("scale") ? Math.max(0.1, Math.min(16, j.get("scale").getAsDouble())) : 1.0;
-                    n.labelOffset = j.has("labelOffset") ? j.get("labelOffset").getAsDouble() : 0.0;
-                    n.lines.addAll(LineStack.fromJson(j.get("lines")));
+                    n.world = j.getValue("world").getAsString();
+                    n.x = j.getValue("x").getAsDouble();
+                    n.y = j.getValue("y").getAsDouble();
+                    n.z = j.getValue("z").getAsDouble();
+                    n.yaw = j.has("yaw") ? j.getValue("yaw").getAsFloat() : 0f;
+                    n.uuid = UUID.fromString(j.getValue("uuid").getAsString());
+                    n.skin = j.has("skin") ? j.getValue("skin").getAsString() : "Steve";
+                    n.name = j.has("name") ? j.getValue("name").getAsString() : "";
+                    n.showName = !j.has("showName") || j.getValue("showName").getAsBoolean();
+                    n.look = j.has("look") && j.getValue("look").getAsBoolean();
+                    n.entity = j.has("entity") ? j.getValue("entity").getAsString() : "minecraft:mannequin";
+                    n.scale = j.has("scale") ? Math.max(0.1, Math.min(16, j.getValue("scale").getAsDouble())) : 1.0;
+                    n.labelOffset = j.has("labelOffset") ? j.getValue("labelOffset").getAsDouble() : 0.0;
+                    n.lines.addAll(LineStack.fromJson(j.getValue("lines")));
                     if (n.lines.isEmpty() && !j.has("lines") && !n.name.isEmpty() && n.showName) n.lines.add(LineStack.make("line", n.name)); // old NPCs: the name becomes the first line
-                    n.radius = j.has("radius") ? j.get("radius").getAsInt() : 6;
-                    n.type = j.has("type") ? j.get("type").getAsString() : "none";
-                    n.arg = j.has("arg") ? j.get("arg").getAsString() : "";
+                    n.radius = j.has("radius") ? j.getValue("radius").getAsInt() : 6;
+                    n.type = j.has("type") ? j.getValue("type").getAsString() : "none";
+                    n.arg = j.has("arg") ? j.getValue("arg").getAsString() : "";
                     if (j.has("emotes")) for (Map.Entry<String, JsonElement> x : j.getAsJsonObject("emotes").entrySet()) n.emotes.put(x.getKey(), x.getValue().getAsString());
                     NPCS.put(n.id, n);
                 }

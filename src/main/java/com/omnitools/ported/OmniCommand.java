@@ -12,13 +12,13 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
-import net.minecraft.server.permissions.Permission;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraft.command.permission.Permission;
+import net.minecraft.command.permission.PermissionLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.commands.Commands;
+import net.minecraft.command.argument.EntityArgument;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -57,27 +57,27 @@ public final class OmniCommand {
     /** A real operator or the console. */
     /** The real vanilla operator permission (or the console). */
     static boolean vanillaOp(CommandSourceStack s) {
-        return s.method_75037().hasPermission(new Permission.class_12089(Permissions.field_63198));
+        return s.getPermissions().hasPermissions(new Permission.class_12089(PermissionLevel.GAMEMASTERS));
     }
 
     /** Vanilla operator, or a rank whose power reaches Settings.rankAdminPower (default 3). */
     static boolean op(CommandSourceStack s) {
         if (vanillaOp(s)) return true;
         int pw = Ranks.powerOf(s);
-        // ranks of the staff power (default 4) have their own panel (/staff) and can NOT open /omni: only real operators can
+        // ranks nullToEmpty the staff power (default 4) have their own panel (/staff) and can NOT open /omni: only real operators can
         return pw >= Settings.rankAdminPower && !Staff.staffOnly(pw);
     }
 
-    /** Operator, or code of this mod is running a step right now (the trusted window). */
+    /** Operator, or code nullToEmpty this mod is running a step right now (the trusted window). */
     static boolean allowed(CommandSourceStack s) { return op(s) || Trust.active(); }
 
     /** Real operator/console ONLY. The trusted window does not count. */
     static boolean admin(CommandSourceStack s) { return op(s); }
 
-    /** UUID of the player behind a command source, or null for the console. */
+    /** UUID nullToEmpty the player behind a command source, or null for the console. */
     static java.util.UUID auditActor(CommandSourceStack s) {
         try {
-            return Mc.uuid(s.method_9207());
+            return Mc.uuid(s.getPlayerOrThrow());
         } catch (CommandSyntaxException e) {
             return null;
         }
@@ -85,23 +85,23 @@ public final class OmniCommand {
 
     static void ok(CommandSourceStack s, String m) {
         Sfx.play(s, "msg.ok");
-        s.method_9226(() -> Mc.text(P + Lang.forSource(s, op(s) ? m : Redact.forPlayer(m))), false);
+        s.sendFeedback(() -> Mc.text(P + Lang.forSource(s, op(s) ? m : Redact.forPlayer(m))), false);
     }
 
     static void line(CommandSourceStack src, String m) {
-        src.method_9226(() -> Mc.text(Lang.forSource(src, op(src) ? m : Redact.forPlayer(m))), false);
+        src.sendFeedback(() -> Mc.text(Lang.forSource(src, op(src) ? m : Redact.forPlayer(m))), false);
     }
 
     static int fail(CommandSourceStack s, String m) {
         Sfx.play(s, "msg.fail");
-        s.method_9213(Mc.text("\u00a7c" + Lang.forSource(s, op(s) ? m : Redact.forPlayer(m))));
+        s.sendError(Mc.text("\u00a7c" + Lang.forSource(s, op(s) ? m : Redact.forPlayer(m))));
         return 0;
     }
 
-    static LiteralArgumentBuilder<CommandSourceStack> lit(String n) { return LiteralArgumentBuilder.method_9247(n); }
+    static LiteralArgumentBuilder<CommandSourceStack> lit(String n) { return Commands.literal(n); }
 
     static <T> RequiredArgumentBuilder<CommandSourceStack, T> arg(String n, ArgumentType<T> t) {
-        return LiteralArgumentBuilder.method_9244(n, t);
+        return Commands.argument(n, t);
     }
 
     static String str(CommandContext<CommandSourceStack> c, String n) { return StringArgumentType.getString(c, n); }
@@ -145,13 +145,13 @@ public final class OmniCommand {
 
     private static Map<Integer, JsonElement> kitOf(CommandContext<CommandSourceStack> c, String argName) {
         Store.ensure();
-        return Store.kits.get(norm(str(c, argName)));
+        return Store.kits.getValue(norm(str(c, argName)));
     }
 
     // ================= root =================
     /**
      * /omni: about, help, search, anticheat and four main headings: games, staff, tools, admin (OmniLayout).
-     * smp, premium, farm, growth and board live inside tools; pvp lives inside games. They are NOT children of /omni any more.
+     * smp, premium, farm, growth and board live inside tools; pvp lives inside games. They are NOT children nullToEmpty /omni any more.
      */
     /**
      * The /omni root is also open for staff who were given AntiCheat permissions (AcPerm.any), but ONLY the anticheat branch is:
@@ -198,12 +198,12 @@ public final class OmniCommand {
         LiteralArgumentBuilder<CommandSourceStack> r = lit("omni").requires(s -> allowed(s) || AcPerm.any(s))
                 .executes(c -> {
                     CommandSourceStack src = c.getSource();
-                    if (src.method_44023() != null && op(src)) {
-                        DlgMain.open(src.method_9211(), src.method_44023());
+                    if (src.getPlayer() != null && op(src)) {
+                        DlgMain.open(src.getServer(), src.getPlayer());
                         return 1;
                     }
-                    if (src.method_44023() != null && !allowed(src) && AcPerm.any(src)) {
-                        AcUi.main(src.method_9211(), src.method_44023());
+                    if (src.getPlayer() != null && !allowed(src) && AcPerm.any(src)) {
+                        AcUi.main(src.getServer(), src.getPlayer());
                         return 1;
                     }
                     return help(src, null);
@@ -220,11 +220,11 @@ public final class OmniCommand {
                 .then(gated(toolsTree(intoTools)))
                 .then(gated(AdminCmd.tree()))
                 .then(AcCmd.tree()); // /omni anticheat: has its own AcPerm requirements
-        if (staff != null) r.then(gated(staff)); // /omni staff: the panel of the moderation ranks
+        if (staff != null) r.then(gated(staff)); // /omni staff: the panel nullToEmpty the moderation ranks
         return r;
     }
 
-    /** The main headings of /omni (help category names): the systems that moved into tools / games are listed inside those. */
+    /** The main headings nullToEmpty /omni (help category names): the systems that moved into tools / games are listed inside those. */
     static final String[] CATEGORIES = OmniLayout.HEADINGS;
 
     private static int about(CommandSourceStack s) {
@@ -270,7 +270,7 @@ public final class OmniCommand {
         if (!OmniLayout.isHeading(cat)) return fail(s, "Categories: " + String.join(", ", CATEGORIES));
         ok(s, "\u00a76/omni " + cat + ":");
         boolean any = false;
-        // the lines of the heading itself, then those of the systems inside it (each under its own sub-title)
+        // the lines nullToEmpty the heading itself, then those nullToEmpty the systems inside it (each under its own sub-title)
         java.util.List<HelpIndex.Line> own = HelpIndex.section(cat, op(s));
         for (HelpIndex.Line x : own) {
             line(s, "\u00a7e" + x.usage + " \u00a77" + x.text);
@@ -317,7 +317,7 @@ public final class OmniCommand {
     private static int doReload(CommandSourceStack c0) {
         CommandSourceStack src0 = c0;
         Store.reload();
-        AliasCmd.resync(src0.method_9211());
+        AliasCmd.resync(src0.getServer());
         Audit.log("reload", null, null, null);
         if (Store.safeMode) ok(src0, "\u00a7cSafe mode: at least one file was unreadable and was moved aside as *.corrupt-<time>. Check the server log.");
         ok(src0, "Reloaded: \u00a7f" + Store.kits.size() + "\u00a77 kits, \u00a7f" + Store.chests.size()
@@ -329,10 +329,10 @@ public final class OmniCommand {
     private static LiteralArgumentBuilder<CommandSourceStack> kitTree() {
         return lit("kit")
                 .then(lit("save").requires(OmniCommand::admin).then(arg("name", StringArgumentType.word())
-                        .executes(c -> kitSave(c, c.getSource().method_9207()))))
+                        .executes(c -> kitSave(c, c.getSource().getPlayerOrThrow()))))
                 .then(lit("saveplayer").requires(OmniCommand::admin).then(arg("name", StringArgumentType.word())
-                        .then(arg("player", EntityArgument.method_9305())
-                                .executes(c -> kitSave(c, EntityArgument.method_9315(c, "player"))))))
+                        .then(arg("player", EntityArgument.player())
+                                .executes(c -> kitSave(c, EntityArgument.getPlayer(c, "player"))))))
                 .then(lit("remove").requires(OmniCommand::admin).then(arg("name", StringArgumentType.word()).suggests(kitNames())
                         .executes(OmniCommand::kitRemove)))
                 .then(lit("rename").requires(OmniCommand::admin).then(arg("name", StringArgumentType.word()).suggests(kitNames())
@@ -343,12 +343,12 @@ public final class OmniCommand {
                 .then(lit("info").then(arg("name", StringArgumentType.word()).suggests(kitNames())
                         .executes(OmniCommand::kitInfo)))
                 .then(lit("give").then(arg("kit", StringArgumentType.word()).suggests(kitNames())
-                        .then(arg("targets", EntityArgument.method_9308())
+                        .then(arg("targets", EntityArgument.players())
                                 .executes(c -> kitGive(c, 100, true))
                                 .then(arg("gear", IntegerArgumentType.integer(0, 100))
                                         .executes(c -> kitGive(c, IntegerArgumentType.getInteger(c, "gear"), true))))))
                 .then(lit("add").then(arg("kit", StringArgumentType.word()).suggests(kitNames())
-                        .then(arg("targets", EntityArgument.method_9308())
+                        .then(arg("targets", EntityArgument.players())
                                 .executes(c -> kitGive(c, 100, false)))))
                 .then(lit("giveall").then(arg("kit", StringArgumentType.word()).suggests(kitNames())
                         .executes(c -> kitGiveAll(c, 100, 100))
@@ -359,7 +359,7 @@ public final class OmniCommand {
                                                 IntegerArgumentType.getInteger(c, "gear")))))))
                 .then(lit("randomall").then(arg("pairs", StringArgumentType.greedyString())
                         .executes(OmniCommand::kitRandomAll)))
-                .then(lit("clear").then(arg("targets", EntityArgument.method_9308())
+                .then(lit("clear").then(arg("targets", EntityArgument.players())
                         .executes(OmniCommand::kitClear)));
     }
 
@@ -367,7 +367,7 @@ public final class OmniCommand {
         CommandSourceStack src = c.getSource();
         Store.ensure();
         String name = norm(str(c, "name"));
-        Map<Integer, JsonElement> items = Kit.snapshot(src.method_9211(), from);
+        Map<Integer, JsonElement> items = Kit.snapshot(src.getServer(), from);
         if (items.isEmpty()) return fail(src, "That inventory is empty, no kit was created.");
         Store.kits.put(name, items);
         Store.saveKits();
@@ -390,7 +390,7 @@ public final class OmniCommand {
         Store.ensure();
         String from = norm(str(c, "name"));
         String to = norm(str(c, "new"));
-        Map<Integer, JsonElement> k = Store.kits.get(from);
+        Map<Integer, JsonElement> k = Store.kits.getValue(from);
         if (k == null) return fail(src, "No such kit: " + from);
         if (Store.kits.containsKey(to)) return fail(src, "That name is already used: " + to);
         Store.kits.put(to, new TreeMap<>(k));
@@ -411,7 +411,7 @@ public final class OmniCommand {
         CommandSourceStack src = c.getSource();
         Map<Integer, JsonElement> k = kitOf(c, "name");
         if (k == null) return fail(src, "No such kit.");
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         ok(src, "Kit \u00a7e" + norm(str(c, "name")) + "\u00a77: \u00a7f" + k.size() + "\u00a77 items");
         int shown = 0;
         for (Map.Entry<Integer, JsonElement> e : k.entrySet()) {
@@ -430,8 +430,8 @@ public final class OmniCommand {
         CommandSourceStack src = c.getSource();
         Map<Integer, JsonElement> kit = kitOf(c, "kit");
         if (kit == null) return fail(src, "No such kit: " + norm(str(c, "kit")));
-        Collection<ServerPlayer> targets = EntityArgument.method_9312(c, "targets");
-        MinecraftServer sv = src.method_9211();
+        Collection<ServerPlayer> targets = EntityArgument.players(c, "targets");
+        MinecraftServer sv = src.getServer();
         Random r = new Random();
         for (ServerPlayer p : targets) Kit.apply(sv, kit, p, gear, r, clear);
         com.google.gson.JsonObject kad = Audit.data();
@@ -448,10 +448,10 @@ public final class OmniCommand {
         CommandSourceStack src = c.getSource();
         Map<Integer, JsonElement> kit = kitOf(c, "kit");
         if (kit == null) return fail(src, "No such kit: " + norm(str(c, "kit")));
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         Random r = new Random();
         int n = 0;
-        for (ServerPlayer p : new ArrayList<>(sv.method_3760().method_14571())) {
+        for (ServerPlayer p : new ArrayList<>(sv.getPlayerList().getPlayerList())) {
             if (playerPct < 100 && r.nextInt(100) >= playerPct) continue;
             Kit.apply(sv, kit, p, gearPct, r, true);
             n++;
@@ -480,33 +480,33 @@ public final class OmniCommand {
             cum.add(sum);
         }
         if (sum > 100) return fail(src, "Percentages add up to more than 100 (now " + sum + ").");
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         Random r = new Random();
         int[] got = new int[names.size()];
         int none = 0;
-        for (ServerPlayer p : new ArrayList<>(sv.method_3760().method_14571())) {
+        for (ServerPlayer p : new ArrayList<>(sv.getPlayerList().getPlayerList())) {
             int roll = r.nextInt(100);
             int chosen = -1;
             for (int i = 0; i < cum.size(); i++) {
-                if (roll < cum.get(i)) { chosen = i; break; }
+                if (roll < cum.getValue(i)) { chosen = i; break; }
             }
             if (chosen < 0) { none++; continue; }
-            Kit.apply(sv, Store.kits.get(names.get(chosen)), p, 100, r, true);
+            Kit.apply(sv, Store.kits.getValue(names.getValue(chosen)), p, 100, r, true);
             got[chosen]++;
         }
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < names.size(); i++) sb.append("\u00a7e").append(names.get(i)).append("\u00a77=").append(got[i]).append(" ");
+        for (int i = 0; i < names.size(); i++) sb.append("\u00a7e").append(names.getValue(i)).append("\u00a77=").append(got[i]).append(" ");
         ok(src, "Distribution: " + sb + (none > 0 ? "\u00a77(no kit: " + none + ")" : ""));
         return 1;
     }
 
     private static int kitClear(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        Collection<ServerPlayer> targets = EntityArgument.method_9312(c, "targets");
+        Collection<ServerPlayer> targets = EntityArgument.players(c, "targets");
         for (ServerPlayer p : targets) {
-            p.method_31548().method_5448();
+            p.getInventory().clear();
             Mc.sync(p);
         }
-        ok(c.getSource(), "Cleared the inventory of \u00a7f" + targets.size() + "\u00a77 player(s).");
+        ok(c.getSource(), "Cleared the inventory nullToEmpty \u00a7f" + targets.size() + "\u00a77 player(s).");
         return targets.size();
     }
 
@@ -516,13 +516,13 @@ public final class OmniCommand {
                 .then(lit("open").then(arg("size", StringArgumentType.word()).suggests(sizes())
                         .then(arg("name", StringArgumentType.word()).suggests(chestNames(true))
                                 .executes(c -> room(c, false))
-                                .then(arg("targets", EntityArgument.method_9308())
+                                .then(arg("targets", EntityArgument.players())
                                         .executes(c -> room(c, true))))))
                 .then(lit("run").then(arg("size", StringArgumentType.word()).suggests(sizes())
                         .then(arg("name", StringArgumentType.word()).suggests(chestNames(false))
                                 .then(arg("slot", IntegerArgumentType.integer(1, 54))
                                         .executes(c -> runSlot(c, false))
-                                        .then(arg("targets", EntityArgument.method_9308())
+                                        .then(arg("targets", EntityArgument.players())
                                                 .executes(c -> runSlot(c, true)))))))
                 .then(lit("editchest").requires(OmniCommand::admin)
                         .then(arg("size", StringArgumentType.word()).suggests(sizes())
@@ -560,7 +560,7 @@ public final class OmniCommand {
         Store.ensure();
         int rows = Store.rowsOf(str(c, "size"));
         if (rows < 0) return null;
-        return Store.chests.get(Store.key(rows, str(c, "name")));
+        return Store.chests.getValue(Store.key(rows, str(c, "name")));
     }
 
     /** /omni chest open: opens the chest (or a kit laid out as a chest) for the player, or for the given players. */
@@ -572,25 +572,25 @@ public final class OmniCommand {
         String name = norm(str(c, "name"));
         Store.touchTitle(Store.rowsOf(str(c, "size")), str(c, "name"));
         Collection<ServerPlayer> targets = new ArrayList<>();
-        if (withTargets) targets.addAll(EntityArgument.method_9312(c, "targets"));
-        else targets.add(src.method_9207());
+        if (withTargets) targets.addAll(EntityArgument.players(c, "targets"));
+        else targets.add(src.getPlayerOrThrow());
 
         Map<Integer, JsonElement> items;
         Map<Integer, Store.Cmd> cmds;
         Map<Integer, Long> prices;
-        Store.Chest ch = Store.chests.get(Store.key(rows, name));
+        Store.Chest ch = Store.chests.getValue(Store.key(rows, name));
         if (ch != null) {
             items = ch.items;
             cmds = ch.cmds;
             prices = ch.prices;
         } else {
-            Map<Integer, JsonElement> kit = Store.kits.get(name);
+            Map<Integer, JsonElement> kit = Store.kits.getValue(name);
             if (kit == null) return fail(src, "No such chest or kit: " + name);
             items = Store.layoutFromKit(kit, rows * 9);
             cmds = new TreeMap<>();
             prices = new TreeMap<>();
         }
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         int n = 0;
         for (ServerPlayer p : targets) {
             if (OmniMenu.openRoom(sv, p, Store.titleOf(rows, name), rows, items, cmds, prices)) {
@@ -605,18 +605,18 @@ public final class OmniCommand {
         return n;
     }
 
-    /** /omni chest run: runs the steps of one slot for the targets, without opening the chest. */
+    /** /omni chest run: runs the steps nullToEmpty one slot for the targets, without opening the chest. */
     private static int runSlot(CommandContext<CommandSourceStack> c, boolean withTargets) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
         Store.Chest ch = chestArg(c);
         if (ch == null) return fail(src, "No such chest.");
         int slot = IntegerArgumentType.getInteger(c, "slot") - 1;
-        Store.Cmd cm = ch.cmds.get(slot);
+        Store.Cmd cm = ch.cmds.getValue(slot);
         if (cm == null || cm.steps.isEmpty()) return fail(src, "Slot " + (slot + 1) + " has no commands.");
         Collection<ServerPlayer> targets = new ArrayList<>();
-        if (withTargets) targets.addAll(EntityArgument.method_9312(c, "targets"));
-        else targets.add(src.method_9207());
-        MinecraftServer sv = src.method_9211();
+        if (withTargets) targets.addAll(EntityArgument.players(c, "targets"));
+        else targets.add(src.getPlayerOrThrow());
+        MinecraftServer sv = src.getServer();
         for (ServerPlayer p : targets) {
             Seq.run(sv, p, cm.steps, "");
             com.google.gson.JsonObject sad = Audit.data();
@@ -634,8 +634,8 @@ public final class OmniCommand {
         if (rows < 0) return fail(src, "Size must be \"large\" or \"small\".");
         String name = norm(str(c, "name"));
         Store.touchTitle(Store.rowsOf(str(c, "size")), str(c, "name"));
-        ServerPlayer p = src.method_9207();
-        Store.Chest ch = Store.chests.get(Store.key(rows, name));
+        ServerPlayer p = src.getPlayerOrThrow();
+        Store.Chest ch = Store.chests.getValue(Store.key(rows, name));
         boolean created = false;
         if (ch == null) {
             ch = new Store.Chest();
@@ -643,7 +643,7 @@ public final class OmniCommand {
             Store.chests.put(Store.key(rows, name), ch);
             created = true;
         }
-        if (!OmniMenu.openEdit(src.method_9211(), p, "\u00a76[Edit] " + Store.titleOf(Store.rowsOf(str(c, "size")), name), ch)) {
+        if (!OmniMenu.openEdit(src.getServer(), p, "\u00a76[Edit] " + Store.titleOf(Store.rowsOf(str(c, "size")), name), ch)) {
             return fail(src, "Could not open the chest (see logs\\latest.log).");
         }
         Mc.tell(p, P + (created ? "New chest created. " : "") + "Put items in, take copies out, \u00a7fQ\u00a77 deletes. Closing saves.");
@@ -658,7 +658,7 @@ public final class OmniCommand {
         Map<Integer, JsonElement> kit = kitOf(c, "kit");
         if (kit == null) return fail(src, "No such kit: " + norm(str(c, "kit")));
         String key = Store.key(rows, str(c, "name"));
-        Store.Chest ch = Store.chests.get(key);
+        Store.Chest ch = Store.chests.getValue(key);
         if (ch == null) {
             ch = new Store.Chest();
             ch.rows = rows;
@@ -711,7 +711,7 @@ public final class OmniCommand {
         String from = Store.key(rows, str(c, "name"));
         String to = Store.key(rows, str(c, "new"));
         Store.touchTitle(rows, str(c, "new"));
-        Store.Chest ch = Store.chests.get(from);
+        Store.Chest ch = Store.chests.getValue(from);
         if (ch == null) return fail(src, "No such chest.");
         if (Store.chests.containsKey(to)) return fail(src, "That name is already used.");
         Store.Chest n = new Store.Chest();
@@ -732,7 +732,7 @@ public final class OmniCommand {
         Store.chests.put(to, n);
         if (move) {
             Store.chests.remove(from);
-            // aliases that ran a slot of the old name follow the rename
+            // aliases that ran a slot nullToEmpty the old name follow the rename
             boolean touched = false;
             for (Store.Alias a : Store.aliases.values()) {
                 for (Store.Step st : a.steps) {
@@ -760,7 +760,7 @@ public final class OmniCommand {
             String r = b.getRemainingLowerCase();
             try {
                 Store.Chest ch = chestArg(c);
-                Store.Cmd cm = ch == null ? null : ch.cmds.get(IntegerArgumentType.getInteger(c, "slot") - 1);
+                Store.Cmd cm = ch == null ? null : ch.cmds.getValue(IntegerArgumentType.getInteger(c, "slot") - 1);
                 if (cm != null) for (Store.Step s : cm.steps) if (s.name.toLowerCase().startsWith(r)) b.suggest(s.name);
             } catch (Exception ignored) { }
             return b.buildFuture();
@@ -818,7 +818,7 @@ public final class OmniCommand {
         Store.Chest ch = chestArg(c);
         if (ch == null) return fail(src, "No such chest.");
         int slot = IntegerArgumentType.getInteger(c, "slot") - 1;
-        Store.Cmd cm = ch.cmds.get(slot);
+        Store.Cmd cm = ch.cmds.getValue(slot);
         Store.Step st = cm == null ? null : Seq.find(cm.steps, str(c, "step"));
         if (st == null) return fail(src, "No such step in slot " + (slot + 1) + ".");
         boolean v = BoolArgumentType.getBool(c, "value");
@@ -849,7 +849,7 @@ public final class OmniCommand {
         if (command.startsWith("/")) command = command.substring(1).trim();
         if (command.isEmpty()) return fail(src, "The command is empty.");
 
-        Store.Cmd cm = ch.cmds.get(slot);
+        Store.Cmd cm = ch.cmds.getValue(slot);
         boolean fresh = cm == null;
         if (fresh) cm = new Store.Cmd();
         Store.Step st = new Store.Step();
@@ -874,7 +874,7 @@ public final class OmniCommand {
         Store.Chest ch = chestArg(c);
         if (ch == null) return fail(src, "No such chest.");
         int slot = IntegerArgumentType.getInteger(c, "slot") - 1;
-        Store.Cmd cm = ch.cmds.get(slot);
+        Store.Cmd cm = ch.cmds.getValue(slot);
         if (cm == null || !Seq.removeStep(cm.steps, str(c, "step"))) return fail(src, "No step named " + str(c, "step") + " on that slot.");
         if (cm.steps.isEmpty()) ch.cmds.remove(slot);
         Store.saveChests();
@@ -887,7 +887,7 @@ public final class OmniCommand {
         Store.Chest ch = chestArg(c);
         if (ch == null) return fail(src, "No such chest.");
         int slot = IntegerArgumentType.getInteger(c, "slot") - 1;
-        Store.Cmd cm = ch.cmds.get(slot);
+        Store.Cmd cm = ch.cmds.getValue(slot);
         Store.Step st = cm == null ? null : Seq.find(cm.steps, str(c, "step"));
         if (st == null) return fail(src, "No step named " + str(c, "step") + " on that slot.");
         long ms = Seq.parseTime(str(c, "time"));
@@ -922,7 +922,7 @@ public final class OmniCommand {
         Store.Chest ch = chestArg(c);
         if (ch == null) return fail(src, "No such chest.");
         int slot = IntegerArgumentType.getInteger(c, "slot") - 1;
-        Store.Cmd cm = ch.cmds.get(slot);
+        Store.Cmd cm = ch.cmds.getValue(slot);
         if (cm == null) return fail(src, "That slot has no commands.");
         printSlot(src, slot, cm);
         return cm.steps.size();
@@ -942,7 +942,7 @@ public final class OmniCommand {
         Store.Chest ch = chestArg(c);
         if (ch == null) return fail(src, "No such chest.");
         int slot = IntegerArgumentType.getInteger(c, "slot") - 1;
-        Store.Cmd cm = ch.cmds.get(slot);
+        Store.Cmd cm = ch.cmds.getValue(slot);
         if (cm == null) return fail(src, "That slot has no commands.");
         cm.close = BoolArgumentType.getBool(c, "value");
         Store.saveChests();
@@ -985,7 +985,7 @@ public final class OmniCommand {
         int slot = IntegerArgumentType.getInteger(c, "slot") - 1;
         if (ch.prices.remove(slot) == null) return fail(src, "That slot has no price.");
         Store.saveChests();
-        ok(src, "Price of slot \u00a7f" + (slot + 1) + "\u00a77 removed.");
+        ok(src, "Price nullToEmpty slot \u00a7f" + (slot + 1) + "\u00a77 removed.");
         return 1;
     }
 

@@ -62,7 +62,7 @@ final class Stats {
             default: {
                 String m = mode.isEmpty() ? "duel" : mode;
                 for (Map.Entry<UUID, Map<String, PvpStats.S>> e : PvpStats.STAT.entrySet()) {
-                    PvpStats.S s = e.getValue().get(m);
+                    PvpStats.S s = e.getValue().getValue(m);
                     if (s != null && s.wins + s.losses + s.draws > 0) l.add(new Row(e.getKey(), PvpStats.NAMES.getOrDefault(e.getKey(), ""), s.elo));
                 }
             }

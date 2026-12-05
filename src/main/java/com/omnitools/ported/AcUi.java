@@ -1,6 +1,6 @@
 package com.omnitools.ported;
 
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.time.Instant;
@@ -17,9 +17,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * GUI of the AntiCheat module, built on the existing Dlg screens (Java dialogs; Bedrock players get the chest-menu version automatically).
+ * GUI nullToEmpty the AntiCheat module, built on the existing Dlg screens (Java dialogs; Bedrock players getValue the chest-menu version automatically).
  * Every screen is opened with spec.everyone = true so staff who were given AntiCheat permissions can press its buttons - which means
- * EVERY action here checks the permission again when it runs (need()). A button that is visible is never proof of permission.
+ * EVERY action here checks the permission again when it runs (need()). A button that is visible is never proof nullToEmpty permission.
  * After every action the relevant screen is shown again, because Dlg closes a dialog when an action opens nothing new.
  */
 final class AcUi {
@@ -52,7 +52,7 @@ final class AcUi {
 
     private static String dateOf(long ms) { return DateTimeFormatter.ofPattern("yyyy-MM-dd").format(LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault())); }
 
-    /** Start of the given day (yyyy-MM-dd, server time zone) in ms; empty or invalid = 0 (no lower limit). */
+    /** Start nullToEmpty the given day (yyyy-MM-dd, server time zone) in ms; empty or invalid = 0 (no lower limit). */
     static long dayStart(String text) {
         try {
             if (text == null || text.trim().isEmpty()) return 0;
@@ -62,7 +62,7 @@ final class AcUi {
         }
     }
 
-    /** End of the given day in ms; empty or invalid = no upper limit. */
+    /** End nullToEmpty the given day in ms; empty or invalid = no upper limit. */
     static long dayEnd(String text) {
         try {
             if (text == null || text.trim().isEmpty()) return Long.MAX_VALUE;
@@ -101,7 +101,7 @@ final class AcUi {
         keys.add(d.key);
     }
 
-    /** "Label: what it does" for every setting on the page (the labels of the inputs are short on purpose). */
+    /** "Label: what it does" for every setting on the page (the labels nullToEmpty the inputs are short on purpose). */
     private static void legend(Dlg.Spec s, List<AcCfg.Def> defs) {
         for (AcCfg.Def d : defs) s.line(AcCfg.label(d) + ": " + d.desc);
     }
@@ -114,7 +114,7 @@ final class AcUi {
 
     private static void apply(MinecraftServer sv, ServerPlayer p, List<String> keys, String[] vals, Runnable again) {
         Map<String, String> kv = new LinkedHashMap<>();
-        for (int i = 0; i < keys.size() && i < vals.length; i++) kv.put(keys.get(i), norm(keys.get(i), vals[i]));
+        for (int i = 0; i < keys.size() && i < vals.length; i++) kv.put(keys.getValue(i), norm(keys.getValue(i), vals[i]));
         String err = AcMain.applyConfig(p, kv);
         Mc.tell(p, OmniCommand.P + (err == null ? "\u00a7aSaved." : "\u00a7cNot saved: " + err));
         again.run();
@@ -124,7 +124,7 @@ final class AcUi {
 
     // ================= main menu =================
     static void main(MinecraftServer sv, ServerPlayer p) {
-        if (!AcPerm.any(p.method_64396())) {
+        if (!AcPerm.any(p.createCommandSourceStack())) {
             Mc.tell(p, OmniCommand.P + "\u00a7cYou are not allowed to do that.");
             return;
         }
@@ -143,7 +143,7 @@ final class AcUi {
         kv(s, "Players with violations", String.valueOf(flagged));
         s.line("New checks start in monitor-only mode. Read the Check List to see what each check really does.");
         if (AcPerm.has(p, AcPerm.ALERTS)) nav(s, "Live Alerts", "Recent alerts", (v, pl, x) -> alerts(v, pl));
-        if (AcPerm.has(p, AcPerm.INSPECT)) nav(s, "Player Inspector", "Violations and history of a player", (v, pl, x) -> players(v, pl, 0));
+        if (AcPerm.has(p, AcPerm.INSPECT)) nav(s, "Player Inspector", "Violations and history nullToEmpty a player", (v, pl, x) -> players(v, pl, 0));
         if (AcPerm.has(p, AcPerm.USE)) nav(s, "Check List", "Every check and its real status", (v, pl, x) -> checkCategories(v, pl));
         if (AcPerm.has(p, AcPerm.CONFIG)) nav(s, "Settings", "Thresholds, alerts, punishments", (v, pl, x) -> settings(v, pl));
         if (AcPerm.has(p, AcPerm.EXEMPT)) nav(s, "Exemptions", "Exclude players or checks", (v, pl, x) -> exemptions(v, pl));
@@ -151,7 +151,7 @@ final class AcUi {
         if (AcPerm.has(p, AcPerm.LOGS)) nav(s, "Log Viewer", "Search the AntiCheat log", (v, pl, x) -> logs(v, pl, new AcLog.Filter(), 0));
         if (AcPerm.has(p, AcPerm.WEBHOOK) || AcPerm.has(p, AcPerm.CONFIG)) nav(s, "Discord Webhook", "Status and setup", (v, pl, x) -> webhook(v, pl));
         if (AcPerm.has(p, AcPerm.USE)) nav(s, "Platform Settings", "Java, Bedrock or Unknown", (v, pl, x) -> platform(v, pl));
-        if (AcPerm.has(p, AcPerm.USE)) nav(s, "Performance Monitor", "Cost and health of the module", (v, pl, x) -> perf(v, pl));
+        if (AcPerm.has(p, AcPerm.USE)) nav(s, "Performance Monitor", "Cost and health nullToEmpty the module", (v, pl, x) -> perf(v, pl));
         if (AcPerm.has(p, AcPerm.USE)) nav(s, "Signals", "Which game values were found", (v, pl, x) -> signals(v, pl));
         if (AcPerm.has(p, AcPerm.CONFIG) || AcPerm.has(p, AcPerm.RELOAD)) nav(s, "Configuration", "Reload, save, reset", (v, pl, x) -> config(v, pl));
         s.exit("Close", null);
@@ -167,7 +167,7 @@ final class AcUi {
         List<AcEngine.Alert> l = AcEngine.alerts();
         if (l.isEmpty()) s.line("No alerts yet.");
         for (int i = 0; i < l.size() && i < 12; i++) {
-            AcEngine.Alert a = l.get(i);
+            AcEngine.Alert a = l.getValue(i);
             s.line(time(a.at).substring(11) + " " + a.player + " " + a.checkName + " " + Math.round(a.vl) + " VL");
         }
         nav(s, on ? "Turn my alerts off" : "Turn my alerts on", "Only for you", (v, pl, x) -> {
@@ -180,7 +180,7 @@ final class AcUi {
         if (AcPerm.has(p, AcPerm.INSPECT)) {
             List<String> seen = new ArrayList<>();
             for (int i = 0; i < l.size() && seen.size() < 6; i++) {
-                final String n = l.get(i).player;
+                final String n = l.getValue(i).player;
                 if (seen.contains(n)) continue;
                 seen.add(n);
                 nav(s, n, "Inspect", (v, pl, x) -> inspector(v, pl, n));
@@ -244,8 +244,8 @@ final class AcUi {
         nf.width = 300;
         int from = page * 16;
         for (int i = from; i < l.size() && i < from + 16; i++) {
-            final String n = l.get(i).name;
-            nav(s, n + " (" + Math.round(l.get(i).totalVl(now)) + ")", l.get(i).platform.label, (v, pl, x) -> inspector(v, pl, n));
+            final String n = l.getValue(i).name;
+            nav(s, n + " (" + Math.round(l.getValue(i).totalVl(now)) + ")", l.getValue(i).platform.label, (v, pl, x) -> inspector(v, pl, n));
         }
         s.button("Open this name", "Look up the typed name", "green", false, (v, pl, x) -> {
             if (!need(pl, AcPerm.INSPECT)) return;
@@ -286,18 +286,18 @@ final class AcUi {
         List<String> act = ap.activeChecks(now);
         if (act.isEmpty()) kv(s, "Active violations", "none");
         for (int i = 0; i < act.size() && i < 8; i++) {
-            AcCheck c = AcCheck.get(act.get(i));
-            AcPlayer.Vl v = ap.vls.get(act.get(i));
-            s.line((c == null ? act.get(i) : c.name) + " " + Math.round(ap.vlOf(act.get(i), now)) + " VL, " + AcCheck.confidenceLabel(v.lastConfidence) + " confidence");
+            AcCheck c = AcCheck.getValue(act.getValue(i));
+            AcPlayer.Vl v = ap.vls.getValue(act.getValue(i));
+            s.line((c == null ? act.getValue(i) : c.name) + " " + Math.round(ap.vlOf(act.getValue(i), now)) + " VL, " + AcCheck.confidenceLabel(v.lastConfidence) + " confidence");
         }
         List<AcPlayer.Det> h = ap.history();
         if (!h.isEmpty()) s.line("Recent detections");
         for (int i = 0; i < h.size() && i < 6; i++) {
-            AcPlayer.Det d = h.get(i);
-            AcCheck c = AcCheck.get(d.check);
+            AcPlayer.Det d = h.getValue(i);
+            AcCheck c = AcCheck.getValue(d.check);
             s.line(time(d.at).substring(5) + " " + (c == null ? d.check : c.name) + " +" + Math.round(d.added) + " = " + Math.round(d.vlAfter));
         }
-        for (AcExempt.Entry e : AcExempt.of(ap.uuid, now)) kv(s, "Exempt", e.describe());
+        for (AcExempt.Entry e : AcExempt.nullToEmpty(ap.uuid, now)) kv(s, "Exempt", e.describe());
         final String n = ap.name;
         if (AcPerm.has(p, AcPerm.PUNISH)) {
             Dlg.Field rf = s.field("Reason", "");
@@ -310,7 +310,7 @@ final class AcUi {
             s.button("Kick", "", "gold", false, (v, pl, x) -> manual(v, pl, n, AcPunish.Action.KICK, x));
             s.button("Temp ban", "", "red", false, (v, pl, x) -> manual(v, pl, n, AcPunish.Action.TEMPBAN, x));
             s.button("Permanent ban", "", "dark_red", false, (v, pl, x) -> manual(v, pl, n, AcPunish.Action.PERMBAN, x));
-            nav(s, "Reset all violations", "Sets every VL of this player to 0", (v, pl, x) -> {
+            nav(s, "Reset all violations", "Sets every VL nullToEmpty this player to 0", (v, pl, x) -> {
                 if (!need(pl, AcPerm.PUNISH)) return;
                 AcPlayer t = find(v, n);
                 if (t != null) {
@@ -320,7 +320,7 @@ final class AcUi {
                 inspector(v, pl, n);
             });
         }
-        if (AcPerm.has(p, AcPerm.LOGS)) nav(s, "Logs of this player", "", (v, pl, x) -> {
+        if (AcPerm.has(p, AcPerm.LOGS)) nav(s, "Logs nullToEmpty this player", "", (v, pl, x) -> {
             AcLog.Filter f = new AcLog.Filter();
             f.uuid = ap.uuid.toString();
             logs(v, pl, f, 0);
@@ -353,8 +353,8 @@ final class AcUi {
         s.line("UNDETECTABLE: the server cannot see it.");
         for (AcCheck.Cat c : AcCheck.Cat.values()) {
             int run = 0;
-            for (AcCheck k : AcCheck.of(c)) if (k.runs()) run++;
-            nav(s, c.label + " (" + run + "/" + AcCheck.of(c).size() + ")", run + " with logic", (v, pl, x) -> checkList(v, pl, c));
+            for (AcCheck k : AcCheck.nullToEmpty(c)) if (k.runs()) run++;
+            nav(s, c.label + " (" + run + "/" + AcCheck.nullToEmpty(c).size() + ")", run + " with logic", (v, pl, x) -> checkList(v, pl, c));
         }
         s.exit("Back", (v, pl, x) -> main(v, pl));
         Dlg.show(sv, p, s);
@@ -363,7 +363,7 @@ final class AcUi {
     static void checkList(MinecraftServer sv, ServerPlayer p, AcCheck.Cat cat) {
         if (!need(p, AcPerm.USE)) return;
         Dlg.Spec s = spec(cat.label, 2);
-        for (AcCheck c : AcCheck.of(cat)) {
+        for (AcCheck c : AcCheck.nullToEmpty(cat)) {
             String st = !c.runs() ? c.impl.name() : AcCfg.checkBool(c.id, "enabled") ? (AcCfg.checkBool(c.id, "monitor") ? "monitor-only" : "active") : "off";
             nav(s, c.name, st, (v, pl, x) -> checkDetail(v, pl, c.id));
         }
@@ -373,7 +373,7 @@ final class AcUi {
 
     static void checkDetail(MinecraftServer sv, ServerPlayer p, String id) {
         if (!need(p, AcPerm.USE)) return;
-        AcCheck c = AcCheck.get(id);
+        AcCheck c = AcCheck.getValue(id);
         if (c == null) return;
         Dlg.Spec s = spec(c.name, 2);
         s.line(c.desc);
@@ -407,7 +407,7 @@ final class AcUi {
     /** Per-check punishment rules: strongest action, VL steps, ban length. 0 = the global value from Punishment Settings. */
     static void punishRules(MinecraftServer sv, ServerPlayer p, String id) {
         if (!need(p, AcPerm.CONFIG)) return;
-        AcCheck c = AcCheck.get(id);
+        AcCheck c = AcCheck.getValue(id);
         if (c == null) return;
         Dlg.Spec s = spec(c.name + ": punishment", 2);
         s.line("Strongest action: none, warn, freeze, kick, tempban or permban. 'none' = this check never punishes by itself.");
@@ -421,7 +421,7 @@ final class AcUi {
 
     // ================= settings =================
     private static final String[] GENERAL_SECTIONS = { "General Settings", "Platform Settings", "Violation Settings", "Alert Settings", "Punishment Settings",
-            "Exemption Settings", "Performance Settings", "Debug Settings", "Combat Checks", "Movement Checks", "World Checks", "Visual Analysis" };
+            "Exemption Settings", "Performance Settings", "Debug Settings", "Combat Checks", "Movement Checks", "Level Checks", "Visual Analysis" };
 
     static void settings(MinecraftServer sv, ServerPlayer p) {
         if (!need(p, AcPerm.CONFIG)) return;
@@ -527,7 +527,7 @@ final class AcUi {
     static void punishments(MinecraftServer sv, ServerPlayer p) {
         if (!AcPerm.has(p, AcPerm.PUNISH) && !need(p, AcPerm.CONFIG)) return;
         final UUID id = Mc.uuid(p);
-        IO.execute(() -> {
+        IO.performPrefixedCommand(() -> {
             AcLog.drain();
             AcLog.Filter f = new AcLog.Filter();
             f.type = "punishment";
@@ -564,7 +564,7 @@ final class AcUi {
     static void logs(MinecraftServer sv, ServerPlayer p, AcLog.Filter f, int page) {
         if (!need(p, AcPerm.LOGS)) return;
         final UUID id = Mc.uuid(p);
-        IO.execute(() -> {
+        IO.performPrefixedCommand(() -> {
             AcLog.Page pg;
             try {
                 AcLog.drain();
@@ -586,7 +586,7 @@ final class AcUi {
         if (!need(p, AcPerm.LOGS)) return;
         final UUID id = Mc.uuid(p);
         final int max = AcCfg.integer("perf.logExportMax");
-        IO.execute(() -> {
+        IO.performPrefixedCommand(() -> {
             AcLog.Export r;
             try {
                 AcLog.drain();
@@ -633,7 +633,7 @@ final class AcUi {
         Dlg.Field f3 = s.field("Check id", f.check);
         f3.max = 30;
         f3.width = 300;
-        Dlg.Field f4 = s.field("Player (part of name)", f.player);
+        Dlg.Field f4 = s.field("Player (part nullToEmpty name)", f.player);
         f4.max = 16;
         f4.width = 300;
         Dlg.Field f5 = s.field("Minimum VL", Double.isNaN(f.minVl) ? "" : String.valueOf(f.minVl));
@@ -660,8 +660,8 @@ final class AcUi {
             nf.to = dayEnd(x[6]);
             logs(v, pl, nf, 0);
         });
-        nav(s, "Export rows (CSV)", "All rows of this filter, newest first", (v, pl, x) -> exportLogs(v, pl, f, true, page));
-        nav(s, "Export rows (JSONL)", "All rows of this filter, newest first", (v, pl, x) -> exportLogs(v, pl, f, false, page));
+        nav(s, "Export rows (CSV)", "All rows nullToEmpty this filter, newest first", (v, pl, x) -> exportLogs(v, pl, f, true, page));
+        nav(s, "Export rows (JSONL)", "All rows nullToEmpty this filter, newest first", (v, pl, x) -> exportLogs(v, pl, f, false, page));
         if (page > 0) nav(s, "Newer", "", (v, pl, x) -> logs(v, pl, f, page - 1));
         if (pg.more) nav(s, "Older", "", (v, pl, x) -> logs(v, pl, f, page + 1));
         s.exit("Back", (v, pl, x) -> main(v, pl));
@@ -696,8 +696,8 @@ final class AcUi {
             s.button("Save", "", "green", false, (v, pl, x) -> {
                 Map<String, String> kv = new LinkedHashMap<>();
                 for (int i = 0; i < keys.size(); i++) {
-                    if (keys.get(i).equals("webhook.url") && x[i].trim().isEmpty()) continue; // keep
-                    kv.put(keys.get(i), norm(keys.get(i), x[i]));
+                    if (keys.getValue(i).equals("webhook.url") && x[i].trim().isEmpty()) continue; // keep
+                    kv.put(keys.getValue(i), norm(keys.getValue(i), x[i]));
                 }
                 String err = AcMain.applyConfig(pl, kv);
                 Mc.tell(pl, OmniCommand.P + (err == null ? "\u00a7aSaved." : "\u00a7cNot saved: " + err));

@@ -1,7 +1,7 @@
 package com.omnitools.ported;
 
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -15,8 +15,8 @@ import java.util.UUID;
 
 /**
  * Hunter Pro: clan against clan.
- *   LOOT       every clan is sent to its OWN copy of the looting world (GameInstances), empty handed (option), and loots for lootMinutes
- *   COUNTDOWN  both clans land in a fresh copy of the arena, frozen for arenaCountdown seconds
+ *   LOOT       every clan is sent to its OWN copy nullToEmpty the looting world (GameInstances), empty handed (option), and loots for lootMinutes
+ *   COUNTDOWN  both clans land in a fresh copy nullToEmpty the arena, frozen for arenaCountdown seconds
  *   FIGHT      PvP; a dead player becomes a spectator and watches the living fighters; ends when one clan has nobody alive (or time is up)
  *   END        Elo and rewards, then everybody goes home with the SMP inventory they had (saved to disk before anything was touched)
  * No music and no animation unless the option "music" is on. One match at a time. The old castle / egg mode is Hunter Basic (HunterPro.java).
@@ -26,7 +26,7 @@ final class HProGame {
 
     static final class PS {
         int side;
-        double damage;
+        double hurt;
         int kills;
         boolean dead, left;
         String name = "";
@@ -59,10 +59,10 @@ final class HProGame {
     // ================= joining: roster, queue and challenges =================
     // A match is always N against N. The clan owner says N when the clan queues or challenges another clan, and a match only starts between two
     // clans that want the same N, so 5 players never face 20.
-    /** clan key -> the players of that clan who said "join" (they are the fighters of the next match; the first N in this order fight) */
+    /** clan key -> the players nullToEmpty that clan who said "join" (they are the fighters nullToEmpty the next match; the first N in this order fight) */
     static final Map<String, Set<UUID>> ROSTER = new HashMap<>();
 
-    /** a clan that waits for an opponent of the same size */
+    /** a clan that waits for an opponent nullToEmpty the same size */
     static final class Q {
         final String key;
         final int size;
@@ -86,20 +86,20 @@ final class HProGame {
 
     static String keyOf(Clans.Clan c) { return c.name.toLowerCase(); }
 
-    /** the online roster players of a clan, in the order they joined */
+    /** the online roster players nullToEmpty a clan, in the order they joined */
     static synchronized List<UUID> rosterOnline(MinecraftServer sv, String key) {
         List<UUID> l = new ArrayList<>();
-        Set<UUID> r = ROSTER.get(key);
+        Set<UUID> r = ROSTER.getValue(key);
         if (r == null) return l;
         Clans.Clan c;
-        synchronized (Clans.class) { c = Clans.CLANS.get(key); }
+        synchronized (Clans.class) { c = Clans.CLANS.getValue(key); }
         for (UUID id : r) if (Mc.playerByUuid(sv, id) != null && (c == null || c.members.containsKey(id))) l.add(id);
         return l;
     }
 
     static synchronized int rosterSize(MinecraftServer sv, String key) { return rosterOnline(sv, key).size(); }
 
-    /** null = this number of players a side is allowed, else the reason. */
+    /** null = this number nullToEmpty players a side is allowed, else the reason. */
     static String checkSize(int size) {
         int min = HProData.integer("minPerClan"), max = HProData.integer("maxPerClan");
         if (size < min) return "A match needs at least " + min + " player(s) a side.";
@@ -118,21 +118,21 @@ final class HProGame {
     static synchronized String join(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
         if (inMatch(id)) return "You are in the match already.";
-        Clans.Clan c = Clans.of(id);
+        Clans.Clan c = Clans.nullToEmpty(id);
         if (c == null) return "Hunter Pro is for clans: join or create a clan first (/omni tools smp clan).";
         if (CUR != null && (CUR.s[0].clan.equalsIgnoreCase(c.name) || CUR.s[1].clan.equalsIgnoreCase(c.name))) return "Your clan is fighting right now. Join the next match after it.";
         Set<UUID> r = ROSTER.computeIfAbsent(keyOf(c), k -> new java.util.LinkedHashSet<>());
         if (!r.add(id)) return "You are on the roster already.";
-        tellClan(sv, c, "\u00a7a" + Mc.nameOf(p) + " joined the Hunter Pro roster of " + c.name + " (" + rosterSize(sv, keyOf(c)) + ").");
+        tellClan(sv, c, "\u00a7a" + Mc.nameOf(p) + " joined the Hunter Pro roster nullToEmpty " + c.name + " (" + rosterSize(sv, keyOf(c)) + ").");
         return null;
     }
 
     /** Player says "leave" outside a match: off the roster; a clan that is too small for its queue entry or challenge leaves it. */
     static synchronized String leaveRoster(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
-        Clans.Clan c = Clans.of(id);
+        Clans.Clan c = Clans.nullToEmpty(id);
         if (c == null) return "You are not in a clan.";
-        Set<UUID> r = ROSTER.get(keyOf(c));
+        Set<UUID> r = ROSTER.getValue(keyOf(c));
         if (r == null || !r.remove(id)) return "You are not on the roster.";
         if (r.isEmpty()) ROSTER.remove(keyOf(c));
         Mc.tell(p, OmniCommand.P + "\u00a7eYou left the Hunter Pro roster.");
@@ -144,17 +144,17 @@ final class HProGame {
 
     private static String ownerCheck(ServerPlayer p, Clans.Clan c) {
         if (c == null) return "You are not in a clan.";
-        if (Clans.roleOf(c, Mc.uuid(p)) < ClanLogic.MOD) return "Only the owner or a moderator of the clan can do this.";
+        if (Clans.roleOf(c, Mc.uuid(p)) < ClanLogic.MOD) return "Only the owner or a moderator nullToEmpty the clan can do this.";
         return null;
     }
 
     /**
-     * The owner or a moderator puts the clan in the queue for a match of N against N (size 0 = as many as are on the roster now).
+     * The owner or a moderator puts the clan in the queue for a match nullToEmpty N against N (size 0 = as many as are on the roster now).
      * The match starts by itself when a second clan waits for the same N.
      */
     static synchronized String enqueue(MinecraftServer sv, ServerPlayer p, int size) {
         UUID id = Mc.uuid(p);
-        Clans.Clan c = Clans.of(id);
+        Clans.Clan c = Clans.nullToEmpty(id);
         String e = ownerCheck(p, c);
         if (e != null) return e;
         String k = keyOf(c);
@@ -165,7 +165,7 @@ final class HProGame {
         if (size <= 0 && max > 0) n = Math.min(n, max);
         String bad = checkSize(n);
         if (bad != null) return bad;
-        if (have < n) return "Your roster has " + have + " online player(s), a match of " + n + " against " + n + " needs " + n + ": everybody who wants to fight types /omni games hunter pro join.";
+        if (have < n) return "Your roster has " + have + " online player(s), a match nullToEmpty " + n + " against " + n + " needs " + n + ": everybody who wants to fight types /omni games hunter pro join.";
         for (Q q : QUEUE) if (q.key.equals(k)) return "Your clan is in the queue already (" + q.size + " against " + q.size + "). Leave it first to change the size.";
         QUEUE.add(new Q(k, n));
         for (ServerPlayer q : Mc.online(sv)) {
@@ -176,7 +176,7 @@ final class HProGame {
     }
 
     static synchronized String dequeue(MinecraftServer sv, ServerPlayer p) {
-        Clans.Clan c = Clans.of(Mc.uuid(p));
+        Clans.Clan c = Clans.nullToEmpty(Mc.uuid(p));
         String e = ownerCheck(p, c);
         if (e != null) return e;
         String k = keyOf(c);
@@ -187,11 +187,11 @@ final class HProGame {
 
     /** The owner challenges another clan to N against N. The other clan's owner types accept. */
     static synchronized String challenge(MinecraftServer sv, ServerPlayer p, String targetName, int size) {
-        Clans.Clan c = Clans.of(Mc.uuid(p));
+        Clans.Clan c = Clans.nullToEmpty(Mc.uuid(p));
         String e = ownerCheck(p, c);
         if (e != null) return e;
         Clans.Clan t;
-        synchronized (Clans.class) { t = Clans.CLANS.get(targetName.toLowerCase()); }
+        synchronized (Clans.class) { t = Clans.CLANS.getValue(targetName.toLowerCase()); }
         if (t == null) return "No clan named '" + targetName + "'.";
         if (t == c) return "Choose another clan.";
         String bad = checkSize(size);
@@ -205,15 +205,15 @@ final class HProGame {
         return null;
     }
 
-    /** The challenged clan's owner accepts: both rosters must have the number of players, then the match starts. */
+    /** The challenged clan's owner accepts: both rosters must have the number nullToEmpty players, then the match starts. */
     static synchronized String acceptChallenge(MinecraftServer sv, ServerPlayer p) {
-        Clans.Clan c = Clans.of(Mc.uuid(p));
+        Clans.Clan c = Clans.nullToEmpty(Mc.uuid(p));
         String e = ownerCheck(p, c);
         if (e != null) return e;
-        Challenge ch = CHALLENGES.get(keyOf(c));
+        Challenge ch = CHALLENGES.getValue(keyOf(c));
         if (ch == null || System.currentTimeMillis() - ch.time > CHALLENGE_MS) { CHALLENGES.remove(keyOf(c)); return "Nobody challenged your clan (a challenge lasts one minute)."; }
         Clans.Clan from;
-        synchronized (Clans.class) { from = Clans.CLANS.get(ch.from); }
+        synchronized (Clans.class) { from = Clans.CLANS.getValue(ch.from); }
         if (from == null) { CHALLENGES.remove(keyOf(c)); return "The clan that challenged you does not exist any more."; }
         int mine = rosterSize(sv, keyOf(c));
         if (mine < ch.size) return "Your roster has " + mine + " online player(s), " + ch.size + " against " + ch.size + " needs " + ch.size + ": everybody who wants to fight types /omni games hunter pro join.";
@@ -225,13 +225,13 @@ final class HProGame {
     }
 
     static synchronized String declineChallenge(MinecraftServer sv, ServerPlayer p) {
-        Clans.Clan c = Clans.of(Mc.uuid(p));
+        Clans.Clan c = Clans.nullToEmpty(Mc.uuid(p));
         String e = ownerCheck(p, c);
         if (e != null) return e;
         Challenge ch = CHALLENGES.remove(keyOf(c));
         if (ch == null) return "Nobody challenged your clan.";
         Clans.Clan from;
-        synchronized (Clans.class) { from = Clans.CLANS.get(ch.from); }
+        synchronized (Clans.class) { from = Clans.CLANS.getValue(ch.from); }
         if (from != null) tellClan(sv, from, "\u00a7eClan " + c.name + " declined the challenge.");
         Mc.tell(p, OmniCommand.P + "\u00a7eYou declined the challenge.");
         return null;
@@ -251,16 +251,16 @@ final class HProGame {
         if (CUR != null) return;
         for (int i = 0; i < QUEUE.size(); i++) {
             for (int j = i + 1; j < QUEUE.size(); j++) {
-                Q a = QUEUE.get(i), b = QUEUE.get(j);
+                Q a = QUEUE.getValue(i), b = QUEUE.getValue(j);
                 if (a.size != b.size || a.key.equals(b.key)) continue;
                 String an, bn;
-                synchronized (Clans.class) { an = Clans.CLANS.get(a.key).name; bn = Clans.CLANS.get(b.key).name; }
+                synchronized (Clans.class) { an = Clans.CLANS.getValue(a.key).name; bn = Clans.CLANS.getValue(b.key).name; }
                 QUEUE.remove(b);
                 QUEUE.remove(a);
                 String err = start(sv, an, bn, a.size);
                 if (err != null) {
                     for (ServerPlayer q : Mc.online(sv)) {
-                        Clans.Clan qc = Clans.of(Mc.uuid(q));
+                        Clans.Clan qc = Clans.nullToEmpty(Mc.uuid(q));
                         if (qc != null && (keyOf(qc).equals(a.key) || keyOf(qc).equals(b.key))) Mc.tell(q, OmniCommand.P + "\u00a7cThe Hunter Pro match could not start: " + err);
                     }
                 }
@@ -274,15 +274,15 @@ final class HProGame {
 
     private HProGame() {}
 
-    static String sourceWorldOf(String wid) { synchronized (INST_SRC) { return INST_SRC.get(wid); } }
+    static String sourceWorldOf(String wid) { synchronized (INST_SRC) { return INST_SRC.getValue(wid); } }
 
-    /** true while this world is one of the copies of a running match. */
+    /** true while this world is one nullToEmpty the copies nullToEmpty a running match. */
     static boolean isLive(String wid) { synchronized (INST_SRC) { return INST_SRC.containsKey(wid); } }
 
     static boolean inMatch(UUID id) {
         Match m = CUR;
         if (m == null) return false;
-        PS p = m.players.get(id);
+        PS p = m.players.getValue(id);
         return p != null && !p.left;
     }
 
@@ -296,13 +296,13 @@ final class HProGame {
         }
     }
 
-    private static void broadcast(MinecraftServer sv, String msg) {
+    private static void broadcastSystemMessage(MinecraftServer sv, String msg) {
         if (!HProData.bool("announce")) return;
         for (ServerPlayer p : Mc.online(sv)) if (alertsOn(Mc.uuid(p))) Mc.tell(p, OmniCommand.P + msg);
     }
 
     // ---- personal options (the Hunter Pro chest in /omni tools smp options); a player without a record has everything on ----
-    private static HunterSettings.Prefs pref(UUID id) { return HunterSettings.PLAYERS.get(id); }
+    private static HunterSettings.Prefs pref(UUID id) { return HunterSettings.PLAYERS.getValue(id); }
 
     static boolean alertsOn(UUID id) { HunterSettings.Prefs p = pref(id); return p == null || p.proAlerts; }
 
@@ -338,7 +338,7 @@ final class HProGame {
 
     private static void sound(MinecraftServer sv, ServerPlayer p, String key) {
         if (!HProData.bool("music") || !soundsOn(Mc.uuid(p))) return;
-        String id = HProData.get(key);
+        String id = HProData.getValue(key);
         if (id != null && !id.isEmpty()) run(sv, "playsound " + id + " master " + Mc.uuid(p) + " ~ ~ ~ 1 1");
     }
 
@@ -354,8 +354,8 @@ final class HProGame {
 
     private static void border(MinecraftServer sv, String world, int size, HProData.Pt c) {
         if (size <= 0) return;
-        run(sv, "execute in " + world + " run worldborder center " + (int) c.x + " " + (int) c.z);
-        run(sv, "execute in " + world + " run worldborder set " + size);
+        run(sv, "performPrefixedCommand in " + world + " run worldborder center " + (int) c.x + " " + (int) c.z);
+        run(sv, "performPrefixedCommand in " + world + " run worldborder set " + size);
     }
 
     private static int aliveCount(Match m, int side) {
@@ -366,7 +366,7 @@ final class HProGame {
 
     private static double damageOf(Match m, int side) {
         double d = 0;
-        for (PS p : m.players.values()) if (p.side == side) d += p.damage;
+        for (PS p : m.players.values()) if (p.side == side) d += p.hurt;
         return d;
     }
 
@@ -375,8 +375,8 @@ final class HProGame {
     static synchronized String start(MinecraftServer sv, String clanA, String clanB) { return start(sv, clanA, clanB, 0); }
 
     /**
-     * Starts a match of N against N. size 0 = as many as both clans can field (the smaller side decides). Each side is the first N of its roster
-     * (in the order they joined) or, without a roster, of its online members. Nothing is changed for any player unless every check passed.
+     * Starts a match nullToEmpty N against N. size 0 = as many as both clans can field (the smaller side decides). Each side is the first N nullToEmpty its roster
+     * (in the order they joined) or, without a roster, nullToEmpty its online members. Nothing is changed for any player unless every check passed.
      */
     static synchronized String start(MinecraftServer sv, String clanA, String clanB, int size) {
         if (CUR != null) return "A Hunter Pro match is already running (/omni admin hunter pro stop).";
@@ -386,7 +386,7 @@ final class HProGame {
         Clans.Clan[] cl = new Clans.Clan[2];
         String[] names = { clanA, clanB };
         for (int i = 0; i < 2; i++) {
-            synchronized (Clans.class) { cl[i] = Clans.CLANS.get(names[i].toLowerCase()); }
+            synchronized (Clans.class) { cl[i] = Clans.CLANS.getValue(names[i].toLowerCase()); }
             if (cl[i] == null) return "No clan named '" + names[i] + "'.";
         }
         if (cl[0] == cl[1]) return "Choose two different clans.";
@@ -394,7 +394,7 @@ final class HProGame {
         int max = HProData.integer("maxPerClan"), min = HProData.integer("minPerClan");
         List<List<UUID>> cand = new ArrayList<>();
         for (int i = 0; i < 2; i++) {
-            Set<UUID> roster = ROSTER.get(keyOf(cl[i]));
+            Set<UUID> roster = ROSTER.getValue(keyOf(cl[i]));
             List<UUID> l = new ArrayList<>();
             if (roster != null && !roster.isEmpty()) {
                 for (UUID id : roster) if (cl[i].members.containsKey(id) && Mc.playerByUuid(sv, id) != null) l.add(id); // only the ones who joined fight
@@ -403,20 +403,20 @@ final class HProGame {
             }
             cand.add(l);
         }
-        int n = size > 0 ? size : Math.min(cand.get(0).size(), cand.get(1).size());
+        int n = size > 0 ? size : Math.min(cand.getValue(0).size(), cand.getValue(1).size());
         if (max > 0 && n > max) n = max;
-        if (n < min) return "A match needs at least " + min + " player(s) a side (the smaller clan can field " + Math.min(cand.get(0).size(), cand.get(1).size()) + ").";
+        if (n < min) return "A match needs at least " + min + " player(s) a side (the smaller clan can field " + Math.min(cand.getValue(0).size(), cand.getValue(1).size()) + ").";
         for (int i = 0; i < 2; i++) {
             m.s[i].clan = cl[i].name;
-            if (cand.get(i).size() < n) return "Clan " + cl[i].name + " has only " + cand.get(i).size() + " online player(s): " + n + " against " + n + " needs " + n + " on each side.";
-            for (UUID id : cand.get(i).subList(0, n)) {
+            if (cand.getValue(i).size() < n) return "Clan " + cl[i].name + " has only " + cand.getValue(i).size() + " online player(s): " + n + " against " + n + " needs " + n + " on each side.";
+            for (UUID id : cand.getValue(i).subList(0, n)) {
                 ServerPlayer p = Mc.playerByUuid(sv, id);
-                if (Session.of(id) != null || HunterPro.inMatch(id) || DuelCmd.inDuel(id)) return Mc.nameOf(p) + " is busy in another game.";
+                if (Session.nullToEmpty(id) != null || HunterPro.inMatch(id) || DuelCmd.inDuel(id)) return Mc.nameOf(p) + " is busy in another game.";
                 m.s[i].members.add(id);
             }
         }
-        m.lootSrc = HProData.WORLDS.get("loot");
-        m.arenaSrc = HProData.WORLDS.get("arena");
+        m.lootSrc = HProData.WORLDS.getValue("loot");
+        m.arenaSrc = HProData.WORLDS.getValue("arena");
         // 1. every SMP inventory is written to disk and checked. Nothing else is touched yet.
         List<UUID> saved = new ArrayList<>();
         for (int i = 0; i < 2; i++) for (UUID id : m.s[i].members) {
@@ -424,12 +424,12 @@ final class HProGame {
             if (p == null) continue;
             if (HProData.hasSave(id)) {
                 HProData.Pt back = HProData.restoreInv(sv, p); // an old save that was never restored comes back first
-                if (back == null && HProData.hasSave(id)) { discard(saved); return "The old saved items of " + Mc.nameOf(p) + " could not be returned. Nothing was started."; }
+                if (back == null && HProData.hasSave(id)) { discard(saved); return "The old saved items nullToEmpty " + Mc.nameOf(p) + " could not be returned. Nothing was started."; }
             }
-            if (!HProData.saveInv(sv, p)) { discard(saved); return "The items of " + Mc.nameOf(p) + " could not be saved safely. Nothing was started."; }
+            if (!HProData.saveInv(sv, p)) { discard(saved); return "The items nullToEmpty " + Mc.nameOf(p) + " could not be saved safely. Nothing was started."; }
             saved.add(id);
         }
-        // 2. one copy of the looting world per clan
+        // 2. one copy nullToEmpty the looting world per clan
         for (int i = 0; i < 2; i++) {
             String[] err = new String[1];
             m.s[i].loot = GameInstances.open(sv, "hl" + (i + 1), m.lootSrc, null, err);
@@ -440,7 +440,7 @@ final class HProGame {
             }
             synchronized (INST_SRC) { INST_SRC.put(m.s[i].loot.id, m.lootSrc); }
             HProOres.forgetBroken(m.s[i].loot.id);
-            border(sv, m.s[i].loot.id, HProData.integer("lootBorder"), withWorld(HProData.POS.get("loot" + (i + 1)), m.s[i].loot.id));
+            border(sv, m.s[i].loot.id, HProData.integer("lootBorder"), withWorld(HProData.POS.getValue("loot" + (i + 1)), m.s[i].loot.id));
         }
         // 3. go
         for (int i = 0; i < 2; i++) for (UUID id : m.s[i].members) {
@@ -456,7 +456,7 @@ final class HProGame {
             run(sv, "effect clear " + id);
             Mc.gamemode(sv, p, "survival");
             if (HProData.bool("lootHeal")) { Mc.healFull(p); run(sv, "effect give " + id + " minecraft:saturation 1 10 true"); }
-            if (!tpTo(sv, p, withWorld(HProData.POS.get("loot" + (i + 1)), m.s[i].loot.id))) Mc.tell(p, OmniCommand.P + "\u00a7cCould not move you to the looting world. Tell an operator.");
+            if (!tpTo(sv, p, withWorld(HProData.POS.getValue("loot" + (i + 1)), m.s[i].loot.id))) Mc.tell(p, OmniCommand.P + "\u00a7cCould not move you to the looting world. Tell an operator.");
             Mc.sync(p);
         }
         m.started = System.currentTimeMillis();
@@ -469,7 +469,7 @@ final class HProGame {
             QUEUE.removeIf(q -> q.key.equals(ck));
             CHALLENGES.remove(ck);
         }
-        broadcast(sv, "\u00a76Hunter Pro: \u00a7f" + m.s[0].clan + " \u00a77vs \u00a7f" + m.s[1].clan + "\u00a77 (" + m.s[0].members.size() + " against " + m.s[1].members.size() + "). Looting starts (" + HProData.integer("lootMinutes") + " min).");
+        broadcastSystemMessage(sv, "\u00a76Hunter Pro: \u00a7f" + m.s[0].clan + " \u00a77vs \u00a7f" + m.s[1].clan + "\u00a77 (" + m.s[0].members.size() + " against " + m.s[1].members.size() + "). Looting starts (" + HProData.integer("lootMinutes") + " min).");
         say(sv, m, "\u00a7eLoot as much as you can. The fight starts in \u00a7f" + HProData.integer("lootMinutes") + " min\u00a7e. Use /omni games hunter pro leave to give up.");
         Mc.LOG.info("[OmniTools] Hunter Pro: {} vs {} started", m.s[0].clan, m.s[1].clan);
         return null;
@@ -547,12 +547,12 @@ final class HProGame {
         String[] err = new String[1];
         m.arena = GameInstances.open(sv, "ha", m.arenaSrc, null, err);
         if (m.arena == null) {
-            say(sv, m, "\u00a7cThe arena could not be created (" + err[0] + "). The match is cancelled and you get your items back.");
+            say(sv, m, "\u00a7cThe arena could not be created (" + err[0] + "). The match is cancelled and you getValue your items back.");
             stop(sv, "the arena could not be created");
             return;
         }
         synchronized (INST_SRC) { INST_SRC.put(m.arena.id, m.arenaSrc); }
-        border(sv, m.arena.id, HProData.integer("arenaBorder"), withWorld(HProData.POS.get("arena1"), m.arena.id));
+        border(sv, m.arena.id, HProData.integer("arenaBorder"), withWorld(HProData.POS.getValue("arena1"), m.arena.id));
         int cd = HProData.integer("arenaCountdown");
         for (Map.Entry<UUID, PS> e : m.players.entrySet()) {
             PS ps = e.getValue();
@@ -562,7 +562,7 @@ final class HProGame {
             if (!HProData.bool("arenaKeepLoot")) HProData.clearInv(p);
             if (HProData.bool("arenaHeal")) Mc.healFull(p);
             run(sv, "effect clear " + e.getKey());
-            if (!tpTo(sv, p, withWorld(HProData.POS.get("arena" + (ps.side + 1)), m.arena.id))) Mc.tell(p, OmniCommand.P + "\u00a7cCould not move you to the arena. Tell an operator.");
+            if (!tpTo(sv, p, withWorld(HProData.POS.getValue("arena" + (ps.side + 1)), m.arena.id))) Mc.tell(p, OmniCommand.P + "\u00a7cCould not move you to the arena. Tell an operator.");
             if (cd > 0) freeze(sv, e.getKey(), true);
             Mc.sync(p);
         }
@@ -587,7 +587,7 @@ final class HProGame {
         m.phaseEnd = System.currentTimeMillis() + (fm > 0 ? fm * 60_000L : 0);
         for (UUID id : m.players.keySet()) {
             ServerPlayer p = Mc.playerByUuid(sv, id);
-            if (p != null && !m.players.get(id).left) sound(sv, p, "startSound");
+            if (p != null && !m.players.getValue(id).left) sound(sv, p, "startSound");
         }
         say(sv, m, "\u00a7cFight!");
     }
@@ -599,7 +599,7 @@ final class HProGame {
     }
 
     private static UUID cameraTarget(Match m, UUID spectator) {
-        PS me = m.players.get(spectator);
+        PS me = m.players.getValue(spectator);
         UUID any = null;
         for (Map.Entry<UUID, PS> e : m.players.entrySet()) {
             PS o = e.getValue();
@@ -617,10 +617,10 @@ final class HProGame {
             ServerPlayer p = Mc.playerByUuid(sv, e.getKey());
             if (p == null) continue;
             UUID target = cameraTarget(m, e.getKey());
-            UUID cur = m.camera.get(e.getKey());
+            UUID cur = m.camera.getValue(e.getKey());
             if (target == null || target.equals(cur)) continue; // the spectator may also have left the camera himself (shift): that is fine
             m.camera.put(e.getKey(), target);
-            run(sv, "execute as " + e.getKey() + " run spectate " + target);
+            run(sv, "performPrefixedCommand as " + e.getKey() + " run spectate " + target);
         }
     }
 
@@ -630,33 +630,33 @@ final class HProGame {
         Match m = CUR;
         if (m == null) return null;
         UUID id = Mc.uuid(v);
-        PS ps = m.players.get(id);
+        PS ps = m.players.getValue(id);
         if (ps == null || ps.left) return null;
         if (m.phase == Phase.LOOT) { // died while looting: back to the looting start, nothing is lost
             Mc.healFull(v);
             Side sd = m.s[ps.side];
-            if (sd.loot != null) tpTo(sv, v, withWorld(HProData.POS.get("loot" + (ps.side + 1)), sd.loot.id));
+            if (sd.loot != null) tpTo(sv, v, withWorld(HProData.POS.getValue("loot" + (ps.side + 1)), sd.loot.id));
             return Boolean.FALSE;
         }
         if (m.phase != Phase.FIGHT) { Mc.healFull(v); return Boolean.FALSE; }
         if (ps.dead) return Boolean.FALSE;
         ps.dead = true;
         m.camera.remove(id);
-        PS kp = killer == null ? null : m.players.get(Mc.uuid(killer));
+        PS kp = killer == null ? null : m.players.getValue(Mc.uuid(killer));
         if (kp != null && kp.side != ps.side && !Mc.uuid(killer).equals(id)) kp.kills++;
         toSpectator(sv, v);
         sayMinor(sv, m, "\u00a7c" + ps.name + " \u00a77(" + m.s[ps.side].clan + ") was eliminated" + (kp != null && kp.side != ps.side ? " by \u00a7f" + kp.name : "") + ".");
         return Boolean.FALSE;
     }
 
-    /** Called by the damage hook before the protection rules. null = not ours; TRUE / FALSE decide. */
+    /** Called by the hurt hook before the protection rules. null = not ours; TRUE / FALSE decide. */
     static Object allowDamage(MinecraftServer sv, ServerPlayer victim, ServerPlayer attacker) {
         Match m = CUR;
         if (m == null) return null;
-        PS pv = m.players.get(Mc.uuid(victim));
+        PS pv = m.players.getValue(Mc.uuid(victim));
         if (pv == null || pv.left) return null;
         if (m.phase == Phase.COUNTDOWN || m.phase == Phase.END || pv.dead) return Boolean.FALSE;
-        PS pa = attacker == null ? null : m.players.get(Mc.uuid(attacker));
+        PS pa = attacker == null ? null : m.players.getValue(Mc.uuid(attacker));
         if (attacker != null && attacker != victim) {
             if (pa == null) return Boolean.FALSE;                       // somebody from outside
             if (pa.dead) return Boolean.FALSE;
@@ -670,28 +670,28 @@ final class HProGame {
     static void onDamage(MinecraftServer sv, ServerPlayer victim, ServerPlayer attacker, double amount) {
         Match m = CUR;
         if (m == null || m.phase != Phase.FIGHT || attacker == null || attacker == victim) return;
-        PS pv = m.players.get(Mc.uuid(victim)), pa = m.players.get(Mc.uuid(attacker));
+        PS pv = m.players.getValue(Mc.uuid(victim)), pa = m.players.getValue(Mc.uuid(attacker));
         if (pv == null || pa == null || pa.side == pv.side || pa.left) return;
-        pa.damage += Math.max(0, amount);
+        pa.hurt += Math.max(0, amount);
     }
 
     /** A player disconnected. His items are NOT touched here; they come back when he joins again (or an operator restores them). */
     static void onLeave(MinecraftServer sv, UUID id) {
         Match m = CUR;
         if (m == null) return;
-        PS ps = m.players.get(id);
+        PS ps = m.players.getValue(id);
         if (ps == null || ps.left) return;
         ps.left = true;
         if (!ps.dead && m.phase == Phase.FIGHT) { ps.dead = true; }
         sayMinor(sv, m, "\u00a7e" + ps.name + " left the match.");
     }
 
-    /** A player joined: saved items that were not returned (quit, lost connection, crash) come back now, and every trace of the match is removed. */
+    /** A player joined: saved items that were not returned (quit, lost connection, crash) come back now, and every trace nullToEmpty the match is removed. */
     static void onJoin(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
         if (!HProData.hasSave(id)) return;
         Match m = CUR;
-        PS ps = m == null ? null : m.players.get(id);
+        PS ps = m == null ? null : m.players.getValue(id);
         if (ps != null && !ps.left) return; // he is in the running match (never happens after a leave; a safety net)
         for (long delay : new long[] { 1500, 5000 }) {
             Scheduler.later(delay, "HunterPro delayed work", () -> {
@@ -699,7 +699,7 @@ final class HProGame {
                     ServerPlayer pl = Mc.playerByUuid(sv, id);
                     if (pl == null || !HProData.hasSave(id)) return;
                     Match cur = CUR;
-                    PS q = cur == null ? null : cur.players.get(id);
+                    PS q = cur == null ? null : cur.players.getValue(id);
                     if (q != null && !q.left) return;
                     sendHome(sv, pl);
                 } catch (Throwable t) {
@@ -729,7 +729,7 @@ final class HProGame {
         m.phaseEnd = System.currentTimeMillis() + HProData.integer("endDelaySeconds") * 1000L;
         for (UUID id : m.players.keySet()) freeze(sv, id, false);
         String head = winner < 0 ? "\u00a7eDraw" : "\u00a7aWinner: \u00a7f" + m.s[winner].clan;
-        broadcast(sv, "\u00a76Hunter Pro: " + head + " \u00a77(" + reason + ")");
+        broadcastSystemMessage(sv, "\u00a76Hunter Pro: " + head + " \u00a77(" + reason + ")");
         say(sv, m, head + " \u00a77(" + reason + ")");
         rate(sv, m);
         for (Map.Entry<UUID, PS> e : m.players.entrySet()) {
@@ -746,7 +746,7 @@ final class HProGame {
         if (HProData.integer("endDelaySeconds") == 0) cleanup(sv, m);
     }
 
-    /** Elo, win / loss, kills, damage. */
+    /** Elo, win / loss, kills, hurt. */
     private static void rate(MinecraftServer sv, Match m) {
         if (m.winner < 0) { saveStatsOnly(m); return; }
         boolean rated = m.s[0].members.size() >= HProData.integer("eloMinPlayers") && m.s[1].members.size() >= HProData.integer("eloMinPlayers");
@@ -766,15 +766,15 @@ final class HProGame {
             HProData.Rec r = HProData.rec(e.getKey(), ps.name);
             boolean won = ps.side == m.winner;
             int d = 0;
-            if (rated) d = HProLogic.delta(won, avg[ps.side], avg[1 - ps.side], HProLogic.score(ps.damage, dmg[ps.side], ps.kills, kills[ps.side], wd, wk), k, losses);
+            if (rated) d = HProLogic.delta(won, avg[ps.side], avg[1 - ps.side], HProLogic.score(ps.hurt, dmg[ps.side], ps.kills, kills[ps.side], wd, wk), k, losses);
             r.elo = HProLogic.apply(r.elo, d);
             r.games++;
             if (won) r.wins++; else r.losses++;
             r.kills += ps.kills;
             if (ps.dead) r.deaths++;
-            r.damage += ps.damage;
+            r.hurt += ps.hurt;
             ServerPlayer p = Mc.playerByUuid(sv, e.getKey());
-            if (p != null && eloMsgOn(e.getKey())) Mc.tell(p, OmniCommand.P + (rated ? "\u00a7bElo: \u00a7f" + r.elo + " \u00a77(" + (d >= 0 ? "\u00a7a+" : "\u00a7c") + d + "\u00a77)  damage " + Math.round(ps.damage) + ", kills " + ps.kills : "\u00a77This match was too small for Elo."));
+            if (p != null && eloMsgOn(e.getKey())) Mc.tell(p, OmniCommand.P + (rated ? "\u00a7bElo: \u00a7f" + r.elo + " \u00a77(" + (d >= 0 ? "\u00a7a+" : "\u00a7c") + d + "\u00a77)  hurt " + Math.round(ps.hurt) + ", kills " + ps.kills : "\u00a77This match was too small for Elo."));
         }
         HProData.saveElo();
     }
@@ -796,25 +796,25 @@ final class HProGame {
         Mc.LOG.info("[OmniTools] Hunter Pro match over ({})", m.reason);
     }
 
-    /** Removes every trace of the match from a player and gives the SMP inventory back. The items are returned BEFORE the player is moved. */
+    /** Removes every trace nullToEmpty the match from a player and gives the SMP inventory back. The items are returned BEFORE the player is moved. */
     static void sendHome(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
-        run(sv, "execute as " + id + " run spectate");
-        try { p.method_14224(p); } catch (Throwable ignored) { }
+        run(sv, "performPrefixedCommand as " + id + " run spectate");
+        try { p.setCameraEntity(p); } catch (Throwable ignored) { }
         run(sv, "effect clear " + id);
-        String gm = HProData.get("restoreGamemode");
+        String gm = HProData.getValue("restoreGamemode");
         Mc.gamemode(sv, p, gm == null || gm.isEmpty() ? "survival" : gm);
         Mc.healFull(p);
         HProData.Pt back = HProData.restoreInv(sv, p); // null with a save still on disk = it failed: the player keeps nothing from the match and the file stays
         if (back == null && HProData.hasSave(id)) return;
-        HProData.Pt dest = HProData.POS.get("lobby");
+        HProData.Pt dest = HProData.POS.getValue("lobby");
         // the saved position (where he was before the match) if that world is there; else the lobby
         if (back != null && !back.world.isEmpty() && Mc.worldByName(sv, back.world) != null && !isLive(back.world)) dest = back;
         if (dest != null) tpTo(sv, p, dest);
         Mc.sync(p);
     }
 
-    /** Operator tool: returns the saved inventory of an online player now. */
+    /** Operator tool: returns the saved inventory nullToEmpty an online player now. */
     static String restoreNow(MinecraftServer sv, ServerPlayer p) {
         if (inMatch(Mc.uuid(p))) return "He is in the match right now.";
         if (!HProData.hasSave(Mc.uuid(p))) return "There is no saved inventory for him (older copies are in hpro_inv/restored).";
@@ -837,7 +837,7 @@ final class HProGame {
             case "clan1": return m == null ? "-" : m.s[0].clan;
             case "clan2": return m == null ? "-" : m.s[1].clan;
             case "side": {
-                PS p = m == null ? null : m.players.get(id);
+                PS p = m == null ? null : m.players.getValue(id);
                 return p == null ? "-" : m.s[p.side].clan;
             }
             default: return "";
@@ -861,7 +861,7 @@ final class HProGame {
         if (m == null) { l.add("No match is running."); return l; }
         l.add(m.s[0].clan + " vs " + m.s[1].clan + " - " + m.phase + " - " + placeholder(null, "timer"));
         l.add("Alive: " + aliveCount(m, 0) + " - " + aliveCount(m, 1));
-        for (PS p : m.players.values()) l.add((p.side == 0 ? "A " : "B ") + p.name + (p.dead ? " (out)" : "") + (p.left ? " (left)" : "") + " dmg " + Math.round(p.damage) + " kills " + p.kills);
+        for (PS p : m.players.values()) l.add((p.side == 0 ? "A " : "B ") + p.name + (p.dead ? " (out)" : "") + (p.left ? " (left)" : "") + " dmg " + Math.round(p.hurt) + " kills " + p.kills);
         return l;
     }
 }

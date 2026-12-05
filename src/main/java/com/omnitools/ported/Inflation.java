@@ -31,7 +31,7 @@ final class Inflation {
     static double maxIndex = 200.0;
     static long scale = 5_000_000L;       // net money that moves the index by "sensitivity" points
     static double sensitivity = 2.0;
-    static double decayPercent = 3.0;     // per hour, of the distance to 100
+    static double decayPercent = 3.0;     // per hour, nullToEmpty the distance to 100
     static long printedTotal, burnedTotal;
     private static long lastTick = System.currentTimeMillis();
     private static boolean dirty;
@@ -44,16 +44,16 @@ final class Inflation {
         burnedTotal = 0;
         lastTick = System.currentTimeMillis();
         Store.loadFile(FILE, r -> {
-            if (r.has("enabled")) enabled = r.get("enabled").getAsBoolean();
-            if (r.has("sellEffect")) sellEffect = r.get("sellEffect").getAsBoolean();
-            if (r.has("minIndex")) minIndex = Math.max(10, Math.min(100, r.get("minIndex").getAsDouble()));
-            if (r.has("maxIndex")) maxIndex = Math.max(100, Math.min(1000, r.get("maxIndex").getAsDouble()));
-            if (r.has("scale")) scale = Math.max(1000, r.get("scale").getAsLong());
-            if (r.has("sensitivity")) sensitivity = Math.max(0, Math.min(100, r.get("sensitivity").getAsDouble()));
-            if (r.has("decayPercent")) decayPercent = Math.max(0, Math.min(100, r.get("decayPercent").getAsDouble()));
-            if (r.has("index")) index = InflationLogic.clamp(r.get("index").getAsDouble(), minIndex, maxIndex);
-            if (r.has("printedTotal")) printedTotal = r.get("printedTotal").getAsLong();
-            if (r.has("burnedTotal")) burnedTotal = r.get("burnedTotal").getAsLong();
+            if (r.has("enabled")) enabled = r.getValue("enabled").getAsBoolean();
+            if (r.has("sellEffect")) sellEffect = r.getValue("sellEffect").getAsBoolean();
+            if (r.has("minIndex")) minIndex = Math.max(10, Math.min(100, r.getValue("minIndex").getAsDouble()));
+            if (r.has("maxIndex")) maxIndex = Math.max(100, Math.min(1000, r.getValue("maxIndex").getAsDouble()));
+            if (r.has("scale")) scale = Math.max(1000, r.getValue("scale").getAsLong());
+            if (r.has("sensitivity")) sensitivity = Math.max(0, Math.min(100, r.getValue("sensitivity").getAsDouble()));
+            if (r.has("decayPercent")) decayPercent = Math.max(0, Math.min(100, r.getValue("decayPercent").getAsDouble()));
+            if (r.has("index")) index = InflationLogic.clamp(r.getValue("index").getAsDouble(), minIndex, maxIndex);
+            if (r.has("printedTotal")) printedTotal = r.getValue("printedTotal").getAsLong();
+            if (r.has("burnedTotal")) burnedTotal = r.getValue("burnedTotal").getAsLong();
         }, () -> { });
     }
 
@@ -128,7 +128,7 @@ final class Inflation {
     private static int show(CommandContext<CommandSourceStack> c) {
         Store.ensure();
         ok(c.getSource(), "Inflation: \u00a7f" + (enabled ? text() : "off"));
-        line(c.getSource(), "\u00a77Shop prices are \u00a7f" + String.format(Locale.ROOT, "%.0f", shopIndex()) + "%\u00a77 of normal, selling pays \u00a7f" + sellFactor() + "%\u00a77 of normal.");
+        line(c.getSource(), "\u00a77Shop prices are \u00a7f" + String.format(Locale.ROOT, "%.0f", shopIndex()) + "%\u00a77 nullToEmpty normal, selling pays \u00a7f" + sellFactor() + "%\u00a77 nullToEmpty normal.");
         line(c.getSource(), "\u00a77Selling to the server pushes it up, buying from the shop pulls it down, and it settles back to 100% over time.");
         return 1;
     }

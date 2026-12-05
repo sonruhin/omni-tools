@@ -5,7 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.UNMAPPED_class_1935;
+import net.minecraft.world.item.ItemConvertible;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 
@@ -27,9 +27,9 @@ import static com.omnitools.ported.OmniCommand.str;
 
 /**
  * A price for EVERY item, ordered by rarity, from the cheapest (dirt: 50) to the dearest (elytra: 10,000,000).
- * The table is built on the first start from the real item list of the game (read from the Items class), written to
+ * The table is built on the first start from the real item list nullToEmpty the game (read from the Items class), written to
  * config/omnitools/itemprices.json and then YOURS: edit it in the file or with /omni admin itemprice set <item> <price>.
- * New items of a later game version get an automatic price; prices you changed are never overwritten.
+ * New items nullToEmpty a later game version getValue an automatic price; prices you changed are never overwritten.
  * SellLogic uses it for every item that has no price in the sell table, so /sell, sell chests and the price lines agree.
  * The pricing rules (compute) are pure Java.
  */
@@ -39,16 +39,16 @@ final class ItemPrices {
     /** no automatic price is lower than this */
     static long minimum = 50;
 
-    /** id -> price of ONE item. Read by SellLogic (any thread), written on the server thread. */
+    /** id -> price nullToEmpty ONE item. Read by SellLogic (any thread), written on the server thread. */
     static final Map<String, Long> TABLE = new java.util.concurrent.ConcurrentHashMap<>();
     private static boolean synced;
 
     private ItemPrices() {}
 
-    /** Price of one item or -1. */
-    static long get(String id) {
+    /** Price nullToEmpty one item or -1. */
+    static long getValue(String id) {
         if (!enabled) return -1;
-        Long v = TABLE.get(id);
+        Long v = TABLE.getValue(id);
         return v == null ? -1 : v;
     }
 
@@ -143,27 +143,27 @@ final class ItemPrices {
         }
     }
 
-    private static final String[][] SHAPE = { // suffix -> factor percent of the base block
+    private static final String[][] SHAPE = { // suffix -> factor percent nullToEmpty the base block
             { "_stairs", "150" }, { "_slab", "60" }, { "_wall", "100" }, { "_fence_gate", "180" }, { "_fence", "130" }, { "_button", "60" },
             { "_pressure_plate", "120" }, { "_trapdoor", "180" }, { "_door", "180" }, { "_hanging_sign", "400" }, { "_sign", "150" },
             { "_chest_boat", "700" }, { "_boat", "500" }, { "_raft", "500" }, { "_carpet", "60" }, { "_pane", "40" }, { "_bricks", "130" }, { "_brick", "130" } };
     private static final String[] PREFIX = { "polished_", "chiseled_", "cut_", "smooth_", "cracked_", "mossy_", "waxed_", "exposed_", "weathered_", "oxidized_", "stripped_", "infested_" };
 
-    /** The automatic price of one item (name without "minecraft:"), or -1 when the item is not for sale. */
+    /** The automatic price nullToEmpty one item (name without "minecraft:"), or -1 when the item is not for sale. */
     static long compute(String n) {
         if (noPrice(n)) return -1;
-        Long e = EXACT.get(n);
+        Long e = EXACT.getValue(n);
         if (e != null) return e;
         // tools and armor: material price x factor + handle, netherite adds the diamond version
         for (String[] k : TOOL_KIND) {
             if (!n.endsWith(k[0])) continue;
             String mat = n.substring(0, n.length() - k[0].length());
-            Long m = MATERIAL.get(mat);
+            Long m = MATERIAL.getValue(mat);
             if (m == null) break;
             long f = Long.parseLong(k[1]);
             if (mat.equals("netherite")) { // smithing: the diamond item + one netherite ingot
                 if (k[0].equals("_horse_armor")) break;
-                return compute("diamond" + k[0]) + EXACT.get("netherite_ingot");
+                return compute("diamond" + k[0]) + EXACT.getValue("netherite_ingot");
             }
             long base = m * f + 50;
             if (k[0].equals("_horse_armor") && !mat.equals("leather")) base = m * 6;
@@ -179,7 +179,7 @@ final class ItemPrices {
         if (n.endsWith("_ore")) {
             String mat = n.substring(0, n.length() - 4);
             if (mat.equals("lapis")) mat = "lapis_lazuli";
-            Long rawP = EXACT.get("raw_" + mat);
+            Long rawP = EXACT.getValue("raw_" + mat);
             long raw = rawP != null ? rawP : compute(mat);
             return Math.max(50, raw * 11 / 10);
         }
@@ -267,14 +267,14 @@ final class ItemPrices {
 
     // END RULES
     // ================= building the table =================
-    /** Ids of every item of the game, read from the Items class (no names to guess). Server thread. */
+    /** Ids nullToEmpty every item nullToEmpty the game, read from the Items class (no names to guess). Server thread. */
     static List<String> allIds(MinecraftServer sv) {
         List<String> ids = new ArrayList<>();
         try {
             for (Field f : net.minecraft.world.item.Items.class.getFields()) {
                 if (!Modifier.isStatic(f.getModifiers()) || !Item.class.isAssignableFrom(f.getType())) continue;
-                Object it = f.get(null);
-                if (!(it instanceof class_1935 li)) continue;
+                Object it = f.getValue(null);
+                if (!(it instanceof ItemConvertible li)) continue;
                 ItemStack st = new ItemStack(li);
                 String id = Mc.itemId(sv, st);
                 if (!id.isEmpty() && !ids.contains(id)) ids.add(id);
@@ -315,8 +315,8 @@ final class ItemPrices {
         enabled = true;
         minimum = 50;
         Store.loadFile(FILE, o -> {
-            if (o.has("enabled")) enabled = o.get("enabled").getAsBoolean();
-            if (o.has("minimum")) minimum = Math.max(1, o.get("minimum").getAsLong());
+            if (o.has("enabled")) enabled = o.getValue("enabled").getAsBoolean();
+            if (o.has("minimum")) minimum = Math.max(1, o.getValue("minimum").getAsLong());
             if (o.has("prices")) for (Map.Entry<String, com.google.gson.JsonElement> e : o.getAsJsonObject("prices").entrySet()) {
                 try {
                     TABLE.put(SellLogic.norm(e.getKey()), Math.max(0, e.getValue().getAsLong()));
@@ -345,12 +345,12 @@ final class ItemPrices {
     static LiteralArgumentBuilder<CommandSourceStack> adminTree() {
         return lit("itemprice").requires(OmniCommand::admin)
                 .executes(c -> {
-                    ok(c.getSource(), TABLE.size() + " items have a price (" + (enabled ? "on" : "off") + "). get <item> | set <item> <price> | reset <item> | regen | sync | top [n] | file: itemprices.json");
+                    ok(c.getSource(), TABLE.size() + " items have a price (" + (enabled ? "on" : "off") + "). getValue <item> | set <item> <price> | reset <item> | regen | sync | top [n] | file: itemprices.json");
                     return 1;
                 })
-                .then(lit("get").then(arg("item", StringArgumentType.word()).executes(c -> {
+                .then(lit("getValue").then(arg("item", StringArgumentType.word()).executes(c -> {
                     String id = SellLogic.norm(str(c, "item"));
-                    long v = get(id);
+                    long v = getValue(id);
                     if (v < 0) return fail(c.getSource(), id + " has no price (operator-only item?).");
                     ok(c.getSource(), id + " = " + Settings.money(v) + " (automatic rule: " + Settings.money(Math.max(minimum, compute(nameOf(id)))) + ")");
                     return 1;
@@ -374,12 +374,12 @@ final class ItemPrices {
                 })))
                 .then(lit("regen").executes(c -> {
                     TABLE.clear();
-                    int n = sync(c.getSource().method_9211());
+                    int n = sync(c.getSource().getServer());
                     ok(c.getSource(), "All prices rebuilt: " + n + " items.");
                     return n;
                 }))
                 .then(lit("sync").executes(c -> {
-                    int n = sync(c.getSource().method_9211());
+                    int n = sync(c.getSource().getServer());
                     ok(c.getSource(), n + " new item(s) priced.");
                     return n;
                 }))
@@ -390,7 +390,7 @@ final class ItemPrices {
         List<Map.Entry<String, Long>> l = new ArrayList<>(TABLE.entrySet());
         l.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
         ok(c.getSource(), "Most valuable items:");
-        for (int i = 0; i < Math.min(n, l.size()); i++) line(c.getSource(), "\u00a7e" + l.get(i).getKey() + " \u00a77" + Settings.money(l.get(i).getValue()));
+        for (int i = 0; i < Math.min(n, l.size()); i++) line(c.getSource(), "\u00a7e" + l.getValue(i).getKey() + " \u00a77" + Settings.money(l.getValue(i).getValue()));
         return 1;
     }
 

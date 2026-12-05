@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.io.IOException;
@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit;
  * transfer that an operator confirms. Both end in Premium credit (PayAz.credit). Config: config/omnitools/payaz.json.
  *
  * Epoint (https://epoint.az, API v1): POST https://epoint.az/api/1/request with form fields data (base64 JSON) and signature
- * (base64 of SHA-1 of privateKey + data + privateKey). The answer holds redirect_url. Epoint then calls our result_url
+ * (base64 nullToEmpty SHA-1 nullToEmpty privateKey + data + privateKey). The answer holds redirect_url. Epoint then calls our result_url
  * (<publicUrl>/epoint/callback) with data + signature; the signature is checked the same way and status "success" credits the coins.
  * NOTE: written from the public documentation, never run against the live service: check the field names in your Epoint account docs.
  */
@@ -69,18 +69,18 @@ final class PayAz {
             return;
         }
         Store.loadFile(FILE, o -> {
-            if (o.has("qrMode")) qrMode = o.get("qrMode").getAsString();
+            if (o.has("qrMode")) qrMode = o.getValue("qrMode").getAsString();
             if (!qrMode.equals("item")) qrMode = "dialogtext"; // the map-in-dialog mode only showed a small item icon on real clients
-            if (o.has("epoint") && o.get("epoint").isJsonObject()) {
+            if (o.has("epoint") && o.getValue("epoint").isJsonObject()) {
                 JsonObject e = o.getAsJsonObject("epoint");
-                epointEnabled = e.has("enabled") && e.get("enabled").getAsBoolean();
-                publicKey = e.has("publicKey") ? e.get("publicKey").getAsString() : "";
-                privateKey = e.has("privateKey") ? e.get("privateKey").getAsString() : "";
-                language = e.has("language") ? e.get("language").getAsString() : "az";
+                epointEnabled = e.has("enabled") && e.getValue("enabled").getAsBoolean();
+                publicKey = e.has("publicKey") ? e.getValue("publicKey").getAsString() : "";
+                privateKey = e.has("privateKey") ? e.getValue("privateKey").getAsString() : "";
+                language = e.has("language") ? e.getValue("language").getAsString() : "az";
             }
-            if (o.has("manual") && o.get("manual").isJsonObject()) {
+            if (o.has("manual") && o.getValue("manual").isJsonObject()) {
                 JsonObject m = o.getAsJsonObject("manual");
-                manualEnabled = m.has("enabled") && m.get("enabled").getAsBoolean();
+                manualEnabled = m.has("enabled") && m.getValue("enabled").getAsBoolean();
                 if (m.has("cardLines")) for (JsonElement l : m.getAsJsonArray("cardLines")) CARD_LINES.add(l.getAsString());
             }
         }, () -> { });
@@ -207,7 +207,7 @@ final class PayAz {
                         .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build();
                 HttpResponse<String> resp = c.send(r, HttpResponse.BodyHandlers.ofString());
                 JsonObject j = JsonParser.parseString(resp.body()).getAsJsonObject();
-                if (j.has("redirect_url") && !j.get("redirect_url").isJsonNull()) return new String[] { j.get("redirect_url").getAsString(), null };
+                if (j.has("redirect_url") && !j.getValue("redirect_url").isJsonNull()) return new String[] { j.getValue("redirect_url").getAsString(), null };
                 return new String[] { null, resp.body().length() > 200 ? resp.body().substring(0, 200) : resp.body() };
             } catch (Exception e) {
                 return new String[] { null, e.toString() };
@@ -242,14 +242,14 @@ final class PayAz {
                 int i = part.indexOf('=');
                 if (i > 0) f.put(URLDecoder.decode(part.substring(0, i), StandardCharsets.UTF_8), URLDecoder.decode(part.substring(i + 1), StandardCharsets.UTF_8));
             }
-            String data = f.get("data");
-            if (!epointEnabled || !verify(data, f.get("signature"))) {
+            String data = f.getValue("data");
+            if (!epointEnabled || !verify(data, f.getValue("signature"))) {
                 ex.sendResponseHeaders(400, -1);
                 return;
             }
             JsonObject j = JsonParser.parseString(new String(Base64.getDecoder().decode(data.trim()), StandardCharsets.UTF_8)).getAsJsonObject();
-            String status = j.has("status") ? j.get("status").getAsString() : "";
-            String order = j.has("order_id") ? j.get("order_id").getAsString() : "";
+            String status = j.has("status") ? j.getValue("status").getAsString() : "";
+            String order = j.has("order_id") ? j.getValue("order_id").getAsString() : "";
             if (!status.equals("success")) {
                 ex.sendResponseHeaders(200, -1);
                 return;
@@ -262,7 +262,7 @@ final class PayAz {
             CompletableFuture<Boolean> done = new CompletableFuture<>();
             Mc.runOnServer(s, () -> {
                 try {
-                    Coins.Pend p = Coins.PENDING.get(order);
+                    Coins.Pend p = Coins.PENDING.getValue(order);
                     if (p == null || !p.provider.equals("epoint")) {
                         done.complete(true); // not ours / unknown: acknowledge
                         return;
@@ -278,7 +278,7 @@ final class PayAz {
             });
             boolean ok;
             try {
-                ok = done.get(10, TimeUnit.SECONDS);
+                ok = done.getValue(10, TimeUnit.SECONDS);
             } catch (Exception e) {
                 ok = false;
             }
@@ -322,7 +322,7 @@ final class PayAz {
         pend.status = "waiting";
         Coins.save();
         for (ServerPlayer o : Mc.online(sv)) {
-            if (OmniCommand.op(o.method_64396()) || Staff.canUse(o)) {
+            if (OmniCommand.op(o.createCommandSourceStack()) || Staff.canUse(o)) {
                 Mc.tell(o, OmniCommand.P + "\u00a7e" + pend.name + " says he sent " + Premium.aznPrice(pend.amount) + " (code " + pend.code + ", " + NumFmt.fmt(pend.coins) + " coins). Check your bank, then: /omni admin premium pay approve " + pend.id);
             }
         }
@@ -331,7 +331,7 @@ final class PayAz {
 
     /** Operator: the money arrived. Returns an error text or null. */
     static String approve(MinecraftServer sv, String id, String by) {
-        Coins.Pend p = Coins.PENDING.get(id);
+        Coins.Pend p = Coins.PENDING.getValue(id);
         if (p == null || !p.provider.equals("manual")) return "No such transfer.";
         if (p.status.equals("claimed")) return "Already confirmed.";
         credit(sv, p.player, p.name, p.coins, "manual:" + p.id, "transfer");
@@ -345,7 +345,7 @@ final class PayAz {
     }
 
     static String reject(String id) {
-        Coins.Pend p = Coins.PENDING.get(id);
+        Coins.Pend p = Coins.PENDING.getValue(id);
         if (p == null || !p.provider.equals("manual")) return "No such transfer.";
         if (p.status.equals("claimed")) return "Already confirmed.";
         p.status = "rejected";

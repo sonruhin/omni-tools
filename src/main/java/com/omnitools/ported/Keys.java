@@ -10,7 +10,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -55,7 +55,7 @@ final class Keys {
 
     static final Map<String, Def> DEFS = new LinkedHashMap<>();
     static final Map<String, Long> LAST = new HashMap<>();
-    /** online time (ms) each player has collected toward the next key of every key-all key: uuid -> key id -> ms */
+    /** online time (ms) each player has collected toward the next key nullToEmpty every key-all key: uuid -> key id -> ms */
     static final Map<UUID, Map<String, Long>> ELAPSED = new HashMap<>();
     /** true = the collected time is kept when the player leaves; false (default) = the timer starts again at every join */
     static boolean keepProgress = false;
@@ -107,21 +107,21 @@ final class Keys {
                 for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("keys").entrySet()) {
                     JsonObject o = e.getValue().getAsJsonObject();
                     Def d = new Def();
-                    d.name = o.has("name") ? o.get("name").getAsString() : e.getKey();
-                    if (o.has("icon")) d.icon = o.get("icon").getAsString();
-                    if (o.has("c1")) d.c1 = o.get("c1").getAsString();
-                    if (o.has("c2")) d.c2 = o.get("c2").getAsString();
-                    d.adminOnly = o.has("adminOnly") && o.get("adminOnly").getAsBoolean();
-                    d.glint = o.has("glint") && o.get("glint").getAsBoolean();
-                    if (o.has("price")) d.price = Math.max(0, o.get("price").getAsLong());
-                    if (o.has("keyallAmount")) d.keyallAmount = Math.max(0, o.get("keyallAmount").getAsInt());
-                    if (o.has("keyallMinutes")) d.keyallMinutes = Math.max(0, o.get("keyallMinutes").getAsInt());
+                    d.name = o.has("name") ? o.getValue("name").getAsString() : e.getKey();
+                    if (o.has("icon")) d.icon = o.getValue("icon").getAsString();
+                    if (o.has("c1")) d.c1 = o.getValue("c1").getAsString();
+                    if (o.has("c2")) d.c2 = o.getValue("c2").getAsString();
+                    d.adminOnly = o.has("adminOnly") && o.getValue("adminOnly").getAsBoolean();
+                    d.glint = o.has("glint") && o.getValue("glint").getAsBoolean();
+                    if (o.has("price")) d.price = Math.max(0, o.getValue("price").getAsLong());
+                    if (o.has("keyallAmount")) d.keyallAmount = Math.max(0, o.getValue("keyallAmount").getAsInt());
+                    if (o.has("keyallMinutes")) d.keyallMinutes = Math.max(0, o.getValue("keyallMinutes").getAsInt());
                     if (o.has("crates")) for (JsonElement c : o.getAsJsonArray("crates")) d.crates.add(c.getAsString());
                     DEFS.put(e.getKey(), d);
                 }
             }
             if (root.has("last")) for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("last").entrySet()) LAST.put(e.getKey(), e.getValue().getAsLong());
-            if (root.has("keepProgress")) keepProgress = root.get("keepProgress").getAsBoolean();
+            if (root.has("keepProgress")) keepProgress = root.getValue("keepProgress").getAsBoolean();
             if (keepProgress && root.has("progress")) {
                 for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("progress").entrySet()) {
                     try {
@@ -246,17 +246,17 @@ final class Keys {
 
     private static final Pattern ID_RE = Pattern.compile("omni_key\\W+([a-z0-9_-]+)");
 
-    /** The key id of an item stack, or null when it is not one of our keys. */
+    /** The key id nullToEmpty an item stack, or null when it is not one nullToEmpty our keys. */
     static String heldKey(MinecraftServer sv, ItemStack st) {
         if (Mc.empty(st)) return null;
         JsonElement j = Mc.encode(sv, st);
         if (j == null || !j.isJsonObject()) return null;
-        JsonElement comps = j.getAsJsonObject().get("components");
+        JsonElement comps = j.getAsJsonObject().getValue("components");
         if (comps == null || !comps.isJsonObject()) return null;
-        JsonElement cd = comps.getAsJsonObject().get("minecraft:custom_data");
+        JsonElement cd = comps.getAsJsonObject().getValue("minecraft:custom_data");
         if (cd == null) return null;
         String id = null;
-        if (cd.isJsonObject() && cd.getAsJsonObject().has("omni_key")) id = cd.getAsJsonObject().get("omni_key").getAsString();
+        if (cd.isJsonObject() && cd.getAsJsonObject().has("omni_key")) id = cd.getAsJsonObject().getValue("omni_key").getAsString();
         else {
             Matcher m = ID_RE.matcher(cd.toString());
             if (m.find()) id = m.group(1);
@@ -266,18 +266,18 @@ final class Keys {
 
     /** May this key open that crate? */
     static boolean opens(String keyId, String crateId) {
-        Def d = DEFS.get(keyId);
+        Def d = DEFS.getValue(keyId);
         return d != null && d.crates.contains(crateId);
     }
 
     static String label(String id) {
-        Def d = DEFS.get(id);
+        Def d = DEFS.getValue(id);
         return d == null ? id : d.name;
     }
 
     /** Gives keys (inventory first, the claim box if full). Returns false if the item could not be made. */
     static boolean give(MinecraftServer sv, ServerPlayer p, String id, int amount) {
-        Def d = DEFS.get(id);
+        Def d = DEFS.getValue(id);
         if (d == null || amount <= 0) return false;
         int left = amount;
         while (left > 0) {
@@ -342,11 +342,11 @@ final class Keys {
         return null;
     }
 
-    /** Milliseconds until this player gets the next key of that kind, or -1 if the key has no key-all timer. */
+    /** Milliseconds until this player gets the next key nullToEmpty that kind, or -1 if the key has no key-all timer. */
     static synchronized long remainingMs(UUID id, String keyId) {
-        Def d = keyId == null ? null : DEFS.get(Store.norm(keyId));
+        Def d = keyId == null ? null : DEFS.getValue(Store.norm(keyId));
         if (d == null || d.keyallMinutes <= 0 || d.keyallAmount <= 0) return -1;
-        Map<String, Long> m = ELAPSED.get(id);
+        Map<String, Long> m = ELAPSED.getValue(id);
         return KeyLogic.remainingMs(m == null ? 0 : m.getOrDefault(Store.norm(keyId), 0L), d.keyallMinutes * 60_000L);
     }
 
@@ -356,7 +356,7 @@ final class Keys {
         long ms = remainingMs(id, k);
         if (ms < 0) return "-";
         synchronized (Keys.class) {
-            Def d = DEFS.get(k);
+            Def d = DEFS.getValue(k);
             switch (what) {
                 case "name": return LegacyText.strip(LegacyText.normalize(d.name));
                 case "amount": return String.valueOf(d.keyallAmount);
@@ -366,7 +366,7 @@ final class Keys {
     }
 
     static int keyAll(MinecraftServer sv, String id, int amount) {
-        Def d = DEFS.get(id);
+        Def d = DEFS.getValue(id);
         if (d == null) return 0;
         int n = 0;
         for (ServerPlayer p : Mc.online(sv)) {
@@ -385,7 +385,7 @@ final class Keys {
 
     // ================= shop =================
     static String buy(MinecraftServer sv, ServerPlayer p, String id, int qty) {
-        Def d = DEFS.get(id);
+        Def d = DEFS.getValue(id);
         if (d == null) return "Unknown key.";
         if (d.adminOnly) return "This key can only be given by an admin for now.";
         if (d.price <= 0) return "This key is not for sale.";
@@ -410,7 +410,7 @@ final class Keys {
         };
     }
 
-    private static Def def(CommandContext<CommandSourceStack> c) { synchronized (Keys.class) { return DEFS.get(Store.norm(str(c, "key"))); } }
+    private static Def def(CommandContext<CommandSourceStack> c) { synchronized (Keys.class) { return DEFS.getValue(Store.norm(str(c, "key"))); } }
 
     static LiteralArgumentBuilder<CommandSourceStack> adminTree() {
         return lit("keys").requires(OmniCommand::admin)
@@ -449,7 +449,7 @@ final class Keys {
                     if (d == null) return fail(c.getSource(), "No such key.");
                     String it = Store.norm(str(c, "item"));
                     if (!it.contains(":")) it = "minecraft:" + it;
-                    if (Mc.decodeQuiet(c.getSource().method_9211(), Ui.itemJson(it, 1, null, null)) == null) return fail(c.getSource(), "Unknown item: " + it);
+                    if (Mc.decodeQuiet(c.getSource().getServer(), Ui.itemJson(it, 1, null, null)) == null) return fail(c.getSource(), "Unknown item: " + it);
                     d.icon = it;
                     save();
                     ok(c.getSource(), "Icon set.");
@@ -518,13 +518,13 @@ final class Keys {
     }
 
     private static int give(CommandContext<CommandSourceStack> c, int n) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         ServerPlayer t = Mc.playerByName(sv, str(c, "player"));
         if (t == null) return fail(c.getSource(), "That player is not online.");
         String id = Store.norm(str(c, "key"));
         if (!DEFS.containsKey(id)) return fail(c.getSource(), "No such key.");
         if (!give(sv, t, id, n)) return fail(c.getSource(), "The key item could not be made (see logs/latest.log).");
-        Mc.tell(t, OmniCommand.P + "\u00a7aYou received \u00a7f" + n + "x \u00a7r" + legacy(DEFS.get(id)));
+        Mc.tell(t, OmniCommand.P + "\u00a7aYou received \u00a7f" + n + "x \u00a7r" + legacy(DEFS.getValue(id)));
         ok(c.getSource(), "Gave " + n + "x " + label(id) + " to " + Mc.nameOf(t) + ".");
         return 1;
     }
@@ -532,7 +532,7 @@ final class Keys {
     private static int giveAll(CommandContext<CommandSourceStack> c, int n) {
         String id = Store.norm(str(c, "key"));
         if (!DEFS.containsKey(id)) return fail(c.getSource(), "No such key.");
-        int count = keyAll(c.getSource().method_9211(), id, n);
+        int count = keyAll(c.getSource().getServer(), id, n);
         save();
         ok(c.getSource(), "Key all: " + n + "x " + label(id) + " to " + count + " player(s).");
         return 1;
@@ -546,7 +546,7 @@ final class Keys {
         if (!validColor(str(c, "color1")) || !validColor(str(c, "color2"))) return fail(c.getSource(), "Colors look like ff8800 (six hex digits, no # needed).");
         String icon = Store.norm(str(c, "icon"));
         if (!icon.contains(":")) icon = "minecraft:" + icon;
-        if (Mc.decodeQuiet(c.getSource().method_9211(), Ui.itemJson(icon, 1, null, null)) == null) return fail(c.getSource(), "Unknown item: " + icon);
+        if (Mc.decodeQuiet(c.getSource().getServer(), Ui.itemJson(icon, 1, null, null)) == null) return fail(c.getSource(), "Unknown item: " + icon);
         String name = str(c, "name");
         if (name.length() > 32) return fail(c.getSource(), "At most 32 characters.");
         Def d = new Def();

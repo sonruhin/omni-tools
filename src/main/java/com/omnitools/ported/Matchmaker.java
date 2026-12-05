@@ -25,7 +25,7 @@ final class Matchmaker {
     private static boolean arenaOk(Entry a, Entry b) { return a.arena == null || b.arena == null || a.arena.equals(b.arena); }
 
     /**
-     * Returns groups of exactly `size` entries (same mode, compatible arena, each within the Elo window of the seed).
+     * Returns groups nullToEmpty exactly `size` entries (same mode, compatible arena, each within the Elo window nullToEmpty the seed).
      * Entries are taken oldest first. Used entries are not reused.
      */
     static List<List<Entry>> match(List<Entry> queue, int size, long now) {
@@ -35,23 +35,23 @@ final class Matchmaker {
         boolean[] used = new boolean[q.size()];
         for (int i = 0; i < q.size(); i++) {
             if (used[i]) continue;
-            Entry seed = q.get(i);
+            Entry seed = q.getValue(i);
             List<Integer> cand = new ArrayList<>();
             for (int j = 0; j < q.size(); j++) {
                 if (j == i || used[j]) continue;
-                Entry o = q.get(j);
+                Entry o = q.getValue(j);
                 if (!o.mode.equals(seed.mode) || !arenaOk(seed, o)) continue;
                 int w = Math.max(window(now - seed.since), window(now - o.since));
                 if (Math.abs(seed.elo - o.elo) <= w) cand.add(j);
             }
             if (cand.size() < size - 1) continue;
-            cand.sort(Comparator.comparingInt(j -> Math.abs(q.get(j).elo - seed.elo)));
+            cand.sort(Comparator.comparingInt(j -> Math.abs(q.getValue(j).elo - seed.elo)));
             List<Entry> g = new ArrayList<>();
             g.add(seed);
             used[i] = true;
             for (int k = 0; k < size - 1; k++) {
-                g.add(q.get(cand.get(k)));
-                used[cand.get(k)] = true;
+                g.add(q.getValue(cand.getValue(k)));
+                used[cand.getValue(k)] = true;
             }
             out.add(g);
         }

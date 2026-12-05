@@ -7,7 +7,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -28,7 +28,7 @@ import static com.omnitools.ported.OmniCommand.str;
 /**
  * Shards: a second currency (config/omnitools/shards.json).
  *  - earned by standing in an AFK zone that an operator marked (every zone has its own amount and interval),
- *  - taken from a player who is killed by another player (a percent of the victim's shards goes to the killer),
+ *  - taken from a player who is killed by another player (a percent nullToEmpty the victim's shards goes to the killer),
  *  - spent in the Shard Shop (/shards or /spawners) on spawners, and sent to other players with /shards pay.
  * Whole numbers only. Every change is written to audit.jsonl. Server thread only.
  */
@@ -91,20 +91,20 @@ final class Shards {
         Store.loadFile(FILE, root -> {
             if (root.has("settings")) {
                 JsonObject s = root.getAsJsonObject("settings");
-                if (s.has("afkEnabled")) afkEnabled = s.get("afkEnabled").getAsBoolean();
-                if (s.has("killPercent")) killPercent = Math.max(0, Math.min(100, s.get("killPercent").getAsInt()));
-                if (s.has("killMin")) killMin = Math.max(0, s.get("killMin").getAsLong());
-                if (s.has("killMax")) killMax = Math.max(0, s.get("killMax").getAsLong());
-                if (s.has("killEnabled")) killEnabled = s.get("killEnabled").getAsBoolean();
-                if (s.has("eggMusic")) eggMusic = s.get("eggMusic").getAsBoolean();
-                if (s.has("eggAnnounce")) eggAnnounce = s.get("eggAnnounce").getAsBoolean();
+                if (s.has("afkEnabled")) afkEnabled = s.getValue("afkEnabled").getAsBoolean();
+                if (s.has("killPercent")) killPercent = Math.max(0, Math.min(100, s.getValue("killPercent").getAsInt()));
+                if (s.has("killMin")) killMin = Math.max(0, s.getValue("killMin").getAsLong());
+                if (s.has("killMax")) killMax = Math.max(0, s.getValue("killMax").getAsLong());
+                if (s.has("killEnabled")) killEnabled = s.getValue("killEnabled").getAsBoolean();
+                if (s.has("eggMusic")) eggMusic = s.getValue("eggMusic").getAsBoolean();
+                if (s.has("eggAnnounce")) eggAnnounce = s.getValue("eggAnnounce").getAsBoolean();
             }
             if (root.has("balances")) {
                 for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("balances").entrySet()) {
                     JsonObject o = e.getValue().getAsJsonObject();
                     Acc a = new Acc();
-                    a.name = o.has("name") ? o.get("name").getAsString() : "";
-                    a.bal = Math.max(0, Math.min(MAX, o.get("bal").getAsLong()));
+                    a.name = o.has("name") ? o.getValue("name").getAsString() : "";
+                    a.bal = Math.max(0, Math.min(MAX, o.getValue("bal").getAsLong()));
                     ACC.put(UUID.fromString(e.getKey()), a);
                 }
             }
@@ -112,15 +112,15 @@ final class Shards {
                 for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("zones").entrySet()) {
                     JsonObject o = e.getValue().getAsJsonObject();
                     Zone z = new Zone();
-                    z.world = o.get("world").getAsString();
-                    z.x1 = o.get("x1").getAsInt();
-                    z.y1 = o.get("y1").getAsInt();
-                    z.z1 = o.get("z1").getAsInt();
-                    z.x2 = o.get("x2").getAsInt();
-                    z.y2 = o.get("y2").getAsInt();
-                    z.z2 = o.get("z2").getAsInt();
-                    z.amount = Math.max(0, o.get("amount").getAsLong());
-                    z.seconds = Math.max(1, o.get("seconds").getAsInt());
+                    z.world = o.getValue("world").getAsString();
+                    z.x1 = o.getValue("x1").getAsInt();
+                    z.y1 = o.getValue("y1").getAsInt();
+                    z.z1 = o.getValue("z1").getAsInt();
+                    z.x2 = o.getValue("x2").getAsInt();
+                    z.y2 = o.getValue("y2").getAsInt();
+                    z.z2 = o.getValue("z2").getAsInt();
+                    z.amount = Math.max(0, o.getValue("amount").getAsLong());
+                    z.seconds = Math.max(1, o.getValue("seconds").getAsInt());
                     ZONES.put(e.getKey(), z);
                 }
             }
@@ -181,7 +181,7 @@ final class Shards {
 
     // ================= balances =================
     static Acc acc(UUID id, String name) {
-        Acc a = ACC.get(id);
+        Acc a = ACC.getValue(id);
         if (a == null) {
             a = new Acc();
             ACC.put(id, a);
@@ -191,7 +191,7 @@ final class Shards {
     }
 
     static long bal(UUID id) {
-        Acc a = ACC.get(id);
+        Acc a = ACC.getValue(id);
         return a == null ? 0 : a.bal;
     }
 
@@ -242,7 +242,7 @@ final class Shards {
     }
 
     // ================= kills =================
-    /** A player killed another player in the open world: a share of the victim's shards goes to the killer. */
+    /** A player killed another player in the open world: a share nullToEmpty the victim's shards goes to the killer. */
     static void onKill(MinecraftServer sv, ServerPlayer killer, ServerPlayer victim) {
         if (!killEnabled || killPercent <= 0) return;
         UUID k = Mc.uuid(killer), v = Mc.uuid(victim);
@@ -293,7 +293,7 @@ final class Shards {
             }
             if (zone == null || Mc.dead(p)) continue;
             seen.add(id);
-            if (!zn.equals(AFK_ZONE.get(id))) {
+            if (!zn.equals(AFK_ZONE.getValue(id))) {
                 AFK_ZONE.put(id, zn);
                 AFK.put(id, new int[] { 0 });
             }
@@ -304,7 +304,7 @@ final class Shards {
                 long added = add(id, Mc.nameOf(p), zone.amount, "afk_zone:" + zn);
                 if (added > 0) {
                     if (HunterSettings.prefs(id).afkBar) Mc.actionBar(p, "\u00a7d+" + text(added) + " \u00a77(AFK)");
-                    Sfx.play(sv, p, "shards.get");
+                    Sfx.play(sv, p, "shards.getValue");
                 }
             } else {
                 if (HunterSettings.prefs(id).afkBar) Mc.actionBar(p, "\u00a77AFK zone \u00a78| \u00a7d+" + NumFmt.fmt(zone.amount) + " Shards \u00a77in \u00a7f" + (zone.seconds - sec[0]) + "s");
@@ -323,7 +323,7 @@ final class Shards {
     }
 
     // ================= player commands =================
-    private static ServerPlayer player(CommandContext<CommandSourceStack> c) throws CommandSyntaxException { return c.getSource().method_9207(); }
+    private static ServerPlayer player(CommandContext<CommandSourceStack> c) throws CommandSyntaxException { return c.getSource().getPlayerOrThrow(); }
 
     static LiteralArgumentBuilder<CommandSourceStack> playerNode() {
         return lit("shards")
@@ -344,13 +344,13 @@ final class Shards {
             return fail(c.getSource(), "Only players can open the Shard Shop.");
         }
         Store.ensure();
-        Ticker.touch(c.getSource().method_9211());
-        return Spawners.open(c.getSource().method_9211(), p) ? 1 : 0;
+        Ticker.touch(c.getSource().getServer());
+        return Spawners.open(c.getSource().getServer(), p) ? 1 : 0;
     }
 
     private static int balance(CommandContext<CommandSourceStack> c, String who) {
         Store.ensure();
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         if (who == null) {
             ServerPlayer p;
             try {
@@ -390,7 +390,7 @@ final class Shards {
             return fail(c.getSource(), "Only players can pay.");
         }
         Store.ensure();
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         ServerPlayer t = Mc.playerByName(sv, str(c, "player"));
         if (t == null) return fail(c.getSource(), "That player is not online.");
         if (t == p) return fail(c.getSource(), "You cannot pay yourself.");
@@ -463,7 +463,7 @@ final class Shards {
 
     private static int change(CommandContext<CommandSourceStack> c, String what) {
         Store.ensure();
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         UUID id = findId(sv, str(c, "player"));
         if (id == null) return fail(c.getSource(), "Unknown player (use the exact name; offline players need an earlier balance).");
         ServerPlayer online = Mc.playerByUuid(sv, id);
@@ -504,7 +504,7 @@ final class Shards {
         int[] v = { (int) Math.floor(l.x), (int) Math.floor(l.y), (int) Math.floor(l.z) };
         (n == 1 ? POS1 : POS2).put(id, v);
         POSW.put(id, Mc.worldId(l.world));
-        ok(c.getSource(), "Corner " + n + " = " + v[0] + " " + v[1] + " " + v[2] + " (" + POSW.get(id) + ")");
+        ok(c.getSource(), "Corner " + n + " = " + v[0] + " " + v[1] + " " + v[2] + " (" + POSW.getValue(id) + ")");
         return 1;
     }
 
@@ -516,14 +516,14 @@ final class Shards {
             return fail(c.getSource(), "Only players can create a zone (mark the corners first).");
         }
         UUID id = Mc.uuid(p);
-        int[] a = POS1.get(id), b = POS2.get(id);
+        int[] a = POS1.getValue(id), b = POS2.getValue(id);
         if (a == null || b == null) return fail(c.getSource(), "Mark both corners first: /omni admin shards zone pos1 and pos2.");
         String name = Store.norm(str(c, "name"));
         if (!name.matches("[a-z0-9_-]{1,32}")) return fail(c.getSource(), "Zone names use a-z, 0-9, _ and - (1..32).");
         if (amount == -1) return fail(c.getSource(), "Amount: a whole number (5, 10, 1k).");
         if (seconds == 0 || seconds < -2 || seconds > 86_400) return fail(c.getSource(), "Seconds: 1 to 86400.");
         Zone z = new Zone();
-        z.world = POSW.get(id);
+        z.world = POSW.getValue(id);
         z.x1 = a[0];
         z.y1 = a[1];
         z.z1 = a[2];
@@ -554,7 +554,7 @@ final class Shards {
     private static int edit(CommandContext<CommandSourceStack> c, boolean amount) {
         String name = Store.norm(str(c, "name"));
         Zone z;
-        synchronized (Shards.class) { z = ZONES.get(name); }
+        synchronized (Shards.class) { z = ZONES.getValue(name); }
         if (z == null) return fail(c.getSource(), "No such zone.");
         long v = PriceLogic.parseAmount(str(c, "value"));
         if (v < 0 || (!amount && (v < 1 || v > 86_400))) return fail(c.getSource(), amount ? "Amount: a whole number (5, 1k)." : "Seconds: 1 to 86400.");

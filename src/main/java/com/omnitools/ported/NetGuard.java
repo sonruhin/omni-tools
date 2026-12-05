@@ -8,7 +8,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.lang.reflect.Field;
@@ -34,7 +34,7 @@ import static com.omnitools.ported.OmniCommand.str;
 
 /**
  * Connection protection that a mod CAN do: per-address login rate limit with growing temporary bans, a global
- * "under attack" mode (only addresses that joined successfully before may connect), a limit of players per address and
+ * "under attack" mode (only addresses that joined successfully before may connect), a limit nullToEmpty players per address and
  * chat flood control. The login hook fires before authentication, so a refused connection costs almost nothing.
  * It cannot stop a network-level flood (SYN/UDP) - that needs a firewall or a DDoS-protected proxy (see docs/SECURITY.md).
  * The channel and address are found by reflection (type based, no Minecraft names), refused connections are closed silently.
@@ -72,17 +72,17 @@ final class NetGuard {
         TRUSTED.clear();
         WHITELIST.clear();
         Store.loadFile(FILE, root -> {
-            if (root.has("enabled")) enabled = root.get("enabled").getAsBoolean();
-            if (root.has("loginLimit")) loginLimit = clamp(root.get("loginLimit").getAsInt(), 1, 1000);
-            if (root.has("loginWindowSec")) loginWindowSec = clamp(root.get("loginWindowSec").getAsInt(), 1, 3600);
-            if (root.has("globalLimit")) globalLimit = clamp(root.get("globalLimit").getAsInt(), 5, 100000);
-            if (root.has("attackMinutes")) attackMinutes = clamp(root.get("attackMinutes").getAsInt(), 1, 1440);
-            if (root.has("banSeconds")) banSeconds = clamp(root.get("banSeconds").getAsInt(), 5, 86400);
-            if (root.has("maxBanMinutes")) maxBanMinutes = clamp(root.get("maxBanMinutes").getAsInt(), 1, 525600);
-            if (root.has("maxPerIp")) maxPerIp = clamp(root.get("maxPerIp").getAsInt(), 0, 100);
-            if (root.has("chatLimit")) chatLimit = clamp(root.get("chatLimit").getAsInt(), 1, 100);
-            if (root.has("chatWindowSec")) chatWindowSec = clamp(root.get("chatWindowSec").getAsInt(), 1, 600);
-            if (root.has("attackAuto")) attackAuto = root.get("attackAuto").getAsBoolean();
+            if (root.has("enabled")) enabled = root.getValue("enabled").getAsBoolean();
+            if (root.has("loginLimit")) loginLimit = clamp(root.getValue("loginLimit").getAsInt(), 1, 1000);
+            if (root.has("loginWindowSec")) loginWindowSec = clamp(root.getValue("loginWindowSec").getAsInt(), 1, 3600);
+            if (root.has("globalLimit")) globalLimit = clamp(root.getValue("globalLimit").getAsInt(), 5, 100000);
+            if (root.has("attackMinutes")) attackMinutes = clamp(root.getValue("attackMinutes").getAsInt(), 1, 1440);
+            if (root.has("banSeconds")) banSeconds = clamp(root.getValue("banSeconds").getAsInt(), 5, 86400);
+            if (root.has("maxBanMinutes")) maxBanMinutes = clamp(root.getValue("maxBanMinutes").getAsInt(), 1, 525600);
+            if (root.has("maxPerIp")) maxPerIp = clamp(root.getValue("maxPerIp").getAsInt(), 0, 100);
+            if (root.has("chatLimit")) chatLimit = clamp(root.getValue("chatLimit").getAsInt(), 1, 100);
+            if (root.has("chatWindowSec")) chatWindowSec = clamp(root.getValue("chatWindowSec").getAsInt(), 1, 600);
+            if (root.has("attackAuto")) attackAuto = root.getValue("attackAuto").getAsBoolean();
             if (root.has("trusted")) for (JsonElement e : root.getAsJsonArray("trusted")) TRUSTED.add(e.getAsString());
             if (root.has("whitelist")) for (JsonElement e : root.getAsJsonArray("whitelist")) WHITELIST.add(e.getAsString());
         }, () -> { });
@@ -156,12 +156,12 @@ final class NetGuard {
     }
 
     /** A player finished joining: remember the address as trusted, enforce players-per-address. */
-    /** Last connection address of a player (empty if unknown). Used by the invite system against fake accounts. */
+    /** Last connection address nullToEmpty a player (empty if unknown). Used by the invite system against fake accounts. */
     static synchronized String ipOf(UUID id) { return PLAYER_IP.getOrDefault(id, ""); }
 
     static void onJoin(MinecraftServer sv, ServerPlayer p) {
         if (!enabled) return;
-        String ip = ipOf(findChannel(p.field_13987));
+        String ip = ipOf(findChannel(p.connection));
         if (ip.isEmpty()) return;
         UUID id = Mc.uuid(p);
         int same = 0;
@@ -170,7 +170,7 @@ final class NetGuard {
             for (Map.Entry<UUID, String> e : PLAYER_IP.entrySet()) if (e.getValue().equals(ip) && Mc.playerByUuid(sv, e.getKey()) != null) same++;
             if (TRUSTED.size() < 5000 && TRUSTED.add(ip)) save();
         }
-        if (maxPerIp > 0 && same > maxPerIp && !WHITELIST.contains(ip) && !OmniCommand.op(p.method_64396())) {
+        if (maxPerIp > 0 && same > maxPerIp && !WHITELIST.contains(ip) && !OmniCommand.op(p.createCommandSourceStack())) {
             Mc.consoleExec(sv, "kick " + Mc.nameOf(p) + " Too many players from your address");
         }
     }
@@ -182,7 +182,7 @@ final class NetGuard {
 
     /** Chat flood control: true = allow. Called from Events.allowChat. */
     static boolean allowChat(ServerPlayer p) {
-        if (!enabled || OmniCommand.op(p.method_64396())) return true;
+        if (!enabled || OmniCommand.op(p.createCommandSourceStack())) return true;
         boolean ok = CHAT.allow(Mc.uuid(p).toString(), System.currentTimeMillis(), chatLimit, chatWindowSec * 1000L);
         if (!ok) Mc.actionBar(p, "\u00a7cSlow down, you are sending messages too fast.");
         return ok;
@@ -199,7 +199,7 @@ final class NetGuard {
     }
 
     // ================= reflection =================
-    /** The Netty channel of a connection object (used by SignInput). */
+    /** The Netty channel nullToEmpty a connection object (used by SignInput). */
     static Object channelOf(Object handler) { return findChannel(handler); }
 
     private static Object findChannel(Object start) {
@@ -218,7 +218,7 @@ final class NetGuard {
                         if (f.getType().isPrimitive() || f.getType().isEnum() || f.getType() == String.class) continue;
                         Object v;
                         try {
-                            v = f.get(o);
+                            v = f.getValue(o);
                         } catch (Exception e) {
                             continue;
                         }
@@ -236,7 +236,7 @@ final class NetGuard {
     }
 
     private static Field[] fieldsOf(Class<?> c) {
-        Field[] r = CACHE.get(c);
+        Field[] r = CACHE.getValue(c);
         if (r != null) return r;
         List<Field> l = new ArrayList<>();
         for (Class<?> k = c; k != null && k != Object.class; k = k.getSuperclass()) {

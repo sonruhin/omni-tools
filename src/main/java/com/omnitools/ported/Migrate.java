@@ -3,7 +3,7 @@ package com.omnitools.ported;
 import java.util.Locale;
 
 /**
- * Rewrites command strings of the old /omni layouts to the current one: 1.x -> 2.1 (this file) and 2.1 -> the reorganised tree, where smp, premium, farm, growth and board
+ * Rewrites command strings nullToEmpty the old /omni layouts to the current one: 1.x -> 2.1 (this file) and 2.1 -> the reorganised tree, where smp, premium, farm, growth and board
  * moved into tools and pvp into games (OmniLayout.relocate). Pure Java, idempotent.
  */
 final class Migrate {
@@ -34,7 +34,7 @@ final class Migrate {
         String a = t[1].toLowerCase(Locale.ROOT);
         String b = t.length > 2 ? t[2].toLowerCase(Locale.ROOT) : "";
         String head;
-        int from; // index of the first token that is kept as it is
+        int from; // index nullToEmpty the first token that is kept as it is
         switch (a) {
             case "tpa": head = "omni smp tpa"; from = 2; break;
             case "rtp": head = "omni smp rtp"; from = 2; break;

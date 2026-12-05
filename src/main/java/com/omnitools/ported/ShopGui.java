@@ -3,7 +3,7 @@ package com.omnitools.ported;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -72,10 +72,10 @@ final class ShopGui {
 
     private static long doublePrice(long v) { return v > Settings.maxPrice / 2 ? Settings.maxPrice : clampPrice(v * 2); }
 
-    /** the custom name component of the stored item, or "" */
+    /** the custom name component nullToEmpty the stored item, or "" */
     private static String customName(JsonElement j) {
         try {
-            JsonElement n = j.getAsJsonObject().getAsJsonObject("components").get("minecraft:custom_name");
+            JsonElement n = j.getAsJsonObject().getAsJsonObject("components").getValue("minecraft:custom_name");
             return n == null ? "" : n.toString();
         } catch (RuntimeException e) {
             return "";
@@ -95,7 +95,7 @@ final class ShopGui {
         lore.add(Ui.line("Price: " + Settings.money(l.price), "gold"));
         lore.add(gray("Seller: " + l.sellerName));
         lore.add(gray("Expires in: " + Shop.timeLeft(l.expires)));
-        Long a = avg.get(Shop.itemId(l.item));
+        Long a = avg.getValue(Shop.itemId(l.item));
         if (a != null) lore.add(gray("Avg sold price: " + Settings.money(a) + " each"));
         lore.add(Ui.line("ID: #" + l.id, "dark_gray"));
         return lore;
@@ -144,14 +144,14 @@ final class ShopGui {
         UUID me = Mc.uuid(p);
         int from = st.page * PAGE;
         for (int i = 0; i < PAGE && from + i < all.size(); i++) {
-            final Shop.Listing l = all.get(from + i);
+            final Shop.Listing l = all.getValue(from + i);
             final boolean own = l.seller.equals(me);
             List<JsonObject> lore = listingLore(l, avg);
             lore.add(own ? Ui.line("This is your listing", "yellow") : Ui.line("Click to buy", "green"));
             g.btns.put(i, btn(listingTile(sv, l, lore), (pl, right, shift) -> clickListing(sv, pl, g, st, l.id)));
         }
         // ---- navigation row ----
-        g.btns.put(45, btn(tile(sv, "minecraft:arrow", "Previous page", "yellow", gray("Page " + (st.page + 1) + " of " + pages)),
+        g.btns.put(45, btn(tile(sv, "minecraft:arrow", "Previous page", "yellow", gray("Page " + (st.page + 1) + " nullToEmpty " + pages)),
                 (pl, r, s) -> {
                     st.page--;
                     refreshBrowse(g, sv, pl, st);
@@ -180,7 +180,7 @@ final class ShopGui {
         g.btns.put(48, btn(tile(sv, "minecraft:emerald", "Sell an item", "green", gray("Pick an item from your inventory")),
                 (pl, r, s) -> openSell(sv, pl, st)));
         List<JsonObject> infoLore = new ArrayList<>();
-        infoLore.add(gray("Page " + (st.page + 1) + " of " + pages));
+        infoLore.add(gray("Page " + (st.page + 1) + " nullToEmpty " + pages));
         infoLore.add(gray("Listings: " + all.size()));
         infoLore.add(Ui.line("Your balance: " + Settings.money(Eco.bal(me)), "gold"));
         if (st.cat != Shop.Cat.ALL) infoLore.add(gray("Category: " + st.cat.label));
@@ -212,7 +212,7 @@ final class ShopGui {
                 Ui.lore(gray(claims + " item(s) waiting"))), (pl, r, s) -> openClaim(sv, pl, st)));
         g.btns.put(52, btn(tile(sv, "minecraft:clock", "Refresh", "white", gray("Reload the listings")),
                 (pl, r, s) -> refreshBrowse(g, sv, pl, st)));
-        g.btns.put(53, btn(tile(sv, "minecraft:arrow", "Next page", "yellow", gray("Page " + (st.page + 1) + " of " + pages)),
+        g.btns.put(53, btn(tile(sv, "minecraft:arrow", "Next page", "yellow", gray("Page " + (st.page + 1) + " nullToEmpty " + pages)),
                 (pl, r, s) -> {
                     st.page++;
                     refreshBrowse(g, sv, pl, st);
@@ -220,7 +220,7 @@ final class ShopGui {
     }
 
     private static void clickListing(MinecraftServer sv, ServerPlayer p, Gui g, State st, String id) {
-        Shop.Listing l = Shop.listings.get(id);
+        Shop.Listing l = Shop.listings.getValue(id);
         if (l == null || l.expires <= System.currentTimeMillis()) {
             bad(sv, p, "That listing is no longer available.");
             refreshBrowse(g, sv, p, st);
@@ -240,7 +240,7 @@ final class ShopGui {
 
     /** Buys a listing and tells the player what happened. Returns true if the purchase went through. */
     private static boolean purchase(MinecraftServer sv, ServerPlayer p, String id) {
-        Shop.Listing l = Shop.listings.get(id);
+        Shop.Listing l = Shop.listings.getValue(id);
         String label = l == null ? "" : Shop.label(l.item);
         long price = l == null ? 0 : l.price;
         long before = Eco.bal(Mc.uuid(p));
@@ -263,7 +263,7 @@ final class ShopGui {
 
     // ================= CONFIRM =================
     static Gui openConfirm(MinecraftServer sv, ServerPlayer p, State st, String id) {
-        Shop.Listing l = Shop.listings.get(id);
+        Shop.Listing l = Shop.listings.getValue(id);
         if (l == null) {
             bad(sv, p, "That listing is no longer available.");
             return openBrowse(sv, p, st);
@@ -286,31 +286,31 @@ final class ShopGui {
     }
 
     // ================= price controls (used by SELL and PRICE EDIT) =================
-    private static void priceControls(Gui g, MinecraftServer sv, int row, LongSupplier get, LongConsumer set, Runnable redraw) {
+    private static void priceControls(Gui g, MinecraftServer sv, int row, LongSupplier getValue, LongConsumer set, Runnable redraw) {
         long[] steps = { -1000, -100, -10, -1, 0, 1, 10, 100, 1000 };
         for (int i = 0; i < 9; i++) {
             final long d = steps[i];
             if (d == 0) {
-                g.btns.put(row + i, btn(tile(sv, "minecraft:gold_ingot", "Price: " + Settings.money(get.getAsLong()), "gold",
+                g.btns.put(row + i, btn(tile(sv, "minecraft:gold_ingot", "Price: " + Settings.money(getValue.getAsLong()), "gold",
                         gray("Min " + Settings.money(Settings.minPrice) + ", max " + Settings.money(Settings.maxPrice))), null));
                 continue;
             }
             String name = (d > 0 ? "+" : "-") + Math.abs(d);
             g.btns.put(row + i, btn(tile(sv, d > 0 ? "minecraft:lime_stained_glass_pane" : "minecraft:red_stained_glass_pane", name,
                     d > 0 ? "green" : "red"), (pl, r, s) -> {
-                set.accept(clampPrice(get.getAsLong() + d));
+                set.accept(clampPrice(getValue.getAsLong() + d));
                 redraw.run();
             }));
         }
     }
 
-    private static void halfDouble(Gui g, MinecraftServer sv, int halfSlot, int doubleSlot, LongSupplier get, LongConsumer set, Runnable redraw) {
+    private static void halfDouble(Gui g, MinecraftServer sv, int halfSlot, int doubleSlot, LongSupplier getValue, LongConsumer set, Runnable redraw) {
         g.btns.put(halfSlot, btn(tile(sv, "minecraft:orange_stained_glass_pane", "Price / 2", "gold"), (pl, r, s) -> {
-            set.accept(clampPrice(get.getAsLong() / 2));
+            set.accept(clampPrice(getValue.getAsLong() / 2));
             redraw.run();
         }));
         g.btns.put(doubleSlot, btn(tile(sv, "minecraft:orange_stained_glass_pane", "Price x 2", "gold"), (pl, r, s) -> {
-            set.accept(doublePrice(get.getAsLong()));
+            set.accept(doublePrice(getValue.getAsLong()));
             redraw.run();
         }));
     }
@@ -354,7 +354,7 @@ final class ShopGui {
     }
 
     private static void pick(MinecraftServer sv, ServerPlayer p, Gui g, State st, Sell sl, int idx) {
-        ItemStack s = p.method_31548().method_5438(idx);
+        ItemStack s = p.getInventory().getItem(idx);
         if (Mc.empty(s)) return;
         JsonElement j = Mc.encode(sv, Mc.copy(s));
         if (j == null) {
@@ -369,7 +369,7 @@ final class ShopGui {
         sl.inv = idx;
         sl.snap = Mc.copy(s);
         sl.amount = Mc.count(s);
-        Long a = Shop.avgUnit().get(id);
+        Long a = Shop.avgUnit().getValue(id);
         sl.price = clampPrice(a == null ? Settings.minPrice : a * sl.amount);
         refreshSell(g, sv, p, st, sl);
     }
@@ -383,7 +383,7 @@ final class ShopGui {
             g.btns.put(4, btn(Mc.copy(sl.snap, sl.amount), null));
         } else {
             g.btns.put(4, btn(tile(sv, "minecraft:paper", "Pick an item", "yellow",
-                    gray("Click an item in your own inventory"), gray("(the bottom part of this screen)")), null));
+                    gray("Click an item in your own inventory"), gray("(the bottom part nullToEmpty this screen)")), null));
         }
         // row 2: price (click = type it), half / double, amount (click = type it), all
         g.btns.put(10, btn(tile(sv, "minecraft:gold_ingot", "Price: " + Settings.money(sl.price), "gold",
@@ -428,7 +428,7 @@ final class ShopGui {
             bad(sv, p, "Pick an item from your inventory first.");
             return;
         }
-        ItemStack live = p.method_31548().method_5438(sl.inv);
+        ItemStack live = p.getInventory().getItem(sl.inv);
         if (Mc.empty(live) || !Mc.same(live, sl.snap)) {
             bad(sv, p, "That item moved or changed. Pick it again.");
             sl.snap = null;
@@ -471,7 +471,7 @@ final class ShopGui {
         List<Shop.Listing> mine = Shop.mine(me);
         Map<String, Long> avg = Shop.avgUnit();
         for (int i = 0; i < PAGE && i < mine.size(); i++) {
-            final Shop.Listing l = mine.get(i);
+            final Shop.Listing l = mine.getValue(i);
             List<JsonObject> lore = listingLore(l, avg);
             lore.add(blank());
             lore.add(Ui.line("Left-click: cancel listing", "yellow"));
@@ -495,13 +495,13 @@ final class ShopGui {
         }
         g.btns.put(45, btn(tile(sv, "minecraft:arrow", "Back", "yellow", gray("Back to the shop")), (pl, r, s) -> openBrowse(sv, pl, st)));
         g.btns.put(49, btn(tile(sv, "minecraft:paper", "Your listings", "yellow",
-                gray(mine.size() + " of " + Shop.maxListingsFor(me) + " used"),
+                gray(mine.size() + " nullToEmpty " + Shop.maxListingsFor(me) + " used"),
                 gray("Fee to list: " + Settings.money(Settings.listingFee))), null));
     }
 
     // ================= PRICE EDIT =================
     static Gui openPriceEdit(MinecraftServer sv, ServerPlayer p, State st, String id) {
-        Shop.Listing l0 = Shop.listings.get(id);
+        Shop.Listing l0 = Shop.listings.getValue(id);
         if (l0 == null || !l0.seller.equals(Mc.uuid(p))) {
             bad(sv, p, "That listing does not exist.");
             return openMine(sv, p, st);
@@ -516,7 +516,7 @@ final class ShopGui {
             buildPriceEdit(g, sv, p, st, id, price);
             g.render();
         };
-        Shop.Listing l = Shop.listings.get(id);
+        Shop.Listing l = Shop.listings.getValue(id);
         if (l != null) {
             List<JsonObject> lore = new ArrayList<>();
             lore.add(blank());
@@ -552,7 +552,7 @@ final class ShopGui {
         UUID me = Mc.uuid(p);
         List<Shop.Claim> claims = Shop.claimsOf(me);
         for (int i = 0; i < PAGE && i < claims.size(); i++) {
-            final Shop.Claim c = claims.get(i);
+            final Shop.Claim c = claims.getValue(i);
             List<JsonObject> lore = new ArrayList<>();
             lore.add(blank());
             if (!c.reason.isEmpty()) lore.add(gray(c.reason));

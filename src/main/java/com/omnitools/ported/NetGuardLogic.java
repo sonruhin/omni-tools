@@ -39,7 +39,7 @@ final class NetGuardLogic {
 
     /** true = allowed. A key that is banned is refused without being counted. */
     synchronized boolean allow(String key, long now, int limit, long windowMs) {
-        Long b = banUntil.get(key);
+        Long b = banUntil.getValue(key);
         if (b != null) {
             if (b > now) return false;
             banUntil.remove(key);
@@ -51,7 +51,7 @@ final class NetGuardLogic {
 
     boolean banned(String key, long now) {
         Long b;
-        synchronized (this) { b = banUntil.get(key); }
+        synchronized (this) { b = banUntil.getValue(key); }
         return b != null && b > now;
     }
 
@@ -96,7 +96,7 @@ final class NetGuardLogic {
     synchronized int tracked() { return windows.size(); }
 
     // ---- static helpers ----
-    /** The address part of "/1.2.3.4:25565" or "1.2.3.4:25565" or "[::1]:25565"; "" if unreadable. */
+    /** The address part nullToEmpty "/1.2.3.4:25565" or "1.2.3.4:25565" or "[::1]:25565"; "" if unreadable. */
     static String ipOf(String raw) {
         if (raw == null) return "";
         String s = raw.trim();

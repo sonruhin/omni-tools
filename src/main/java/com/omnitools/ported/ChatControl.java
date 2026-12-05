@@ -3,7 +3,7 @@ package com.omnitools.ported;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.HashMap;
@@ -32,7 +32,7 @@ final class ChatControl {
         if (locked) return "The chat is locked right now.";
         if (slowSeconds > 0) {
             long now = System.currentTimeMillis();
-            Long last = LAST.get(Mc.uuid(p));
+            Long last = LAST.getValue(Mc.uuid(p));
             if (last != null && now - last < slowSeconds * 1000L) return "Slow mode: wait " + ((slowSeconds * 1000L - (now - last) + 999) / 1000) + "s.";
             LAST.put(Mc.uuid(p), now);
         }
@@ -41,7 +41,7 @@ final class ChatControl {
 
     static boolean anyHidden(MinecraftServer sv) {
         for (ServerPlayer o : Mc.online(sv)) {
-            HunterSettings.Prefs pr = HunterSettings.PLAYERS.get(Mc.uuid(o));
+            HunterSettings.Prefs pr = HunterSettings.PLAYERS.getValue(Mc.uuid(o));
             if (pr != null && (pr.chatHidden || pr.chatClosed)) return true;
         }
         return false;
@@ -53,21 +53,21 @@ final class ChatControl {
                 .then(lit("status").executes(c -> status(c.getSource())))
                 .then(lit("lock").executes(c -> {
                     locked = true;
-                    broadcast(c.getSource().method_9211(), "\u00a7cThe chat was locked.");
+                    broadcastSystemMessage(c.getSource().getServer(), "\u00a7cThe chat was locked.");
                     return status(c.getSource());
                 }))
                 .then(lit("unlock").executes(c -> {
                     locked = false;
-                    broadcast(c.getSource().method_9211(), "\u00a7aThe chat is open again.");
+                    broadcastSystemMessage(c.getSource().getServer(), "\u00a7aThe chat is open again.");
                     return status(c.getSource());
                 }))
                 .then(lit("slow").then(arg("seconds", IntegerArgumentType.integer(0, 600)).executes(c -> {
                     slowSeconds = IntegerArgumentType.getInteger(c, "seconds");
-                    broadcast(c.getSource().method_9211(), slowSeconds == 0 ? "\u00a7aSlow mode is off." : "\u00a7eSlow mode: one message every " + slowSeconds + "s.");
+                    broadcastSystemMessage(c.getSource().getServer(), slowSeconds == 0 ? "\u00a7aSlow mode is off." : "\u00a7eSlow mode: one message every " + slowSeconds + "s.");
                     return status(c.getSource());
                 })))
                 .then(lit("clear").executes(c -> {
-                    for (ServerPlayer o : Mc.online(c.getSource().method_9211())) {
+                    for (ServerPlayer o : Mc.online(c.getSource().getServer())) {
                         if (Social.staff(o)) continue;
                         for (int i = 0; i < 100; i++) Mc.tell(o, " ");
                     }
@@ -75,7 +75,7 @@ final class ChatControl {
                 }));
     }
 
-    private static void broadcast(MinecraftServer sv, String t) {
+    private static void broadcastSystemMessage(MinecraftServer sv, String t) {
         for (ServerPlayer o : Mc.online(sv)) Mc.tell(o, OmniCommand.P + t);
     }
 

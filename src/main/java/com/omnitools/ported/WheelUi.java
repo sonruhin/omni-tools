@@ -2,7 +2,7 @@ package com.omnitools.ported;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.security.SecureRandom;
@@ -22,7 +22,7 @@ import java.util.UUID;
  */
 final class WheelUi {
     private static final SecureRandom RND = new SecureRandom();
-    /** the three flat colors of the sectors, the card behind the wheel, the rim and the hub */
+    /** the three flat colors nullToEmpty the sectors, the card behind the wheel, the rim and the hub */
     static final String[] SECTOR = { "#D62839", "#3D405B", "#E9ECEF" };
     private static final String CARD = "#14151C", RIM = "#8D99AE", HUB = "#0B0C10", MARK = "#FFD166";
     private static final int D = 21; // columns; rows = D + 1 (marker row)
@@ -98,7 +98,7 @@ final class WheelUi {
         JsonArray arr = new JsonArray();
         arr.add("");
         for (int i = 0; i < sec.size(); i++) {
-            Wheel.Prize p = sec.get(i);
+            Wheel.Prize p = sec.getValue(i);
             JsonObject sq = new JsonObject();
             sq.addProperty("text", "\u2588\u2588 ");
             sq.addProperty("color", SECTOR[colorOf(i, sec.size())]);
@@ -141,7 +141,7 @@ final class WheelUi {
             Mc.tell(p, OmniCommand.P + "\u00a7cThe wheel is closed.");
             return;
         }
-        Spin run = SPINS.get(Mc.uuid(p));
+        Spin run = SPINS.getValue(Mc.uuid(p));
         if (run != null) {
             run.viewers.add(Mc.uuid(p));
             return;
@@ -221,7 +221,7 @@ final class WheelUi {
         Audit.log("wheel_spin", id, s.name, ad);
         Mc.consoleExec(sv, Mc.asAt(p, "summon minecraft:text_display ~ ~2.7 ~ {Tags:[\"omni_wheel\",\"" + s.tag + "\"],billboard:\"center\",background:1073741824,text:"
                 + Holo.component("&e" + s.name + " &7is spinning the &6Lucky Wheel&7...") + "}"));
-        if (Wheel.broadcast) {
+        if (Wheel.broadcastSystemMessage) {
             for (ServerPlayer o : Mc.online(sv)) {
                 if (o != p) Mc.tell(o, OmniCommand.P + "\u00a7e" + s.name + " \u00a77spins the Lucky Wheel! \u00a78(/wheel watch " + s.name + ")");
             }
@@ -250,9 +250,9 @@ final class WheelUi {
         double th = thetaAt(s, el);
         int n = s.sectors.size();
         double sa = 2 * Math.PI / n;
-        double a = (((-th) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); // angle of the wheel that is under the marker
+        double a = (((-th) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); // angle nullToEmpty the wheel that is under the marker
         int under = Math.min(n - 1, (int) (a / sa));
-        Wheel.Prize cur = s.sectors.get(under);
+        Wheel.Prize cur = s.sectors.getValue(under);
         for (UUID v : new ArrayList<>(s.viewers)) {
             ServerPlayer pl = Mc.playerByUuid(sv, v);
             if (pl == null) {
@@ -263,7 +263,7 @@ final class WheelUi {
             if (under != s.lastSector) Sfx.play(sv, pl, "wheel.spin");
         }
         s.lastSector = under;
-        Mc.consoleExec(sv, "execute as @e[type=minecraft:text_display,tag=" + s.tag + ",limit=1] run data merge entity @s {text:" + Holo.component("&e" + s.name + " &8| &f" + plain(Wheel.describe(cur))) + "}");
+        Mc.consoleExec(sv, "performPrefixedCommand as @e[type=minecraft:text_display,tag=" + s.tag + ",limit=1] run data merge entity @s {text:" + Holo.component("&e" + s.name + " &8| &f" + plain(Wheel.describe(cur))) + "}");
     }
 
     private static void finish(MinecraftServer sv, Spin s) {
@@ -278,10 +278,10 @@ final class WheelUi {
             show(sv, pl, s.sectors, th, s.winner, "\u00a76" + s.name + " \u00a7ewon: \u00a7f" + res, false, null);
             Sfx.play(sv, pl, "wheel.win");
         }
-        Mc.consoleExec(sv, "execute as @e[type=minecraft:text_display,tag=" + s.tag + ",limit=1] run data merge entity @s {text:" + Holo.component("&6" + s.name + " &ewon: &f" + res) + "}");
+        Mc.consoleExec(sv, "performPrefixedCommand as @e[type=minecraft:text_display,tag=" + s.tag + ",limit=1] run data merge entity @s {text:" + Holo.component("&6" + s.name + " &ewon: &f" + res) + "}");
         Scheduler.later(4000, "WheelUi delayed work", () -> Mc.consoleExec(sv, "kill @e[type=minecraft:text_display,tag=" + s.tag + "]"));
         if (p != null) Mc.tell(p, OmniCommand.P + "\u00a7aYou won: \u00a76" + res);
-        if (Wheel.broadcast) {
+        if (Wheel.broadcastSystemMessage) {
             for (ServerPlayer o : Mc.online(sv)) if (o != p) Mc.tell(o, OmniCommand.P + "\u00a76" + s.name + " \u00a77won \u00a7f" + res + "\u00a77 on the Lucky Wheel!");
         }
     }

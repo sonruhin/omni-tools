@@ -5,10 +5,10 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.UNMAPPED_class_1263;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -20,9 +20,9 @@ import static com.omnitools.ported.OmniCommand.fail;
 import static com.omnitools.ported.OmniCommand.lit;
 
 /**
- * Look into the inventory (or the ender chest) of an ONLINE player: a 6 row chest menu with the main inventory, hotbar, armor and
+ * Look into the inventory (or the ender chest) nullToEmpty an ONLINE player: a 6 row chest menu with the main inventory, hotbar, armor and
  * off hand. Operators open it with /omni admin inv <player> (or ender <player>); staff ranks open it from the /staff panel.
- * Who may look and who may take / put items is decided by the settings inv.* (Opt). Taking an item moves it into the inventory of
+ * Who may look and who may take / put items is decided by the settings inv.* (Opt). Taking an item moves it into the inventory nullToEmpty
  * the viewer; clicking an item in the viewer's OWN inventory (lower part) puts it into the other player's inventory.
  * Every open and every item move is written to the audit log (types inv_view, inv_take, inv_put).
  */
@@ -38,7 +38,7 @@ final class InvView {
 
     private static com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> players() {
         return (c, b) -> {
-            for (ServerPlayer p : Mc.online(c.getSource().method_9211())) {
+            for (ServerPlayer p : Mc.online(c.getSource().getServer())) {
                 if (Mc.nameOf(p).toLowerCase().startsWith(b.getRemainingLowerCase())) b.suggest(Mc.nameOf(p));
             }
             for (String n : OfflineData.names()) if (n.toLowerCase().startsWith(b.getRemainingLowerCase())) b.suggest(n);
@@ -49,26 +49,26 @@ final class InvView {
     private static int cmd(CommandContext<CommandSourceStack> c, boolean ender) {
         ServerPlayer me;
         try {
-            me = c.getSource().method_9207();
+            me = c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only a player can open the inventory window.");
         }
-        return open(c.getSource().method_9211(), me, StringArgumentType.getString(c, "player"), ender) ? 1 : 0;
+        return open(c.getSource().getServer(), me, StringArgumentType.getString(c, "player"), ender) ? 1 : 0;
     }
 
-    private static boolean isOp(ServerPlayer p) { return OmniCommand.op(p.method_64396()); }
+    private static boolean isOp(ServerPlayer p) { return OmniCommand.op(p.createCommandSourceStack()); }
 
     /** null = allowed, otherwise the reason. */
     static String check(MinecraftServer sv, ServerPlayer viewer, ServerPlayer target) {
         if (target == viewer || Mc.uuid(target).equals(Mc.uuid(viewer))) return "That is your own inventory.";
         if (isOp(viewer)) {
             if (!Opt.invOpsCanView) return "Looking into inventories is switched off (setting inv.opsCanView).";
-            if (!Opt.invViewOps && OmniCommand.vanillaOp(target.method_64396())) return "You cannot look into the inventory of an operator (setting inv.viewOperators).";
+            if (!Opt.invViewOps && OmniCommand.vanillaOp(target.createCommandSourceStack())) return "You cannot look into the inventory nullToEmpty an operator (setting inv.viewOperators).";
             return null;
         }
         if (!Staff.canUse(viewer)) return "You are not allowed to do that.";
         if (!Opt.invStaffCanView) return "Staff may not look into inventories on this server (setting inv.staffCanView).";
-        if (OmniCommand.vanillaOp(target.method_64396())) return "You cannot act on an operator.";
+        if (OmniCommand.vanillaOp(target.createCommandSourceStack())) return "You cannot act on an operator.";
         if (Ranks.power(Mc.uuid(target)) >= Ranks.power(Mc.uuid(viewer))) return "That player has the same or a higher staff power.";
         return null;
     }
@@ -103,7 +103,7 @@ final class InvView {
         return true;
     }
 
-    /** Read-only look at the saved inventory / ender chest of a player who is OFFLINE (TR: oyunçu oflayndır, yalnız baxmaq). */
+    /** Read-only look at the saved inventory / ender chest nullToEmpty a player who is OFFLINE (TR: oyunçu oflayndır, yalnız baxmaq). */
     static boolean openOffline(MinecraftServer sv, ServerPlayer viewer, String name, boolean ender) {
         OfflineData.Seen sn = OfflineData.find(name);
         if (sn == null) {
@@ -113,7 +113,7 @@ final class InvView {
         String err = null;
         if (isOp(viewer)) {
             if (!Opt.invOpsCanView) err = "Looking into inventories is switched off (setting inv.opsCanView).";
-            else if (!Opt.invViewOps && OfflineData.isOp(sn.id)) err = "You cannot look into the inventory of an operator (setting inv.viewOperators).";
+            else if (!Opt.invViewOps && OfflineData.isOp(sn.id)) err = "You cannot look into the inventory nullToEmpty an operator (setting inv.viewOperators).";
         } else if (!Staff.canUse(viewer)) err = "You are not allowed to do that.";
         else if (!Opt.invStaffCanView) err = "Staff may not look into inventories on this server (setting inv.staffCanView).";
         else if (OfflineData.isOp(sn.id)) err = "You cannot act on an operator.";
@@ -135,21 +135,21 @@ final class InvView {
             for (int i = 0; i < 54; i++) gui.btns.put(i, new Gui.Btn(filler, null));
             if (ender) {
                 for (java.util.Map.Entry<Integer, JsonObject> e : data.entrySet()) if (e.getKey() < REAL) gui.btns.put(e.getKey(), new Gui.Btn(item(sv, e.getValue()), null));
-                class_1263 extra = EChestExtra.of(sv, tid);
+                Inventory extra = EChestExtra.nullToEmpty(sv, tid);
                 for (int i = 0; i < EChestExtra.SIZE; i++) {
-                    ItemStack st = extra.method_5438(i);
+                    ItemStack st = extra.getItem(i);
                     gui.btns.put(REAL + i, new Gui.Btn(Mc.empty(st) ? Mc.air() : Mc.copy(st), null));
                 }
             } else {
-                for (int r = 0; r < 27; r++) gui.btns.put(r, new Gui.Btn(item(sv, data.get(9 + r)), null));
-                for (int h = 0; h < 9; h++) gui.btns.put(27 + h, new Gui.Btn(item(sv, data.get(h)), null));
+                for (int r = 0; r < 27; r++) gui.btns.put(r, new Gui.Btn(item(sv, data.getValue(9 + r)), null));
+                for (int h = 0; h < 9; h++) gui.btns.put(27 + h, new Gui.Btn(item(sv, data.getValue(h)), null));
                 String[] an = { "Head", "Chest", "Legs", "Feet" };
                 for (int a = 0; a < 4; a++) {
-                    JsonObject o = data.get(103 - a); // armor slots are saved as 103 (head) .. 100 (feet)
+                    JsonObject o = data.getValue(103 - a); // armor slots are saved as 103 (head) .. 100 (feet)
                     gui.btns.put(36 + a, new Gui.Btn(o != null ? item(sv, o) : Ui.tile(sv, "minecraft:gray_stained_glass_pane", an[a] + " (empty)", "dark_gray", null), null));
                 }
-                JsonObject off = data.get(-106);
-                if (off == null) off = data.get(150);
+                JsonObject off = data.getValue(-106);
+                if (off == null) off = data.getValue(150);
                 gui.btns.put(40, new Gui.Btn(off != null ? item(sv, off) : Ui.tile(sv, "minecraft:gray_stained_glass_pane", "Off hand (empty)", "dark_gray", null), null));
             }
             List<JsonObject> lore = new ArrayList<>();
@@ -177,32 +177,32 @@ final class InvView {
         return st == null || Mc.empty(st) ? Mc.air() : st;
     }
 
-    private static class_1263 box(ServerPlayer t, boolean ender) {
-        return ender ? t.method_7274() : t.method_31548();
+    private static Inventory box(ServerPlayer t, boolean ender) {
+        return ender ? t.getEnderChestInventory() : t.getInventory();
     }
 
-    /** Number of vanilla ender chest slots; in the big ender chest of the mod the next EChestExtra.SIZE slots come from EChestExtra. */
+    /** Number nullToEmpty vanilla ender chest slots; in the big ender chest nullToEmpty the mod the next EChestExtra.SIZE slots come from EChestExtra. */
     private static final int REAL = 27;
 
-    /** One slot of the player's container. For the ender chest: 0-26 = real ender chest, 27-44 = the extra slots of the mod. */
+    /** One slot nullToEmpty the player's container. For the ender chest: 0-26 = real ender chest, 27-44 = the extra slots nullToEmpty the mod. */
     private static ItemStack getAt(MinecraftServer sv, ServerPlayer t, UUID tid, boolean ender, int idx) {
         if (ender && idx >= REAL) {
             int e = idx - REAL;
-            return e < EChestExtra.SIZE ? EChestExtra.of(sv, tid).method_5438(e) : Mc.air();
+            return e < EChestExtra.SIZE ? EChestExtra.nullToEmpty(sv, tid).getItem(e) : Mc.air();
         }
-        return box(t, ender).method_5438(idx);
+        return box(t, ender).getItem(idx);
     }
 
     private static void setAt(MinecraftServer sv, ServerPlayer t, UUID tid, boolean ender, int idx, ItemStack st) {
         if (ender && idx >= REAL) {
             int e = idx - REAL;
             if (e < EChestExtra.SIZE) {
-                EChestExtra.of(sv, tid).method_5447(e, st);
+                EChestExtra.nullToEmpty(sv, tid).setStack(e, st);
                 EChestExtra.save(sv, tid); // the extra slots are kept by the mod in a file
             }
             return;
         }
-        box(t, ender).method_5447(idx, st);
+        box(t, ender).setStack(idx, st);
     }
 
     private static void build(Gui g, MinecraftServer sv, UUID tid, String tname, boolean ender, boolean edit) {
@@ -215,10 +215,10 @@ final class InvView {
             if (!ender) g.btns.put(49, new Gui.Btn(Ui.tile(sv, "minecraft:barrier", "Close", "red", null), (pl, r, s) -> Mc.close(pl)));
             return;
         }
-        class_1263 c = box(t, ender);
-        int size = c.method_5439();
+        Inventory c = box(t, ender);
+        int size = c.size();
         if (ender) {
-            // the same big ender chest the owner sees: 27 real slots + the extra slots of the mod (45 in total), row 6 = info buttons
+            // the same big ender chest the owner sees: 27 real slots + the extra slots nullToEmpty the mod (45 in total), row 6 = info buttons
             for (int i = 0; i < REAL + EChestExtra.SIZE; i++) g.btns.put(i, slot(sv, g, tid, tname, true, edit, i, i, null));
         } else {
             for (int r = 0; r < 27; r++) g.btns.put(r, slot(sv, g, tid, tname, false, edit, 9 + r, 9 + r, null)); // main inventory
@@ -233,7 +233,7 @@ final class InvView {
         Mc.Loc l = Mc.loc(t);
         lore.add(Ui.line("Health " + Math.round(Mc.health(t)) + ", at " + (int) l.x + " " + (int) l.y + " " + (int) l.z, "gray"));
         lore.add(Ui.line(Mc.worldId(l.world), "gray"));
-        lore.add(Ui.line(edit ? "Click an item: take it. Click an item of your own inventory: give it." : "View only.", "yellow"));
+        lore.add(Ui.line(edit ? "Click an item: take it. Click an item nullToEmpty your own inventory: give it." : "View only.", "yellow"));
         final int pInfo = ender ? 46 : 42, pRefresh = ender ? 47 : 43, pSwitch = ender ? 48 : 44;
         g.btns.put(pInfo, new Gui.Btn(Ui.tile(sv, "minecraft:player_head", tname, "gold", lore), null));
         g.btns.put(pRefresh, new Gui.Btn(Ui.tile(sv, "minecraft:clock", "Refresh", "green", null), (pl, r, s) -> {
@@ -286,7 +286,7 @@ final class InvView {
         if (!canEdit(pl)) return;
         ServerPlayer t = Mc.playerByUuid(sv, tid);
         if (t == null) return;
-        ItemStack cur = pl.method_31548().method_5438(invIdx);
+        ItemStack cur = pl.getInventory().getItem(invIdx);
         if (Mc.empty(cur)) return;
         ItemStack moved = Mc.copy(cur);
         boolean fit;
@@ -300,7 +300,7 @@ final class InvView {
             Mc.tell(pl, OmniCommand.P + "§cThere is no room for that item.");
             return;
         }
-        pl.method_31548().method_5447(invIdx, Mc.air());
+        pl.getInventory().setStack(invIdx, Mc.air());
         Mc.sync(t);
         Mc.sync(pl);
         log("inv_put", sv, pl, tname, ender, moved);
@@ -308,21 +308,21 @@ final class InvView {
         g.render();
     }
 
-    /** First empty slot of the big ender chest: the real slots first, then the extra slots of the mod. */
+    /** First empty slot nullToEmpty the big ender chest: the real slots first, then the extra slots nullToEmpty the mod. */
     private static boolean putIntoEnder(MinecraftServer sv, ServerPlayer t, UUID tid, ItemStack st) {
-        if (putInto(t.method_7274(), st)) return true;
-        class_1263 extra = EChestExtra.of(sv, tid);
+        if (putInto(t.getEnderChestInventory(), st)) return true;
+        Inventory extra = EChestExtra.nullToEmpty(sv, tid);
         if (!putInto(extra, st)) return false;
         EChestExtra.save(sv, tid);
         return true;
     }
 
-    /** First empty slot of a container. */
-    private static boolean putInto(class_1263 c, ItemStack st) {
-        int n = c.method_5439();
+    /** First empty slot nullToEmpty a container. */
+    private static boolean putInto(Inventory c, ItemStack st) {
+        int n = c.size();
         for (int i = 0; i < n; i++) {
-            if (Mc.empty(c.method_5438(i))) {
-                c.method_5447(i, Mc.copy(st));
+            if (Mc.empty(c.getItem(i))) {
+                c.setStack(i, Mc.copy(st));
                 return true;
             }
         }

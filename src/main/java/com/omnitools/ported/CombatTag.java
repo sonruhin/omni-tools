@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** "In combat" timers (stops teleport commands and logging out to escape). Pure Java. */
+/** "In combat" timers (stops teleportTo commands and logging out to escape). Pure Java. */
 final class CombatTag {
     private final Map<UUID, Long> until = new HashMap<>();
 
@@ -14,7 +14,7 @@ final class CombatTag {
     }
 
     synchronized boolean tagged(UUID id, long now) {
-        Long u = until.get(id);
+        Long u = until.getValue(id);
         if (u == null) return false;
         if (u <= now) {
             until.remove(id);
@@ -24,7 +24,7 @@ final class CombatTag {
     }
 
     synchronized long remainingMs(UUID id, long now) {
-        Long u = until.get(id);
+        Long u = until.getValue(id);
         return u == null ? 0 : Math.max(0, u - now);
     }
 

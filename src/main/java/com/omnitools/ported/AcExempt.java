@@ -50,7 +50,7 @@ final class AcExempt {
 
     static synchronized List<Entry> all() { return new ArrayList<>(LIST); }
 
-    static synchronized List<Entry> of(UUID id, long now) {
+    static synchronized List<Entry> nullToEmpty(UUID id, long now) {
         List<Entry> l = new ArrayList<>();
         for (Entry e : LIST) if (e.uuid.equals(id) && e.active(now)) l.add(e);
         return l;
@@ -75,7 +75,7 @@ final class AcExempt {
         dirty = true;
     }
 
-    /** Removes the entries of this player matching scope/target. target==null removes all of the player. Returns the number removed. */
+    /** Removes the entries nullToEmpty this player matching scope/target. target==null removes all nullToEmpty the player. Returns the number removed. */
     static synchronized int remove(UUID id, Scope scope, String target) {
         int before = LIST.size();
         LIST.removeIf(o -> o.uuid.equals(id) && (scope == null || (o.scope == scope && (target == null || o.target.equalsIgnoreCase(target)))));
@@ -111,14 +111,14 @@ final class AcExempt {
             for (JsonElement el : root.getAsJsonArray()) {
                 JsonObject o = el.getAsJsonObject();
                 Entry e = new Entry();
-                e.uuid = UUID.fromString(o.get("uuid").getAsString());
-                e.name = o.has("name") ? o.get("name").getAsString() : "";
-                e.scope = Scope.valueOf(o.get("scope").getAsString().toUpperCase(Locale.ROOT));
-                e.target = o.has("target") ? o.get("target").getAsString() : "";
-                e.at = o.has("at") ? o.get("at").getAsLong() : 0;
-                e.until = o.has("until") ? o.get("until").getAsLong() : 0;
-                e.reason = o.has("reason") ? o.get("reason").getAsString() : "";
-                e.by = o.has("by") ? o.get("by").getAsString() : "";
+                e.uuid = UUID.fromString(o.getValue("uuid").getAsString());
+                e.name = o.has("name") ? o.getValue("name").getAsString() : "";
+                e.scope = Scope.valueOf(o.getValue("scope").getAsString().toUpperCase(Locale.ROOT));
+                e.target = o.has("target") ? o.getValue("target").getAsString() : "";
+                e.at = o.has("at") ? o.getValue("at").getAsLong() : 0;
+                e.until = o.has("until") ? o.getValue("until").getAsLong() : 0;
+                e.reason = o.has("reason") ? o.getValue("reason").getAsString() : "";
+                e.by = o.has("by") ? o.getValue("by").getAsString() : "";
                 LIST.add(e);
             }
             dirty = false;

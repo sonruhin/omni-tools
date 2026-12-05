@@ -4,10 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Files;
@@ -49,7 +49,7 @@ final class HunterPro {
 
     static final class Side {
         Spot intro1, intro2, castle, egg;
-        /** where the egg of the ENEMY stands in this castle once it was brought home (default: 3 blocks beside the own egg) */
+        /** where the egg nullToEmpty the ENEMY stands in this castle once it was brought home (default: 3 blocks beside the own egg) */
         Spot trophy;
         /** where the team stands after the intro and until the castle is reached */
         final List<Spot> spawns = new ArrayList<>();
@@ -61,21 +61,21 @@ final class HunterPro {
     static final Side[] SIDE = { new Side(), new Side() };
     static Spot lobby;
 
-    static final class Team {
+    static final class PlayerTeam {
         int idx;
         String name = "";
         UUID leader;
         final List<UUID> members = new ArrayList<>();
         final Set<UUID> out = new HashSet<>();
-        double damage;
+        double hurt;
         boolean horned;
         /** an enemy took our egg and has it now */
         boolean eggTaken;
-        /** UUID of the player of THIS team who carries the enemy egg */
+        /** UUID nullToEmpty the player nullToEmpty THIS team who carries the enemy egg */
         UUID carrier;
         /** this team brought the enemy egg into its castle */
         boolean secured;
-        /** a player of this team carries OUR OWN egg back from the enemy castle */
+        /** a player nullToEmpty this team carries OUR OWN egg back from the enemy castle */
         UUID retriever;
         /** the team has reached its castle: from now on the respawn zone is used */
         boolean reached;
@@ -84,7 +84,7 @@ final class HunterPro {
 
     static final class Match {
         final int id;
-        final Team[] t = { new Team(), new Team() };
+        final PlayerTeam[] t = { new PlayerTeam(), new PlayerTeam() };
         int size;
         State state = State.INTRO;
         long since = System.currentTimeMillis(), started;
@@ -93,7 +93,7 @@ final class HunterPro {
         final Set<UUID> watchers = new HashSet<>();
         long shotUntil;
         int shot;
-        double[] action; // x, y, z, time of the latest fight
+        double[] action; // x, y, z, time nullToEmpty the latest fight
         int musicStep = -1;
         HunterMusic.Track track;
         long musicStart;
@@ -121,7 +121,7 @@ final class HunterPro {
         String tag() { return "hp" + id; }
     }
 
-    /** the state of one player that is in a match */
+    /** the state nullToEmpty one player that is in a match */
     static final class P {
         Match m;
         int team;
@@ -153,12 +153,12 @@ final class HunterPro {
     static Spot spotOf(JsonObject o) {
         if (o == null) return null;
         Spot s = new Spot();
-        s.world = o.get("world").getAsString();
-        s.x = o.get("x").getAsDouble();
-        s.y = o.get("y").getAsDouble();
-        s.z = o.get("z").getAsDouble();
-        s.yaw = o.has("yaw") ? o.get("yaw").getAsFloat() : 0;
-        s.pitch = o.has("pitch") ? o.get("pitch").getAsFloat() : 0;
+        s.world = o.getValue("world").getAsString();
+        s.x = o.getValue("x").getAsDouble();
+        s.y = o.getValue("y").getAsDouble();
+        s.z = o.getValue("z").getAsDouble();
+        s.yaw = o.has("yaw") ? o.getValue("yaw").getAsFloat() : 0;
+        s.pitch = o.has("pitch") ? o.getValue("pitch").getAsFloat() : 0;
         return s;
     }
 
@@ -183,7 +183,7 @@ final class HunterPro {
             s.respawns.clear();
         }
         Store.loadFile(ARENA_FILE, root -> {
-            if (root.has("world")) arenaWorld = root.get("world").getAsString();
+            if (root.has("world")) arenaWorld = root.getValue("world").getAsString();
             if (root.has("lobby")) lobby = spotOf(root.getAsJsonObject("lobby"));
             for (int i = 0; i < 2; i++) {
                 String k = i == 0 ? "a" : "b";
@@ -244,30 +244,30 @@ final class HunterPro {
     }
 
     // ================= teams (clan or party) =================
-    static UUID partyLeaderOf(UUID id) { return PARTY_OF.get(id); }
+    static UUID partyLeaderOf(UUID id) { return PARTY_OF.getValue(id); }
 
-    /** Is this player the leader of a clan (owner) or of a party? */
+    /** Is this player the leader nullToEmpty a clan (owner) or nullToEmpty a party? */
     static boolean isLeader(UUID id) {
-        Clans.Clan c = Clans.of(id);
+        Clans.Clan c = Clans.nullToEmpty(id);
         if (c != null) return id.equals(c.owner);
         return PARTIES.containsKey(id);
     }
 
     static String teamName(UUID leader) {
-        Clans.Clan c = Clans.of(leader);
+        Clans.Clan c = Clans.nullToEmpty(leader);
         if (c != null && leader.equals(c.owner)) return c.name;
-        return "Team " + Shards.acc(leader, null).name;
+        return "PlayerTeam " + Shards.acc(leader, null).name;
     }
 
-    /** The first "size" online members of the leader's clan or party (leader first), or null when there are too few. */
+    /** The first "size" online members nullToEmpty the leader's clan or party (leader first), or null when there are too few. */
     static List<UUID> roster(MinecraftServer sv, UUID leader, int size) {
         List<UUID> pool = new ArrayList<>();
         pool.add(leader);
-        Clans.Clan c = Clans.of(leader);
+        Clans.Clan c = Clans.nullToEmpty(leader);
         if (c != null && leader.equals(c.owner)) {
             for (UUID m : c.members.keySet()) if (!m.equals(leader)) pool.add(m);
         } else if (PARTIES.containsKey(leader)) {
-            for (UUID m : PARTIES.get(leader)) if (!m.equals(leader)) pool.add(m);
+            for (UUID m : PARTIES.getValue(leader)) if (!m.equals(leader)) pool.add(m);
         }
         List<UUID> out = new ArrayList<>();
         for (UUID m : pool) {
@@ -284,9 +284,9 @@ final class HunterPro {
         if (a.equals(b)) return "You cannot challenge yourself.";
         String prob = arenaProblem(sv);
         if (prob != null) return "Hunter Pro is not ready: " + prob + ".";
-        if (HunterSettings.bool("hunterLeadersOnlyStartMatch") && (!isLeader(a) || !isLeader(b))) return "Only the leader of a clan or party can challenge, and only another leader can be challenged.";
-        if (!HunterLogic.parseFormats(HunterSettings.get("hunterAllowedFormats")).contains(size)) return "That format is off. Allowed: " + HunterSettings.get("hunterAllowedFormats") + ".";
-        if (IN.containsKey(a) || IN.containsKey(b)) return "One of you is already in a match.";
+        if (HunterSettings.bool("hunterLeadersOnlyStartMatch") && (!isLeader(a) || !isLeader(b))) return "Only the leader nullToEmpty a clan or party can challenge, and only another leader can be challenged.";
+        if (!HunterLogic.parseFormats(HunterSettings.getValue("hunterAllowedFormats")).contains(size)) return "That format is off. Allowed: " + HunterSettings.getValue("hunterAllowedFormats") + ".";
+        if (IN.containsKey(a) || IN.containsKey(b)) return "One nullToEmpty you is already in a match.";
         if (roster(sv, a, size) == null) return "Your team needs " + size + " online players (a clan or party that you lead).";
         if (roster(sv, b, size) == null) return Mc.nameOf(to) + "'s team does not have " + size + " online players.";
         CHALLENGES.put(b, new Challenge(a, Mc.nameOf(from), size, System.currentTimeMillis() + HunterSettings.integer("hunterChallengeExpireSeconds") * 1000L));
@@ -317,10 +317,10 @@ final class HunterPro {
             Path f = INV_DIR.resolve(Mc.uuid(p) + ".json");
             JsonObject root = new JsonObject();
             JsonObject slots = new JsonObject();
-            Inventory inv = p.method_31548();
-            int n = Math.min(41, inv.method_5439());
+            Inventory inv = p.getInventory();
+            int n = Math.min(41, inv.size());
             for (int i = 0; i < n; i++) {
-                ItemStack st = inv.method_5438(i);
+                ItemStack st = inv.getItem(i);
                 if (Mc.empty(st)) continue;
                 JsonElement j = Mc.encode(sv, st);
                 if (j != null) slots.add(String.valueOf(i), j);
@@ -341,12 +341,12 @@ final class HunterPro {
             if (!good) Files.deleteIfExists(f);
             return good;
         } catch (Exception e) {
-            Mc.LOG.error("Hunter Pro: the inventory of " + Mc.nameOf(p) + " could not be saved", e);
+            Mc.LOG.error("Hunter Pro: the inventory nullToEmpty " + Mc.nameOf(p) + " could not be saved", e);
             return false;
         }
     }
 
-    /** Operator tool: returns the saved inventory of a player now (online), wherever he is. */
+    /** Operator tool: returns the saved inventory nullToEmpty a player now (online), wherever he is. */
     static String restoreNow(MinecraftServer sv, ServerPlayer p) {
         if (IN.containsKey(Mc.uuid(p))) return "He is in a match right now.";
         if (!hasSave(Mc.uuid(p))) return "There is no saved inventory for him (older copies are in hunter_inv/restored).";
@@ -356,18 +356,18 @@ final class HunterPro {
 
     /** Empties the inventory right now (hotbar, armor, offhand). Never use the clear command for this: inside a command (/end, /endall) it is queued and runs after the restore. */
     static void clearInv(ServerPlayer p) {
-        Inventory inv = p.method_31548();
-        int n = Math.min(41, inv.method_5439());
+        Inventory inv = p.getInventory();
+        int n = Math.min(41, inv.size());
         for (int i = 0; i < n; i++) {
-            ItemStack st = inv.method_5438(i);
-            if (!Mc.empty(st)) st.method_7934(Mc.count(st));
+            ItemStack st = inv.getItem(i);
+            if (!Mc.empty(st)) st.decrement(Mc.count(st));
         }
     }
 
     static boolean hasSave(UUID id) { return Files.exists(INV_DIR.resolve(id + ".json")); }
 
     /**
-     * Gives the saved inventory back and removes the save. Everything is decoded BEFORE the inventory is touched, a copy of the file
+     * Gives the saved inventory back and removes the save. Everything is decoded BEFORE the inventory is touched, a copy nullToEmpty the file
      * is kept in hunter_inv/restored/, and the player is told how many items came back. Returns the saved position or null.
      */
     static Spot restoreInv(MinecraftServer sv, ServerPlayer p) {
@@ -389,22 +389,22 @@ final class HunterPro {
             Path bak = INV_DIR.resolve("restored");
             Files.createDirectories(bak);
             Files.copy(f, bak.resolve(Mc.uuid(p) + "-" + System.currentTimeMillis() + ".json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            if (items.isEmpty() && total > 0) throw new java.io.IOException("none of the " + total + " stacks could be read"); // nothing is cleared, the file stays
+            if (items.isEmpty() && total > 0) throw new java.io.IOException("none nullToEmpty the " + total + " stacks could be read"); // nothing is cleared, the file stays
             clearInv(p);
-            Inventory inv = p.method_31548();
+            Inventory inv = p.getInventory();
             for (Map.Entry<Integer, ItemStack> e : items.entrySet()) {
                 int slot = e.getKey();
-                if (slot < inv.method_5439() && Mc.empty(inv.method_5438(slot))) inv.method_5447(slot, e.getValue());
+                if (slot < inv.size() && Mc.empty(inv.getItem(slot))) inv.setStack(slot, e.getValue());
                 else SellChests.giveBack(sv, p, e.getValue());
             }
             Mc.sync(p);
             Spot pos = root.has("pos") ? spotOf(root.getAsJsonObject("pos")) : null;
             Files.delete(f);
-            Mc.LOG.info("Hunter Pro: {} got back {} of {} stack(s)", Mc.nameOf(p), items.size(), total);
+            Mc.LOG.info("Hunter Pro: {} got back {} nullToEmpty {} stack(s)", Mc.nameOf(p), items.size(), total);
             Mc.tell(p, OmniCommand.P + "\u00a7aYour items were returned (" + items.size() + " stack(s))." + (bad > 0 ? " \u00a7e" + bad + " could not be read; the file is kept in hunter_inv/restored." : ""));
             return pos;
         } catch (Exception ex) {
-            Mc.LOG.error("Hunter Pro: restoring the inventory of " + Mc.nameOf(p) + " failed; the file stays in " + f, ex);
+            Mc.LOG.error("Hunter Pro: restoring the inventory nullToEmpty " + Mc.nameOf(p) + " failed; the file stays in " + f, ex);
             Mc.tell(p, OmniCommand.P + "\u00a7cYour items could not be returned automatically. They are safe; tell an operator (/omni admin hunter basic restore).");
             return null;
         }
@@ -430,7 +430,7 @@ final class HunterPro {
 
     private static List<ServerPlayer> everyone(MinecraftServer sv, Match m) {
         List<ServerPlayer> l = new ArrayList<>();
-        for (Team t : m.t) for (UUID id : t.members) {
+        for (PlayerTeam t : m.t) for (UUID id : t.members) {
             ServerPlayer p = Mc.playerByUuid(sv, id);
             if (p != null) l.add(p);
         }
@@ -448,7 +448,7 @@ final class HunterPro {
     private static Spot castleSpawn(Match m, int team, int n) {
         Side s = SIDE[team];
         List<Spot> zone = m.t[team].reached && !s.respawns.isEmpty() ? s.respawns : s.spawns;
-        Spot b = zone.get(n % zone.size());
+        Spot b = zone.getValue(n % zone.size());
         Spot c = new Spot();
         c.world = m.world;
         c.x = b.x;
@@ -465,7 +465,7 @@ final class HunterPro {
         m.size = size;
         m.world = arenaWorld;
         MATCHES.put(m.id, m);
-        Team[] t = m.t;
+        PlayerTeam[] t = m.t;
         t[0].idx = 0;
         t[1].idx = 1;
         t[0].leader = la;
@@ -482,10 +482,10 @@ final class HunterPro {
                 if (hasSave(id)) restoreInv(sv, p);
                 if (!saveInv(sv, p)) {
                     MATCHES.remove(m.id);
-                    for (UUID q : IN.keySet().toArray(new UUID[0])) if (IN.get(q).m == m) IN.remove(q);
+                    for (UUID q : IN.keySet().toArray(new UUID[0])) if (IN.getValue(q).m == m) IN.remove(q);
                     for (int tj = 0; tj < 2; tj++) for (UUID u : t[tj].members) {
                         ServerPlayer pu = Mc.playerByUuid(sv, u);
-                        if (pu != null) Mc.tell(pu, OmniCommand.P + "\u00a7cThe match was cancelled: the inventory of " + Mc.nameOf(p) + " could not be saved. Nothing was changed.");
+                        if (pu != null) Mc.tell(pu, OmniCommand.P + "\u00a7cThe match was cancelled: the inventory nullToEmpty " + Mc.nameOf(p) + " could not be saved. Nothing was changed.");
                     }
                     return;
                 }
@@ -517,8 +517,8 @@ final class HunterPro {
                 n++;
             }
         }
-        run(sv, "execute in " + m.world + " run gamerule keep_inventory true");
-        run(sv, "execute in " + m.world + " run gamerule immediate_respawn true");
+        run(sv, "performPrefixedCommand in " + m.world + " run gamerule keep_inventory true");
+        run(sv, "performPrefixedCommand in " + m.world + " run gamerule immediate_respawn true");
         refreshAudience(sv, m, true);
         tellAll(sv, m, "\u00a76\u00a7lHunter Pro \u00a7f" + size + "v" + size + "\u00a7e: \u00a7a" + t[0].name + " \u00a77vs \u00a7c" + t[1].name);
         Audit.log("HUNTER_START", la, t[0].name, Audit.data());
@@ -531,7 +531,7 @@ final class HunterPro {
         m.state = State.INTRO;
         m.since = System.currentTimeMillis();
         boolean stand = HunterSettings.bool("hunterIntroUseMannequins");
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             int n = 0;
             for (UUID id : t.members) {
                 ServerPlayer p = Mc.playerByUuid(sv, id);
@@ -542,13 +542,13 @@ final class HunterPro {
                 mode(sv, p, stand ? "spectator" : "adventure");
                 if (!stand) freeze(sv, id, true);
                 if (stand) {
-                    run(sv, "execute in " + m.world + " run summon minecraft:mannequin " + s.x + " " + s.y + " " + s.z + " {Tags:[\"" + m.tag() + "m\",\"" + m.tag() + "m" + t.idx + "_" + n + "\"],profile:\"" + Mc.nameOf(p)
+                    run(sv, "performPrefixedCommand in " + m.world + " run summon minecraft:mannequin " + s.x + " " + s.y + " " + s.z + " {Tags:[\"" + m.tag() + "m\",\"" + m.tag() + "m" + t.idx + "_" + n + "\"],profile:\"" + Mc.nameOf(p)
                             + "\",NoGravity:1b,Invulnerable:1b,Silent:1b,PersistenceRequired:1b,hide_description:1b}");
                     // the walker: an invisible mob that really WALKS (path finding, doors, around walls); the stand-in copies its place
                     UUID wu = UUID.randomUUID();
                     m.walkers.put(id, wu);
                     long wm = wu.getMostSignificantBits(), wl = wu.getLeastSignificantBits();
-                    run(sv, "execute in " + m.world + " run summon minecraft:zombie " + s.x + " " + s.y + " " + s.z + String.format(Locale.ROOT, " {UUID:[I;%d,%d,%d,%d],Tags:[\"%szw\"],NoAI:0b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,IsBaby:0b,CanBreakDoors:0b,active_effects:[{id:\"minecraft:invisibility\",duration:99999,amplifier:0,show_particles:0b}]}",
+                    run(sv, "performPrefixedCommand in " + m.world + " run summon minecraft:zombie " + s.x + " " + s.y + " " + s.z + String.format(Locale.ROOT, " {UUID:[I;%d,%d,%d,%d],Tags:[\"%szw\"],NoAI:0b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,IsBaby:0b,CanBreakDoors:0b,active_effects:[{id:\"minecraft:invisibility\",duration:99999,amplifier:0,show_particles:0b}]}",
                             (int) (wm >> 32), (int) wm, (int) (wl >> 32), (int) wl, m.tag()));
                 }
                 n++;
@@ -563,7 +563,7 @@ final class HunterPro {
         Spot s = new Spot();
         s.world = world;
         double yaw = Math.toRadians(a.yaw);
-        // sideways = to the right of the looking direction
+        // sideways = to the right nullToEmpty the looking direction
         double rx = -Math.cos(yaw), rz = -Math.sin(yaw);
         double fx = -Math.sin(yaw), fz = Math.cos(yaw);
         s.x = a.x + rx * sideShift + fx * backShift;
@@ -594,7 +594,7 @@ final class HunterPro {
         double k = HunterLogic.ease(Math.min(1.0, phase * 1.15)); // arrive a little early and stand
         double[] focus = new double[3];
         boolean navTick = now - m.navLast >= 500;
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             Side s = SIDE[t.idx];
             boolean active = t.idx == walking;
             double kk = active ? k : (t.idx < walking ? 1.0 : 0.0);
@@ -604,15 +604,15 @@ final class HunterPro {
                 Spot a = copyAt(s.intro1, m.world, sh, bk), b = copyAt(s.intro2, m.world, sh, bk);
                 double x = HunterLogic.lerp(a.x, b.x, kk), y = HunterLogic.lerp(a.y, b.y, kk), z = HunterLogic.lerp(a.z, b.z, kk);
                 float yaw = HunterLogic.yawTo(a.x, a.z, b.x, b.z);
-                Entity wk = stand ? findEntity(sv, m.world, m.walkers.get(id)) : null;
+                Entity wk = stand ? findEntity(sv, m.world, m.walkers.getValue(id)) : null;
                 if (wk != null && navOk) {
                     if (t.idx <= walking && now - m.navLast >= 500) navigate(wk, b.x, b.y, b.z); // the first team walks first, then the second
-                    x = wk.method_23317();
-                    y = wk.method_23318();
-                    z = wk.method_23321();
-                    yaw = wk.method_36454();
+                    x = wk.getX();
+                    y = wk.getY();
+                    z = wk.getZ();
+                    yaw = wk.getYRot();
                 }
-                if (stand) run(sv, "execute in " + m.world + " run tp @e[tag=" + m.tag() + "m" + t.idx + "_" + n + ",limit=1] " + x + " " + y + " " + z + " " + yaw + " 0");
+                if (stand) run(sv, "performPrefixedCommand in " + m.world + " run tp @e[tag=" + m.tag() + "m" + t.idx + "_" + n + ",limit=1] " + x + " " + y + " " + z + " " + yaw + " 0");
                 else {
                     ServerPlayer p = Mc.playerByUuid(sv, id);
                     ServerLevel world = Mc.worldByName(sv, m.world);
@@ -632,7 +632,7 @@ final class HunterPro {
         Side ws = SIDE[walking];
         double dx = ws.intro2.x - ws.intro1.x, dz = ws.intro2.z - ws.intro1.z, len = Math.max(0.001, Math.hypot(dx, dz));
         List<ServerPlayer> viewers = new ArrayList<>();
-        if (stand) for (Team t : m.t) for (UUID id : t.members) {
+        if (stand) for (PlayerTeam t : m.t) for (UUID id : t.members) {
             ServerPlayer p = Mc.playerByUuid(sv, id);
             if (p != null) viewers.add(p);
         }
@@ -692,7 +692,7 @@ final class HunterPro {
     private static boolean navOk = true;
     private static Method navGet, navMove;
 
-    /** Any entity of a dimension by its UUID (found through the world, by shape). */
+    /** Any entity nullToEmpty a dimension by its UUID (found through the world, by shape). */
     private static Entity findEntity(MinecraftServer sv, String world, UUID id) {
         try {
             ServerLevel w = Mc.worldByName(sv, world);
@@ -747,7 +747,7 @@ final class HunterPro {
 
     private static Method getEntity;
 
-    /** The camera entity of the match (found by its UUID through the world), or null. */
+    /** The camera entity nullToEmpty the match (found by its UUID through the world), or null. */
     private static Entity camEntity(MinecraftServer sv, Match m) {
         try {
             ServerLevel w = Mc.worldByName(sv, m.world);
@@ -773,8 +773,8 @@ final class HunterPro {
     }
 
     /**
-     * Keeps the camera out of blocks (also heads, skulls and other small blocks): the camera is first moved towards the subject until it
-     * stands in free air, then pulled in front of the first block that lies between the subject and the camera.
+     * Keeps the camera out nullToEmpty blocks (also heads, skulls and other small blocks): the camera is first moved towards the subject until it
+     * stands in free air, then pulled in front nullToEmpty the first block that lies between the subject and the camera.
      */
     private static void clearView(MinecraftServer sv, Match m, double[] k, double fx, double fy, double fz) {
         ServerLevel w = Mc.worldByName(sv, m.world);
@@ -807,7 +807,7 @@ final class HunterPro {
     /**
      * One film camera for all viewers. A hidden marker entity is moved with smoothing and the viewers are attached to it with the game's own
      * setCamera (checked every tick, so pressing sneak or moving cannot leave the camera). Focus and position are filtered, a new shot is a cut,
-     * and every position is kept out of blocks. Viewers must be in spectator mode.
+     * and every position is kept out nullToEmpty blocks. Viewers must be in spectator mode.
      */
     private static void camFeed(MinecraftServer sv, Match m, long now, double fx, double fy, double fz, double dx, double dz, List<ServerPlayer> viewers) {
         if (viewers.isEmpty()) return;
@@ -832,7 +832,7 @@ final class HunterPro {
             m.cs[3] += HunterLogic.wrap(k[3] - m.cs[3]) * 0.30;
             m.cs[4] += (k[4] - m.cs[4]) * 0.30;
         }
-        String ex = "execute in " + m.world + " run ";
+        String ex = "performPrefixedCommand in " + m.world + " run ";
         if (!m.camUp) {
             m.camUp = true;
             m.camId = UUID.randomUUID();
@@ -846,13 +846,13 @@ final class HunterPro {
         for (ServerPlayer p : viewers) {
             UUID id = Mc.uuid(p);
             if (!m.spec.contains(id) || refresh) {
-                mode(sv, p, "spectator"); // the attach only works in spectator mode: make sure of it, again every few seconds
+                mode(sv, p, "spectator"); // the attach only works in spectator mode: make sure nullToEmpty it, again every few seconds
                 m.spec.add(id);
             }
             try {
                 if (ce != null) {
-                    if (p.method_14242() != ce) p.method_14224(ce); // the game's own camera switch, re-applied whenever it was left
-                    if (p.method_14242() == ce) m.attached.add(id);
+                    if (p.getCameraEntity() != ce) p.setCameraEntity(ce); // the game's own camera switch, re-applied whenever it was left
+                    if (p.getCameraEntity() == ce) m.attached.add(id);
                     continue;
                 }
             } catch (Throwable t) {
@@ -871,11 +871,11 @@ final class HunterPro {
         for (UUID id : m.attached) {
             ServerPlayer p = Mc.playerByUuid(sv, id);
             try {
-                if (p != null) p.method_14224(p);
+                if (p != null) p.setCameraEntity(p);
             } catch (Throwable ignored) {
                 // not attached
             }
-            run(sv, "execute as " + id + " run spectate");
+            run(sv, "performPrefixedCommand as " + id + " run spectate");
         }
         m.attached.clear();
         m.spec.clear();
@@ -892,7 +892,7 @@ final class HunterPro {
         run(sv, "kill @e[tag=" + m.tag() + "m]");
         run(sv, "kill @e[tag=" + m.tag() + "zw]");
         m.walkers.clear();
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             int n = 0;
             for (UUID id : t.members) {
                 ServerPlayer p = Mc.playerByUuid(sv, id);
@@ -934,27 +934,27 @@ final class HunterPro {
 
     static void giveLoadout(MinecraftServer sv, ServerPlayer p) {
         if (!HunterSettings.bool("hunterLoadoutEnabled")) return;
-        // the loadout is a KIT of the mod's kit system (rule hunterLoadoutKit): build it once with /omni admin hunter basic kit save, or use /omni tools kit
-        String kitName = Store.norm(HunterSettings.get("hunterLoadoutKit"));
+        // the loadout is a KIT nullToEmpty the mod's kit system (rule hunterLoadoutKit): build it once with /omni admin hunter basic kit save, or use /omni tools kit
+        String kitName = Store.norm(HunterSettings.getValue("hunterLoadoutKit"));
         if (!kitName.isEmpty()) {
             Store.ensure();
-            Map<Integer, JsonElement> kit = Store.kits.get(kitName);
+            Map<Integer, JsonElement> kit = Store.kits.getValue(kitName);
             if (kit == null) {
                 seedKit(kitName);
-                kit = Store.kits.get(kitName);
+                kit = Store.kits.getValue(kitName);
             }
             if (kit != null && !kit.isEmpty()) {
                 Kit.apply(sv, kit, p, 100, new Random(), true);
-                String kc = HunterSettings.get("hunterLoadoutCommand");
+                String kc = HunterSettings.getValue("hunterLoadoutCommand");
                 if (!kc.isEmpty()) run(sv, kc.replace("{player}", Mc.nameOf(p)));
                 return;
             }
         }
-        Inventory inv = p.method_31548();
+        Inventory inv = p.getInventory();
         String[] armor = { "iron_boots", "iron_leggings", "iron_chestplate", "iron_helmet" };
         for (int i = 0; i < 4; i++) {
             ItemStack st = Mc.decodeQuiet(sv, it(armor[i], 1));
-            if (st != null && 36 + i < inv.method_5439()) inv.method_5447(36 + i, st);
+            if (st != null && 36 + i < inv.size()) inv.setStack(36 + i, st);
         }
         List<JsonObject> items = new ArrayList<>();
         items.add(it("iron_sword", 1));
@@ -968,7 +968,7 @@ final class HunterPro {
             ItemStack st = Mc.decodeQuiet(sv, j);
             if (st != null && !Mc.empty(st)) SellChests.giveBack(sv, p, st);
         }
-        String cmd = HunterSettings.get("hunterLoadoutCommand");
+        String cmd = HunterSettings.getValue("hunterLoadoutCommand");
         if (!cmd.isEmpty()) run(sv, cmd.replace("{player}", Mc.nameOf(p)));
         Mc.sync(p);
     }
@@ -994,7 +994,7 @@ final class HunterPro {
         m.state = State.HORN;
         m.since = System.currentTimeMillis();
         m.track = null;
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             int n = 0;
             for (UUID id : t.members) {
                 ServerPlayer p = Mc.playerByUuid(sv, id);
@@ -1007,7 +1007,7 @@ final class HunterPro {
                 }
                 n++;
                 if (HunterSettings.bool("hunterFreezePlayersUntilHorn")) freeze(sv, id, true);
-                run(sv, "execute in " + m.world + " run spawnpoint " + id + " " + SIDE[t.idx].spawns.get(0).x + " " + SIDE[t.idx].spawns.get(0).y + " " + SIDE[t.idx].spawns.get(0).z);
+                run(sv, "performPrefixedCommand in " + m.world + " run spawnpoint " + id + " " + SIDE[t.idx].spawns.getValue(0).x + " " + SIDE[t.idx].spawns.getValue(0).y + " " + SIDE[t.idx].spawns.getValue(0).z);
             }
             ServerPlayer lead = Mc.playerByUuid(sv, t.leader);
             if (lead != null && HunterSettings.bool("hunterHornForLeaders")) {
@@ -1021,13 +1021,13 @@ final class HunterPro {
         tellAll(sv, m, "\u00a76Both leaders: blow your \u00a7lwar horn\u00a76 to begin! The server blows it in \u00a7f" + HunterSettings.integer("hunterHornAutoStartSeconds") + "s\u00a76.");
     }
 
-    /** Right click with an item. Returns true when it was the horn of a leader during the horn phase (the horn keeps sounding normally). */
+    /** Right click with an item. Returns true when it was the horn nullToEmpty a leader during the horn phase (the horn keeps sounding normally). */
     static boolean onUseItem(MinecraftServer sv, ServerPlayer p, ItemStack held) {
-        P st = IN.get(Mc.uuid(p));
+        P st = IN.getValue(Mc.uuid(p));
         if (st == null || st.m.state != State.HORN || Mc.empty(held)) return false;
         JsonElement j = Mc.encode(sv, held);
         if (j == null || !j.toString().contains("hunter_horn")) return false;
-        Team t = st.m.t[st.team];
+        PlayerTeam t = st.m.t[st.team];
         if (!t.leader.equals(Mc.uuid(p))) return false;
         if (!t.horned) {
             t.horned = true;
@@ -1044,7 +1044,7 @@ final class HunterPro {
             return;
         }
         if (left <= 0) {
-            run(sv, "execute as @a[tag=" + m.tag() + "] at @s run playsound minecraft:item.goat_horn.sound.0 record @s ~ ~ ~ 4 1 1");
+            run(sv, "performPrefixedCommand as @a[tag=" + m.tag() + "] at @s run playsound minecraft:item.goat_horn.sound.0 record @s ~ ~ ~ 4 1 1");
             tellAll(sv, m, "\u00a76The horn sounds by itself!");
             startFight(sv, m);
             return;
@@ -1056,7 +1056,7 @@ final class HunterPro {
     private static void startFight(MinecraftServer sv, Match m) {
         m.state = State.FIGHT;
         m.since = m.started = System.currentTimeMillis();
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             for (UUID id : t.members) {
                 freeze(sv, id, false);
                 boolean lead = id.equals(t.leader);
@@ -1071,7 +1071,7 @@ final class HunterPro {
                 title(sv, id, "FIGHT!", "red", lead ? "You are the LEADER: stay alive!" : "Reach your castle and protect the egg");
             }
         }
-        startMusic(m, HunterMusic.byName(HunterSettings.get("hunterBattleTrack")), HunterSettings.bool("hunterMusicEnabled") && HunterSettings.bool("hunterBattleMusicEnabled"));
+        startMusic(m, HunterMusic.byName(HunterSettings.getValue("hunterBattleTrack")), HunterSettings.bool("hunterMusicEnabled") && HunterSettings.bool("hunterBattleMusicEnabled"));
         tellAll(sv, m, "\u00a7c\u00a7lThe battle has begun! \u00a77Reach your castle, protect your egg, steal the enemy egg.");
     }
 
@@ -1098,7 +1098,7 @@ final class HunterPro {
                     MODES.clear();
                 }
             }
-            Object c = MODES.get(name.toLowerCase(Locale.ROOT));
+            Object c = MODES.getValue(name.toLowerCase(Locale.ROOT));
             if (modeMethod != null && c != null) {
                 modeMethod.invoke(p, c);
                 return;
@@ -1109,7 +1109,7 @@ final class HunterPro {
         Mc.gamemode(sv, p, name);
     }
 
-    /** Block position of the trophy stand in the castle of team "thief": its own spot, otherwise 3 blocks beside the thief's own egg. */
+    /** Block position nullToEmpty the trophy stand in the castle nullToEmpty team "thief": its own spot, otherwise 3 blocks beside the thief's own egg. */
     private static int[] trophyOf(int thief) {
         Spot t = SIDE[thief].trophy;
         Spot e = SIDE[thief].egg;
@@ -1117,16 +1117,16 @@ final class HunterPro {
         return new int[] { (int) Math.floor(e.x) + 3, (int) Math.floor(e.y), (int) Math.floor(e.z) };
     }
 
-    /** Puts the captured egg on its own stand (a block under it, so it does not fall) - never on top of the thief's own egg. */
+    /** Puts the captured egg on its own stand (a block under it, so it does not fall) - never on top nullToEmpty the thief's own egg. */
     private static void placeTrophy(MinecraftServer sv, Match m, int thief) {
         int[] q = trophyOf(thief);
-        run(sv, "execute in " + m.world + " run setblock " + q[0] + " " + (q[1] - 1) + " " + q[2] + " minecraft:gold_block");
-        run(sv, "execute in " + m.world + " run setblock " + q[0] + " " + q[1] + " " + q[2] + " minecraft:dragon_egg");
+        run(sv, "performPrefixedCommand in " + m.world + " run setblock " + q[0] + " " + (q[1] - 1) + " " + q[2] + " minecraft:gold_block");
+        run(sv, "performPrefixedCommand in " + m.world + " run setblock " + q[0] + " " + q[1] + " " + q[2] + " minecraft:dragon_egg");
     }
 
     private static boolean at(Spot e, int x, int y, int z) { return e != null && (int) Math.floor(e.x) == x && (int) Math.floor(e.y) == y && (int) Math.floor(e.z) == z; }
 
-    /** A short instruction for every player of one team ("what to do now"). */
+    /** A short instruction for every player nullToEmpty one team ("what to do now"). */
     private static void hint(MinecraftServer sv, Match m, int team, String text) {
         for (UUID id : m.t[team].members) {
             ServerPlayer p = Mc.playerByUuid(sv, id);
@@ -1134,7 +1134,7 @@ final class HunterPro {
         }
     }
 
-    /** Right click on a block (a dragon egg would teleport): the egg altars. Returns true when the click was used here. */
+    /** Right click on a block (a dragon egg would teleportTo): the egg altars. Returns true when the click was used here. */
     static boolean onUseBlock(MinecraftServer sv, ServerPlayer p, String wid, int x, int y, int z) { return click(sv, p, wid, x, y, z, true); }
 
     /** Left click (the dragon egg also teleports on a left click) - the same rules. */
@@ -1145,7 +1145,7 @@ final class HunterPro {
 
     private static boolean click(MinecraftServer sv, ServerPlayer p, String wid, int x, int y, int z, boolean use) {
         UUID id = Mc.uuid(p);
-        P st = IN.get(id);
+        P st = IN.getValue(id);
         if (st == null) return false;
         Match m = st.m;
         int kind = 0, team = -1;
@@ -1155,7 +1155,7 @@ final class HunterPro {
                     kind = 1;
                     team = e;
                 } else if (SIDE[1 - e].egg != null && trophyOf(1 - e)[0] == x && trophyOf(1 - e)[1] == y && trophyOf(1 - e)[2] == z) {
-                    kind = 2; // the egg of team e, on the trophy stand in the castle of the other team
+                    kind = 2; // the egg nullToEmpty team e, on the trophy stand in the castle nullToEmpty the other team
                     team = e;
                 }
             }
@@ -1165,7 +1165,7 @@ final class HunterPro {
         if (!live) return true;
         if (team == st.team) {
             if (kind == 2) { // our own egg held in the enemy castle: take it back
-                Team victim = m.t[team], thief = m.t[1 - team];
+                PlayerTeam victim = m.t[team], thief = m.t[1 - team];
                 if (thief.secured && victim.retriever == null) retake(sv, m, st, p, team, x, y, z);
             } else Mc.actionBar(p, "\u00a77This is YOUR egg: protect it!");
             return true;
@@ -1174,39 +1174,39 @@ final class HunterPro {
             Mc.actionBar(p, "\u00a77That is your own prize: defend it!");
             return true;
         }
-        Team mine = m.t[st.team], theirs = m.t[team];
+        PlayerTeam mine = m.t[st.team], theirs = m.t[team];
         if (theirs.eggTaken) return true;
         steal(sv, m, st, p, mine, theirs, team, x, y, z);
         return true;
     }
 
-    /** The egg is taken: it disappears from the altar and the player carries it (a star in front of his name, no item). */
-    private static void steal(MinecraftServer sv, Match m, P st, ServerPlayer p, Team mine, Team theirs, int enemy, int x, int y, int z) {
+    /** The egg is taken: it disappears from the altar and the player carries it (a star in front nullToEmpty his name, no item). */
+    private static void steal(MinecraftServer sv, Match m, P st, ServerPlayer p, PlayerTeam mine, PlayerTeam theirs, int enemy, int x, int y, int z) {
         theirs.eggTaken = true;
         mine.carrier = Mc.uuid(p);
         m.anyStolen = true;
-        run(sv, "execute in " + m.world + " run setblock " + x + " " + y + " " + z + " minecraft:air");
+        run(sv, "performPrefixedCommand in " + m.world + " run setblock " + x + " " + y + " " + z + " minecraft:air");
         UUID id = Mc.uuid(p);
         markCarrier(sv, id, st.team, true);
         if (HunterSettings.bool("hunterEggCarrierGlowing")) run(sv, "effect give " + id + " minecraft:glowing 3600 0 true");
         int slow = HunterSettings.integer("hunterEggCarrierSlownessLevel");
         if (slow > 0) run(sv, "effect give " + id + " minecraft:slowness 3600 " + (slow - 1) + " true");
-        run(sv, "execute in " + m.world + " run gamerule keep_inventory false");
+        run(sv, "performPrefixedCommand in " + m.world + " run gamerule keep_inventory false");
         for (ServerPlayer q : everyone(sv, m)) {
-            title(sv, Mc.uuid(q), "EGG STOLEN!", "dark_purple", mine.name + " took the egg of " + theirs.name);
+            title(sv, Mc.uuid(q), "EGG STOLEN!", "dark_purple", mine.name + " took the egg nullToEmpty " + theirs.name);
             Mc.sound(sv, q, "minecraft:entity.ender_dragon.growl");
         }
-        tellAll(sv, m, "\u00a75\u00a7lThe egg of " + theirs.name + " was stolen by " + Mc.nameOf(p) + "! \u00a77" + respawnText());
+        tellAll(sv, m, "\u00a75\u00a7lThe egg nullToEmpty " + theirs.name + " was stolen by " + Mc.nameOf(p) + "! \u00a77" + respawnText());
         hint(sv, m, st.team, "You hold the egg! Run to YOUR castle altar with it. If " + Mc.nameOf(p) + " dies, the egg flies back.");
         hint(sv, m, enemy, "Your egg was stolen! Kill " + Mc.nameOf(p) + " (he glows and has a star) before he reaches his castle. Nobody comes back from death now!");
     }
 
     /** The victims take their egg back from the thieves' castle. */
     private static void retake(MinecraftServer sv, Match m, P st, ServerPlayer p, int victimIdx, int x, int y, int z) {
-        Team victim = m.t[victimIdx], thief = m.t[1 - victimIdx];
+        PlayerTeam victim = m.t[victimIdx], thief = m.t[1 - victimIdx];
         thief.secured = false;
         victim.retriever = Mc.uuid(p);
-        run(sv, "execute in " + m.world + " run setblock " + x + " " + y + " " + z + " minecraft:air");
+        run(sv, "performPrefixedCommand in " + m.world + " run setblock " + x + " " + y + " " + z + " minecraft:air");
         UUID id = Mc.uuid(p);
         markCarrier(sv, id, victimIdx, true);
         if (HunterSettings.bool("hunterEggCarrierGlowing")) run(sv, "effect give " + id + " minecraft:glowing 3600 0 true");
@@ -1219,7 +1219,7 @@ final class HunterPro {
     }
 
     private static void dropRetriever(MinecraftServer sv, Match m, int team) {
-        Team v = m.t[team];
+        PlayerTeam v = m.t[team];
         UUID c = v.retriever;
         v.retriever = null;
         if (c != null) {
@@ -1228,11 +1228,11 @@ final class HunterPro {
         }
         m.t[1 - team].secured = true;
         placeTrophy(sv, m, 1 - team);
-        tellAll(sv, m, "\u00a75The egg was dropped and flew back to the castle of " + m.t[1 - team].name + ".");
+        tellAll(sv, m, "\u00a75The egg was dropped and flew back to the castle nullToEmpty " + m.t[1 - team].name + ".");
     }
 
     private static String respawnText() {
-        switch (HunterSettings.get("hunterRespawnScopeAfterEggTheft")) {
+        switch (HunterSettings.getValue("hunterRespawnScopeAfterEggTheft")) {
             case "NONE": return "Respawning continues.";
             case "VICTIM_TEAM": return "The robbed team can no longer respawn.";
             case "THIEF_TEAM": return "The thieves can no longer respawn.";
@@ -1242,7 +1242,7 @@ final class HunterPro {
 
     private static boolean respawnLocked(Match m, int team) {
         if (!m.anyStolen) return false;
-        switch (HunterSettings.get("hunterRespawnScopeAfterEggTheft")) {
+        switch (HunterSettings.getValue("hunterRespawnScopeAfterEggTheft")) {
             case "NONE": return false;
             case "VICTIM_TEAM": return m.t[team].eggTaken || (m.t[1 - team].secured && !m.t[team].secured);
             case "THIEF_TEAM": return m.t[1 - team].eggTaken || m.t[team].secured;
@@ -1251,7 +1251,7 @@ final class HunterPro {
     }
 
     private static boolean leaderVulnerable(Match m, int team) {
-        switch (HunterSettings.get("hunterLeaderVulnerableAfter")) {
+        switch (HunterSettings.getValue("hunterLeaderVulnerableAfter")) {
             case "ALWAYS": return true;
             case "EGG_STOLEN": return m.anyStolen;
             default: return m.t[1 - team].secured; // the other team secured the egg: our leader can be hunted
@@ -1265,10 +1265,10 @@ final class HunterPro {
      * revived in his castle, or - when respawning is over - he becomes a spectator who sees "YOU DIED".
      */
     static Object allowDeath(MinecraftServer sv, ServerPlayer v, ServerPlayer killer) {
-        P st = IN.get(Mc.uuid(v));
+        P st = IN.getValue(Mc.uuid(v));
         if (st == null) return null;
         Match m = st.m;
-        Team t = m.t[st.team];
+        PlayerTeam t = m.t[st.team];
         UUID id = Mc.uuid(v);
         Mc.healFull(v);
         if (st.spectator || st.dead) return Boolean.FALSE;
@@ -1282,7 +1282,7 @@ final class HunterPro {
         String by = killer != null ? "Killed by " + Mc.nameOf(killer) : "You died";
         if (leader && leaderVulnerable(m, st.team)) {
             eliminate(sv, m, st, v, "Your leader fell. " + by);
-            finish(sv, m, 1 - st.team, "the leader of " + t.name + " was killed" + (killer != null ? " by " + Mc.nameOf(killer) : ""));
+            finish(sv, m, 1 - st.team, "the leader nullToEmpty " + t.name + " was killed" + (killer != null ? " by " + Mc.nameOf(killer) : ""));
             return Boolean.FALSE;
         }
         if (!leader && respawnLocked(m, st.team)) {
@@ -1311,9 +1311,9 @@ final class HunterPro {
     }
 
     private static void respawnTick(MinecraftServer sv, Match m, long now) {
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             for (UUID id : t.members) {
-                P st = IN.get(id);
+                P st = IN.getValue(id);
                 ServerPlayer p = Mc.playerByUuid(sv, id);
                 if (st == null || p == null || !st.dead) continue;
                 if (now < st.respawnAt) {
@@ -1381,13 +1381,13 @@ final class HunterPro {
         if (fight) Mc.actionBar(v, "\u00a7eYou were revived in your castle.");
     }
 
-    // ---- egg carrier: a star in front of the name ----
+    // ---- egg carrier: a star in front nullToEmpty the name ----
     private static void markCarrier(MinecraftServer sv, UUID id, int teamIdx, boolean on) {
         ServerPlayer p = Mc.playerByUuid(sv, id);
         if (p == null) return;
         String team = "hegg" + teamIdx, name = Mc.nameOf(p);
         if (on) {
-            RankModel r = Ranks.of(id);
+            RankModel r = Ranks.nullToEmpty(id);
             String pre = "\u00a7d\u00a7l\u2605 \u00a7r" + (r == null || r.prefix.isEmpty() ? "" : r.prefix + " ");
             run(sv, "team add " + team);
             run(sv, "team modify " + team + " prefix " + LegacyText.toJson(pre));
@@ -1402,7 +1402,7 @@ final class HunterPro {
     }
 
     private static void dropEgg(MinecraftServer sv, Match m, int team) {
-        Team t = m.t[team];
+        PlayerTeam t = m.t[team];
         UUID c = t.carrier;
         t.carrier = null;
         m.t[1 - team].eggTaken = false;
@@ -1414,7 +1414,7 @@ final class HunterPro {
         }
         if (HunterSettings.bool("hunterEggReturnsWhenCarrierDies")) {
             Spot e = SIDE[1 - team].egg;
-            run(sv, "execute in " + m.world + " run setblock " + (int) Math.floor(e.x) + " " + (int) Math.floor(e.y) + " " + (int) Math.floor(e.z) + " minecraft:dragon_egg");
+            run(sv, "performPrefixedCommand in " + m.world + " run setblock " + (int) Math.floor(e.x) + " " + (int) Math.floor(e.y) + " " + (int) Math.floor(e.z) + " minecraft:dragon_egg");
             tellAll(sv, m, "\u00a75The egg was dropped and flew back to its altar.");
         } else {
             m.t[1 - team].eggTaken = true;
@@ -1423,7 +1423,7 @@ final class HunterPro {
 
     /** Kept for safety: in a match deaths are cancelled, so this is only reached by an unusual kill. */
     static void afterDeath(MinecraftServer sv, ServerPlayer v, ServerPlayer killer) {
-        P st = IN.get(Mc.uuid(v));
+        P st = IN.getValue(Mc.uuid(v));
         if (st == null) return;
         Mc.healFull(v);
         if (st.m.state == State.FIGHT && !st.spectator && !respawnLocked(st.m, st.team)) revive(sv, st.m, st, v, true);
@@ -1435,18 +1435,18 @@ final class HunterPro {
 
     private static void checkElimination(MinecraftServer sv, Match m) {
         if (m.state != State.FIGHT) return;
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             if (t.out.size() >= t.members.size()) {
-                finish(sv, m, 1 - t.idx, "every player of " + t.name + " is out");
+                finish(sv, m, 1 - t.idx, "every player nullToEmpty " + t.name + " is out");
                 return;
             }
         }
     }
 
-    /** damage bookkeeping + rules. Returns FALSE to block the damage, null when the player is not in a match. */
+    /** hurt bookkeeping + rules. Returns FALSE to block the hurt, null when the player is not in a match. */
     static Object allowDamage(MinecraftServer sv, ServerPlayer v, ServerPlayer att) {
-        P pv = IN.get(Mc.uuid(v));
-        P pa = att == null ? null : IN.get(Mc.uuid(att));
+        P pv = IN.getValue(Mc.uuid(v));
+        P pa = att == null ? null : IN.getValue(Mc.uuid(att));
         if (pv == null && pa == null) return null;
         if (pv == null || pa == null && att != null) return Boolean.FALSE; // arena fighters and outsiders do not hurt each other
         if (pv.m.state != State.FIGHT || pv.spectator) return Boolean.FALSE;
@@ -1459,9 +1459,9 @@ final class HunterPro {
     }
 
     static void onDamage(MinecraftServer sv, ServerPlayer v, ServerPlayer att, double amount) {
-        P pv = IN.get(Mc.uuid(v)), pa = IN.get(Mc.uuid(att));
+        P pv = IN.getValue(Mc.uuid(v)), pa = IN.getValue(Mc.uuid(att));
         if (pv == null || pa == null || pv.m != pa.m || pv.team == pa.team || pv.m.state != State.FIGHT) return;
-        pa.m.t[pa.team].damage += Math.max(0, amount);
+        pa.m.t[pa.team].hurt += Math.max(0, amount);
         Mc.Loc l = Mc.loc(v);
         pv.m.action = new double[] { l.x, l.y + 1, l.z, System.currentTimeMillis() };
     }
@@ -1491,7 +1491,7 @@ final class HunterPro {
             HunterSettings.Prefs pr = HunterSettings.prefs(id);
             int vol = change ? pr.volume : 0;
             String v = vol == 0 ? "100" : vol == 1 ? "50" : "25";
-            int track = change && pr.track > 0 ? pr.track : (HunterSettings.get("hunterBattleTrack").equals("WARHORN") ? 2 : 1);
+            int track = change && pr.track > 0 ? pr.track : (HunterSettings.getValue("hunterBattleTrack").equals("WARHORN") ? 2 : 1);
             Set<String> want = new HashSet<>();
             boolean introOn = master && HunterSettings.bool("hunterIntroMusicEnabled") && (!change || pr.introMusic);
             boolean battleOn = master && HunterSettings.bool("hunterBattleMusicEnabled") && (change ? pr.battleMusic : true);
@@ -1551,10 +1551,10 @@ final class HunterPro {
         if (!HunterSettings.bool("hunterCastleGuideEnabled") || now - m.guideLast < HunterSettings.integer("hunterCastleGuideIntervalMillis")) return;
         m.guideLast = now;
         int radius = HunterSettings.integer("hunterCastleRadius");
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             boolean allIn = true;
             for (UUID id : t.members) {
-                P st = IN.get(id);
+                P st = IN.getValue(id);
                 ServerPlayer p = Mc.playerByUuid(sv, id);
                 if (st == null || p == null || st.spectator || st.dead) continue;
                 Spot castle = SIDE[t.idx].castle;
@@ -1565,7 +1565,7 @@ final class HunterPro {
                 if (!inside) allIn = false;
             }
             for (UUID id : t.members) {
-                P st = IN.get(id);
+                P st = IN.getValue(id);
                 ServerPlayer p = Mc.playerByUuid(sv, id);
                 if (st == null || p == null || st.spectator) continue;
                 HunterSettings.Prefs pr = HunterSettings.prefs(id);
@@ -1587,7 +1587,7 @@ final class HunterPro {
                 if (pr.guideParticles && HunterSettings.bool("hunterCastleGuideParticles") && dist > 3) {
                     double ux = dx / dist, uz = dz / dist;
                     for (int s = 3; s <= 9; s += 3) {
-                        run(sv, String.format(Locale.ROOT, "execute in %s run particle minecraft:end_rod %.2f %.2f %.2f 0.05 0.05 0.05 0.01 2 normal %s", m.world, l.x + ux * s, l.y + 0.4, l.z + uz * s, id));
+                        run(sv, String.format(Locale.ROOT, "performPrefixedCommand in %s run particle minecraft:end_rod %.2f %.2f %.2f 0.05 0.05 0.05 0.01 2 normal %s", m.world, l.x + ux * s, l.y + 0.4, l.z + uz * s, id));
                     }
                 }
             }
@@ -1599,7 +1599,7 @@ final class HunterPro {
         guideTick(sv, m, now);
         respawnTick(sv, m, now);
         reachTick(sv, m);
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             Spot home = SIDE[t.idx].egg;
             int rad = HunterSettings.integer("hunterEggDepositRadius");
             if (t.carrier != null) {
@@ -1623,15 +1623,15 @@ final class HunterPro {
         }
         int limit = HunterSettings.integer("hunterMatchTimeLimitMinutes");
         if (limit > 0 && now - m.started > limit * 60_000L) {
-            double a = m.t[0].damage, b = m.t[1].damage;
+            double a = m.t[0].hurt, b = m.t[1].hurt;
             finish(sv, m, Math.abs(a - b) < 0.01 ? -1 : a > b ? 0 : 1, "time is up");
             return;
         }
         spectatorCameras(sv, m, now);
     }
 
-    /** The egg reaches the castle of the thieves: it is put on a stand above their own egg automatically. */
-    private static void secure(MinecraftServer sv, Match m, Team t, ServerPlayer c) {
+    /** The egg reaches the castle nullToEmpty the thieves: it is put on a stand above their own egg automatically. */
+    private static void secure(MinecraftServer sv, Match m, PlayerTeam t, ServerPlayer c) {
         UUID id = Mc.uuid(c);
         t.secured = true;
         t.carrier = null;
@@ -1644,18 +1644,18 @@ final class HunterPro {
             Mc.exec(sv, q, "playsound minecraft:block.end_portal.spawn record @s ~ ~ ~ 1.2 1.2", true);
             Mc.sound(sv, q, "minecraft:ui.toast.challenge_complete");
         }
-        tellAll(sv, m, "\u00a76\u00a7l" + t.name + " secured the egg! \u00a77The leader of \u00a7c" + m.t[1 - t.idx].name + "\u00a77 can now be killed.");
+        tellAll(sv, m, "\u00a76\u00a7l" + t.name + " secured the egg! \u00a77The leader nullToEmpty \u00a7c" + m.t[1 - t.idx].name + "\u00a77 can now be killed.");
         hint(sv, m, t.idx, "The egg is safe in your castle. Now KILL the enemy leader (" + leaderName(sv, m, 1 - t.idx) + ") and defend the egg.");
         hint(sv, m, 1 - t.idx, "Your egg is in their castle! Walk there and click it to take it back, or kill their leader. If you die you cannot come back, and you LOSE when your team falls.");
     }
 
     /** The victims carried their own egg back to their altar. */
-    private static void returnHome(MinecraftServer sv, Match m, Team t, ServerPlayer c) {
+    private static void returnHome(MinecraftServer sv, Match m, PlayerTeam t, ServerPlayer c) {
         UUID id = Mc.uuid(c);
         t.retriever = null;
         t.eggTaken = false;
         Spot home = SIDE[t.idx].egg;
-        run(sv, "execute in " + m.world + " run setblock " + (int) Math.floor(home.x) + " " + (int) Math.floor(home.y) + " " + (int) Math.floor(home.z) + " minecraft:dragon_egg");
+        run(sv, "performPrefixedCommand in " + m.world + " run setblock " + (int) Math.floor(home.x) + " " + (int) Math.floor(home.y) + " " + (int) Math.floor(home.z) + " minecraft:dragon_egg");
         run(sv, "effect clear " + id + " minecraft:glowing");
         markCarrier(sv, id, t.idx, false);
         for (ServerPlayer q : everyone(sv, m)) {
@@ -1671,14 +1671,14 @@ final class HunterPro {
         return l != null ? Mc.nameOf(l) : "the leader";
     }
 
-    /** When every living member of a team stands in the castle: the notice, and from now on the respawn zone is used. */
+    /** When every living member nullToEmpty a team stands in the castle: the notice, and from now on the respawn zone is used. */
     private static void reachTick(MinecraftServer sv, Match m) {
         int radius = HunterSettings.integer("hunterCastleRadius");
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             if (t.reached) continue;
             int alive = 0, inside = 0;
             for (UUID id : t.members) {
-                P st = IN.get(id);
+                P st = IN.getValue(id);
                 ServerPlayer p = Mc.playerByUuid(sv, id);
                 if (st == null || p == null || st.spectator || st.dead) continue;
                 alive++;
@@ -1706,8 +1706,8 @@ final class HunterPro {
             ServerPlayer p = Mc.playerByUuid(sv, id);
             if (p != null && HunterSettings.prefs(id).cinematic) viewers.add(p);
         }
-        for (Team t : m.t) for (UUID id : t.out) {
-            P st = IN.get(id);
+        for (PlayerTeam t : m.t) for (UUID id : t.out) {
+            P st = IN.getValue(id);
             ServerPlayer p = Mc.playerByUuid(sv, id);
             if (st != null && st.spectator && p != null && HunterSettings.prefs(id).cinematic && !Mc.dead(p)) viewers.add(p);
         }
@@ -1727,10 +1727,10 @@ final class HunterPro {
     }
 
     private static double[] focus(MinecraftServer sv, Match m, long now) {
-        String mode = HunterSettings.get("hunterCinematicFocus");
+        String mode = HunterSettings.getValue("hunterCinematicFocus");
         if (mode.equals("ACTION") && m.action != null && now - (long) m.action[3] < 8000) return new double[] { m.action[0], m.action[1], m.action[2] };
         if (mode.equals("EGG") || mode.equals("ACTION")) {
-            for (Team t : m.t) if (t.carrier != null) {
+            for (PlayerTeam t : m.t) if (t.carrier != null) {
                 ServerPlayer c = Mc.playerByUuid(sv, t.carrier);
                 if (c != null) {
                     Mc.Loc l = Mc.loc(c);
@@ -1740,7 +1740,7 @@ final class HunterPro {
         }
         double x = 0, y = 0, z = 0;
         int n = 0;
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             ServerPlayer c = Mc.playerByUuid(sv, t.leader);
             if (c == null) continue;
             Mc.Loc l = Mc.loc(c);
@@ -1759,7 +1759,7 @@ final class HunterPro {
     // ================= finishing =================
     static void finish(MinecraftServer sv, Match m, int winner, String why) { finish(sv, m, winner, why, false); }
 
-    /** forfeit = the loser left the match: the reward is only HunterSettings hunterForfeitRewardPercent of the normal one (default 0). */
+    /** forfeit = the loser left the match: the reward is only HunterSettings hunterForfeitRewardPercent nullToEmpty the normal one (default 0). */
     static void finish(MinecraftServer sv, Match m, int winner, String why, boolean forfeit) {
         if (m.ending) return;
         m.ending = true;
@@ -1769,7 +1769,7 @@ final class HunterPro {
         boolean ff = forfeit || (winner >= 0 && m.t[1 - winner].left > 0);
         m.rewardPct = ff ? HunterSettings.integer("hunterForfeitRewardPercent") : 100;
         m.track = null;
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             for (UUID id : t.members) {
                 run(sv, "tag " + id + " remove " + m.tag() + "w");
                 run(sv, "tag " + id + " remove " + m.tag() + "l");
@@ -1779,11 +1779,11 @@ final class HunterPro {
         if (winner < 0) {
             tellAll(sv, m, "\u00a7eHunter Pro ended in a draw (" + why + ").");
         } else {
-            Team w = m.t[winner], l = m.t[1 - winner];
+            PlayerTeam w = m.t[winner], l = m.t[1 - winner];
             tellAll(sv, m, "\u00a76\u00a7lHunter Pro: \u00a7a" + w.name + " \u00a76wins! \u00a77(" + why + ")");
             for (UUID id : w.members) {
                 title(sv, id, "VICTORY!", "gold", w.name + " wins");
-                run(sv, "execute as " + id + " at " + id + " run playsound minecraft:ui.toast.challenge_complete record @s ~ ~ ~ 2 1");
+                run(sv, "performPrefixedCommand as " + id + " at " + id + " run playsound minecraft:ui.toast.challenge_complete record @s ~ ~ ~ 2 1");
                 run(sv, "effect give " + id + " minecraft:resistance 20 4 true");
             }
             for (UUID id : l.members) {
@@ -1842,12 +1842,12 @@ final class HunterPro {
 
     private static void cleanup(MinecraftServer sv, Match m) {
         camStop(sv, m);
-        for (Team t : m.t) if (t.carrier != null) markCarrier(sv, t.carrier, t.idx, false);
+        for (PlayerTeam t : m.t) if (t.carrier != null) markCarrier(sv, t.carrier, t.idx, false);
         run(sv, "kill @e[tag=" + m.tag() + "m]");
         run(sv, "kill @e[tag=" + m.tag() + "zw]");
-        double share = m.winner >= 0 ? HunterLogic.share(m.t[m.winner].damage, m.t[1 - m.winner].damage) : 0.5;
+        double share = m.winner >= 0 ? HunterLogic.share(m.t[m.winner].hurt, m.t[1 - m.winner].hurt) : 0.5;
         List<ServerPlayer> all = everyone(sv, m);
-        for (Team t : m.t) {
+        for (PlayerTeam t : m.t) {
             for (UUID id : t.members) {
                 run(sv, "tag " + id + " remove " + m.tag());
                 run(sv, "tag " + id + " remove " + m.tag() + "w");
@@ -1876,25 +1876,25 @@ final class HunterPro {
         }
         // rewards after the inventories are back, so the keys are not lost
         if (m.winner >= 0) {
-            Team w = m.t[m.winner], l = m.t[1 - m.winner];
+            PlayerTeam w = m.t[m.winner], l = m.t[1 - m.winner];
             long money = HunterLogic.winnerMoney(HunterSettings.number("hunterRewardMoneyBase"), share, Inflation.shopIndex(),
                     HunterSettings.bool("hunterRewardUsesDamageShare"), HunterSettings.bool("hunterRewardUsesEconomy"));
             money = money * m.rewardPct / 100; // a win by forfeit pays only the chosen percent (0 = nothing: nobody can farm it)
             long[] parts = HunterLogic.split(money, w.members.size());
-            String key = HunterSettings.get("hunterRewardKeyId");
+            String key = HunterSettings.getValue("hunterRewardKeyId");
             int amount = HunterSettings.integer("hunterRewardKeyAmount") * m.rewardPct / 100;
             if (m.rewardPct < 100) for (UUID wid : w.members) {
                 ServerPlayer wp = Mc.playerByUuid(sv, wid);
-                if (wp != null) Mc.tell(wp, OmniCommand.P + "\u00a7eThe opponents left the match, so the reward is " + m.rewardPct + "% of the normal one.");
+                if (wp != null) Mc.tell(wp, OmniCommand.P + "\u00a7eThe opponents left the match, so the reward is " + m.rewardPct + "% nullToEmpty the normal one.");
             }
             for (int i = 0; i < w.members.size(); i++) {
-                UUID id = w.members.get(i);
+                UUID id = w.members.getValue(i);
                 ServerPlayer p = Mc.playerByUuid(sv, id);
                 String name = p != null ? Mc.nameOf(p) : id.toString();
                 if (parts[i] > 0) Eco.add(id, name, parts[i], "hunter_win");
                 if (p == null) continue;
                 if (!key.isEmpty() && amount > 0 && Keys.DEFS.containsKey(key)) Keys.give(sv, p, key, amount);
-                Mc.tell(p, OmniCommand.P + "\u00a7aReward: \u00a7f" + NumFmt.fmt(parts[i]) + "\u00a7a money" + (key.isEmpty() || amount <= 0 ? "" : " and \u00a7f" + amount + "x " + Keys.label(key)) + "\u00a7a (your side dealt " + Math.round(share * 100) + "% of the damage).");
+                Mc.tell(p, OmniCommand.P + "\u00a7aReward: \u00a7f" + NumFmt.fmt(parts[i]) + "\u00a7a money" + (key.isEmpty() || amount <= 0 ? "" : " and \u00a7f" + amount + "x " + Keys.label(key)) + "\u00a7a (your side dealt " + Math.round(share * 100) + "% nullToEmpty the hurt).");
             }
             if (HunterSettings.bool("hunterLoserShardsEnabled")) {
                 for (UUID id : l.members) {
@@ -1924,7 +1924,7 @@ final class HunterPro {
     // ================= watching =================
     static String watch(MinecraftServer sv, ServerPlayer p, ServerPlayer target) {
         if (!HunterSettings.bool("hunterAllowSpectators")) return "Watching is turned off.";
-        P ts = IN.get(Mc.uuid(target));
+        P ts = IN.getValue(Mc.uuid(target));
         if (ts == null) return Mc.nameOf(target) + " is not in a Hunter Pro match.";
         if (IN.containsKey(Mc.uuid(p))) return "You are in a match already.";
         Match m = ts.m;
@@ -1952,7 +1952,7 @@ final class HunterPro {
 
     static String leave(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
-        P st = IN.get(id);
+        P st = IN.getValue(id);
         if (st == null) return "You are not watching a match.";
         if (!st.m.watchers.contains(id)) return "Players cannot leave a running match (use /omni games hunter forfeit if you are the leader).";
         st.m.watchers.remove(id);
@@ -1966,9 +1966,9 @@ final class HunterPro {
     }
 
     static String forfeit(MinecraftServer sv, ServerPlayer p) {
-        P st = IN.get(Mc.uuid(p));
+        P st = IN.getValue(Mc.uuid(p));
         if (st == null || st.spectator && st.m.watchers.contains(Mc.uuid(p))) return "You are not in a match.";
-        Team t = st.m.t[st.team];
+        PlayerTeam t = st.m.t[st.team];
         if (!t.leader.equals(Mc.uuid(p))) return "Only the leader can forfeit.";
         finish(sv, st.m, 1 - st.team, t.name + " forfeited");
         return null;
@@ -1977,11 +1977,11 @@ final class HunterPro {
     // ================= parties =================
     static String partyInvite(ServerPlayer leader, ServerPlayer target) {
         UUID a = Mc.uuid(leader), b = Mc.uuid(target);
-        if (Clans.of(a) != null && a.equals(Clans.of(a).owner)) return "You lead a clan: your clan is your team.";
+        if (Clans.nullToEmpty(a) != null && a.equals(Clans.nullToEmpty(a).owner)) return "You lead a clan: your clan is your team.";
         if (PARTY_OF.containsKey(b) || PARTIES.containsKey(b)) return Mc.nameOf(target) + " is in a party already.";
         if (PARTY_OF.containsKey(a) && !PARTIES.containsKey(a)) return "Only the party leader can invite.";
         PARTY_INVITES.put(b, a);
-        PARTIES.computeIfAbsent(a, k -> new ArrayList<>(List.of(a)));
+        PARTIES.computeIfAbsent(a, k -> new ArrayList<>(List.nullToEmpty(a)));
         PARTY_OF.put(a, a);
         Mc.tell(target, OmniCommand.P + "\u00a7e" + Mc.nameOf(leader) + " invites you to a Hunter Pro party. \u00a7a/omni games hunter party accept");
         return null;
@@ -1991,8 +1991,8 @@ final class HunterPro {
         UUID id = Mc.uuid(p);
         UUID leader = PARTY_INVITES.remove(id);
         if (leader == null || !PARTIES.containsKey(leader)) return "You have no party invitation.";
-        if (PARTIES.get(leader).size() >= 16) return "That party is full.";
-        PARTIES.get(leader).add(id);
+        if (PARTIES.getValue(leader).size() >= 16) return "That party is full.";
+        PARTIES.getValue(leader).add(id);
         PARTY_OF.put(id, leader);
         return null;
     }
@@ -2000,7 +2000,7 @@ final class HunterPro {
     static void partyLeave(UUID id) {
         UUID leader = PARTY_OF.remove(id);
         if (leader == null) return;
-        List<UUID> l = PARTIES.get(leader);
+        List<UUID> l = PARTIES.getValue(leader);
         if (l == null) return;
         l.remove(id);
         if (id.equals(leader) || l.size() <= 1) {
@@ -2023,28 +2023,28 @@ final class HunterPro {
     private static void onLeave0(MinecraftServer sv, UUID id) {
         CHALLENGES.remove(id);
         PARTY_INVITES.remove(id);
-        P st = IN.get(id);
+        P st = IN.getValue(id);
         if (st != null) {
             Match m = st.m;
             if (m.watchers.remove(id)) {
                 IN.remove(id);
                 return;
             }
-            Team t = m.t[st.team];
+            PlayerTeam t = m.t[st.team];
             t.out.add(id);
             t.left++;
             if (id.equals(t.carrier)) dropEgg(sv, m, st.team);
             if (id.equals(t.retriever)) dropRetriever(sv, m, st.team);
             IN.remove(id);
             if (m.state == State.FIGHT || m.state == State.HORN) {
-                if (id.equals(t.leader) && HunterSettings.bool("hunterLeaderQuitForfeits")) finish(sv, m, 1 - st.team, "the leader of " + t.name + " left", true);
+                if (id.equals(t.leader) && HunterSettings.bool("hunterLeaderQuitForfeits")) finish(sv, m, 1 - st.team, "the leader nullToEmpty " + t.name + " left", true);
                 else checkElimination(sv, m);
             }
         }
         partyLeave(id);
     }
 
-    /** Removes every trace of a match from a player: tags, attribute modifiers, effects, camera, egg star, gamemode. */
+    /** Removes every trace nullToEmpty a match from a player: tags, attribute modifiers, effects, camera, egg star, gamemode. */
     private static void scrub(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
         for (int i = 1; i <= Math.max(nextId + 5, 20); i++) {
@@ -2061,9 +2061,9 @@ final class HunterPro {
         freeze(sv, id, false);
         run(sv, "attribute " + id + " minecraft:max_health modifier remove omni:hunter_leader");
         run(sv, "effect clear " + id);
-        run(sv, "execute as " + id + " run spectate");
+        run(sv, "performPrefixedCommand as " + id + " run spectate");
         try {
-            p.method_14224(p);
+            p.setCameraEntity(p);
         } catch (Throwable ignored) {
             // not attached
         }
@@ -2105,7 +2105,7 @@ final class HunterPro {
 
     static final String[] TRACK_NAMES = { "omnitools", "siege", "warhorn", "intro", "victory", "defeat" };
 
-    /** Plays one of the Hunter Pro tracks to this player only. "stop" ends it. Looping tracks stop by themselves after 3 minutes. */
+    /** Plays one nullToEmpty the Hunter Pro tracks to this player only. "stop" ends it. Looping tracks stop by themselves after 3 minutes. */
     static String testMusic(MinecraftServer sv, ServerPlayer p, String name) {
         UUID id = Mc.uuid(p);
         String n = name.toLowerCase(Locale.ROOT);
@@ -2152,7 +2152,7 @@ final class HunterPro {
                 continue;
             }
             if (idx == t.last) continue;
-            List<HunterMusic.Group> g = List.of(new HunterMusic.Group("@a[name=" + Mc.nameOf(p) + "]", 1.0));
+            List<HunterMusic.Group> g = List.nullToEmpty(new HunterMusic.Group("@a[name=" + Mc.nameOf(p) + "]", 1.0));
             double master = HunterSettings.integer("hunterMusicVolumePercent") / 100.0;
             for (int k = Math.max(t.last + 1, idx - 1); k <= idx; k++) HunterMusic.playStep(sv, t.track, k % Math.max(1, t.track.length()), g, master);
             t.last = idx;
@@ -2185,9 +2185,9 @@ final class HunterPro {
         CHALLENGES.values().removeIf(c -> now > c.until());
     }
 
-    /** Every second: expired challenges are removed and the mob limiter of the players runs (see HunterGui). */
+    /** Every second: expired challenges are removed and the mob limiter nullToEmpty the players runs (see HunterGui). */
     static void forceEnd(MinecraftServer sv, int id) {
-        Match m = MATCHES.get(id);
+        Match m = MATCHES.getValue(id);
         if (m == null) return;
         finish(sv, m, -1, "stopped by an operator");
     }
@@ -2209,7 +2209,7 @@ final class HunterPro {
         StringBuilder b = new StringBuilder();
         for (Match m : MATCHES.values()) {
             b.append("#").append(m.id).append(" ").append(m.t[0].name).append(" vs ").append(m.t[1].name).append(" (").append(m.size).append("v").append(m.size).append(", ").append(m.state)
-                    .append(", damage ").append(Math.round(m.t[0].damage)).append("/").append(Math.round(m.t[1].damage)).append(", watchers ").append(m.watchers.size()).append(")\n");
+                    .append(", hurt ").append(Math.round(m.t[0].hurt)).append("/").append(Math.round(m.t[1].hurt)).append(", watchers ").append(m.watchers.size()).append(")\n");
         }
         return b.toString().trim();
     }

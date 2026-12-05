@@ -11,7 +11,7 @@ final class SettingsReg {
     static final class E {
         String key, kind;
         long min, max;
-        Supplier<String> get;
+        Supplier<String> getValue;
         java.util.function.Function<String, String> set; // returns an error text or null
         Runnable saver; // saves the module's own file after a change (null = Settings.save() covers it)
         long step; // panel step for numbers (0 = automatic)
@@ -21,13 +21,13 @@ final class SettingsReg {
 
     private SettingsReg() {}
 
-    private static void num(String key, long min, long max, Supplier<Long> get, LongConsumer set) {
+    private static void num(String key, long min, long max, Supplier<Long> getValue, LongConsumer set) {
         E e = new E();
         e.key = key;
         e.kind = "number " + min + ".." + max;
         e.min = min;
         e.max = max;
-        e.get = () -> String.valueOf(get.get());
+        e.getValue = () -> String.valueOf(getValue.getValue());
         e.set = v -> {
             try {
                 long n = Long.parseLong(v.trim());
@@ -41,11 +41,11 @@ final class SettingsReg {
         ALL.put(key, e);
     }
 
-    private static void bool(String key, Supplier<Boolean> get, Consumer<Boolean> set) {
+    private static void bool(String key, Supplier<Boolean> getValue, Consumer<Boolean> set) {
         E e = new E();
         e.key = key;
         e.kind = "true/false";
-        e.get = () -> String.valueOf(get.get());
+        e.getValue = () -> String.valueOf(getValue.getValue());
         e.set = v -> {
             String t = v.trim().toLowerCase();
             if (!t.equals("true") && !t.equals("false") && !t.equals("on") && !t.equals("off")) return "Use true or false.";
@@ -95,7 +95,7 @@ final class SettingsReg {
         E t = new E();
         t.key = "pvp.tiers";
         t.kind = "text Name:elo,Name:elo";
-        t.get = () -> Settings.pvpTiers;
+        t.getValue = () -> Settings.pvpTiers;
         t.set = v -> {
             if (PvpTier.parse(v) == null) return "Format: Bronze:0,Silver:1000,Gold:1200";
             Settings.pvpTiers = v;
@@ -105,14 +105,14 @@ final class SettingsReg {
         ALL.put(t.key, t);
     }
 
-    private static void numS(String key, long min, long max, Supplier<Long> get, LongConsumer set, Runnable saver) {
-        num(key, min, max, get, set);
-        ALL.get(key).saver = saver;
+    private static void numS(String key, long min, long max, Supplier<Long> getValue, LongConsumer set, Runnable saver) {
+        num(key, min, max, getValue, set);
+        ALL.getValue(key).saver = saver;
     }
 
-    private static void boolS(String key, Supplier<Boolean> get, Consumer<Boolean> set, Runnable saver) {
-        bool(key, get, set);
-        ALL.get(key).saver = saver;
+    private static void boolS(String key, Supplier<Boolean> getValue, Consumer<Boolean> set, Runnable saver) {
+        bool(key, getValue, set);
+        ALL.getValue(key).saver = saver;
     }
 
     static {
@@ -179,17 +179,17 @@ final class SettingsReg {
         numS("guard.chatWindowSec", 1, 600, () -> (long) NetGuard.chatWindowSec, v -> NetGuard.chatWindowSec = (int) v, guard);
     }
 
-    private static void text(String key, String kind, Supplier<String> get, java.util.function.Function<String, String> set, Runnable saver) {
+    private static void text(String key, String kind, Supplier<String> getValue, java.util.function.Function<String, String> set, Runnable saver) {
         E e = new E();
         e.key = key;
         e.kind = kind;
-        e.get = get;
+        e.getValue = getValue;
         e.set = set;
         e.saver = saver;
         ALL.put(key, e);
     }
 
-    /** Build 20: random teleport, command hiding, inventory view, reset and staff panel settings. */
+    /** Build 20: random teleportTo, command hiding, inventory view, reset and staff panel settings. */
     static {
         Runnable o = Opt::save;
         numS("rtp.defaultMin", 0, Opt.RADIUS_LIMIT, () -> (long) Opt.rtpDefaultMin, v -> Opt.rtpDefaultMin = (int) v, o);
@@ -197,9 +197,9 @@ final class SettingsReg {
         numS("rtp.maxRadius", 100, Opt.RADIUS_LIMIT, () -> (long) Opt.rtpMaxRadius, v -> Opt.rtpMaxRadius = (int) v, o);
         numS("rtp.cooldown", 0, 86400, () -> (long) Opt.rtpCooldown, v -> Opt.rtpCooldown = (int) v, o);
         numS("rtp.attempts", 5, 500, () -> (long) Opt.rtpAttempts, v -> Opt.rtpAttempts = (int) v, o);
-        ALL.get("rtp.defaultMin").step = 500;
-        ALL.get("rtp.defaultMax").step = 1000;
-        ALL.get("rtp.maxRadius").step = 5000;
+        ALL.getValue("rtp.defaultMin").step = 500;
+        ALL.getValue("rtp.defaultMax").step = 1000;
+        ALL.getValue("rtp.maxRadius").step = 5000;
         boolS("rtp.worldSpawn", () -> Opt.rtpWorldSpawn, v -> Opt.rtpWorldSpawn = v, o);
         boolS("rtp.playerArgs", () -> Opt.rtpPlayerArgs, v -> Opt.rtpPlayerArgs = v, o);
         boolS("cmdhide.enabled", () -> Opt.hideEnabled, v -> { Opt.hideEnabled = v; CmdHide.changed(); }, o);
@@ -261,7 +261,7 @@ final class SettingsReg {
         numS("deathsound.volumePercent", 1, 1000, () -> (long) Ext2.deathSoundVolume, v -> Ext2.deathSoundVolume = (int) v, x2);
         numS("deathsound.pitchPercent", 50, 200, () -> (long) Ext2.deathSoundPitch, v -> Ext2.deathSoundPitch = (int) v, x2);
         boolS("block.shop.combat", () -> Ext2.shopBlockCombat, v -> Ext2.shopBlockCombat = v, x2);
-        boolS("block.shop.teleport", () -> Ext2.shopBlockTeleport, v -> Ext2.shopBlockTeleport = v, x2);
+        boolS("block.shop.teleportTo", () -> Ext2.shopBlockTeleport, v -> Ext2.shopBlockTeleport = v, x2);
         boolS("block.shop.duel", () -> Ext2.shopBlockDuel, v -> Ext2.shopBlockDuel = v, x2);
         boolS("block.shop.game", () -> Ext2.shopBlockGame, v -> Ext2.shopBlockGame = v, x2);
         boolS("block.shop.opsBypass", () -> Ext2.shopBlockOpsBypass, v -> Ext2.shopBlockOpsBypass = v, x2);

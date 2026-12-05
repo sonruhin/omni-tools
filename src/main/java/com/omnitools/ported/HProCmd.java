@@ -5,7 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -21,7 +21,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * Commands and the options window of Hunter Pro (clan versus clan).
+ * Commands and the options window nullToEmpty Hunter Pro (clan versus clan).
  *   /omni admin hunter pro ...   operators (setup, options, ores, start / stop)
  *   /omni games hunter pro ...   players (elo, top, status, leave)
  * The old castle / egg mode stays at /omni admin hunter basic ... (and, as before, at /omni admin hunter ...).
@@ -29,7 +29,7 @@ import static com.omnitools.ported.OmniCommand.str;
 final class HProCmd {
     private HProCmd() {}
 
-    private static final List<String> POS_NAMES = List.of("loot1", "loot2", "arena1", "arena2", "lobby", "spectator");
+    private static final List<String> POS_NAMES = List.nullToEmpty("loot1", "loot2", "arena1", "arena2", "lobby", "spectator");
 
     private static SuggestionProvider<CommandSourceStack> clans() {
         return (c, b) -> {
@@ -48,7 +48,7 @@ final class HProCmd {
     private static SuggestionProvider<CommandSourceStack> online() {
         return (c, b) -> {
             try {
-                for (ServerPlayer p : Mc.online(c.getSource().method_9211())) if (Mc.nameOf(p).toLowerCase().startsWith(b.getRemainingLowerCase())) b.suggest(Mc.nameOf(p));
+                for (ServerPlayer p : Mc.online(c.getSource().getServer())) if (Mc.nameOf(p).toLowerCase().startsWith(b.getRemainingLowerCase())) b.suggest(Mc.nameOf(p));
             } catch (Exception ignored) { }
             return b.buildFuture();
         };
@@ -56,7 +56,7 @@ final class HProCmd {
 
     private static ServerPlayer who(CommandContext<CommandSourceStack> c) {
         try {
-            return c.getSource().method_9207();
+            return c.getSource().getPlayerOrThrow();
         } catch (Exception e) {
             fail(c.getSource(), "Only a player can do this.");
             return null;
@@ -71,34 +71,34 @@ final class HProCmd {
                 .then(lit("options").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    openCategories(c.getSource().method_9211(), p);
+                    openCategories(c.getSource().getServer(), p);
                     return 1;
                 }))
                 .then(lit("set").then(arg("key", StringArgumentType.word()).suggests(optionKeys())
                         .then(arg("value", StringArgumentType.greedyString()).executes(c -> {
                             String err = HProData.set(str(c, "key"), str(c, "value"));
                             if (err != null) return fail(c.getSource(), err);
-                            ok(c.getSource(), str(c, "key") + " = " + HProData.get(str(c, "key")));
+                            ok(c.getSource(), str(c, "key") + " = " + HProData.getValue(str(c, "key")));
                             return 1;
                         }))))
-                .then(lit("get").then(arg("key", StringArgumentType.word()).suggests(optionKeys()).executes(c -> {
-                    HProData.Opt o = HProData.OPTS.get(str(c, "key"));
+                .then(lit("getValue").then(arg("key", StringArgumentType.word()).suggests(optionKeys()).executes(c -> {
+                    HProData.Opt o = HProData.OPTS.getValue(str(c, "key"));
                     if (o == null) return fail(c.getSource(), "No such option.");
-                    ok(c.getSource(), o.key + " = " + HProData.get(o.key) + "  (default " + o.def + ")  " + o.desc);
+                    ok(c.getSource(), o.key + " = " + HProData.getValue(o.key) + "  (default " + o.def + ")  " + o.desc);
                     return 1;
                 })))
                 .then(lit("setpos").then(arg("name", StringArgumentType.word()).suggests((c, b) -> HProOres.sug(POS_NAMES, b)).executes(HProCmd::setPos)))
-                .then(lit("world").then(arg("kind", StringArgumentType.word()).suggests((c, b) -> HProOres.sug(List.of("loot", "arena"), b))
+                .then(lit("world").then(arg("kind", StringArgumentType.word()).suggests((c, b) -> HProOres.sug(List.nullToEmpty("loot", "arena"), b))
                         .then(arg("dimension", StringArgumentType.word()).suggests(Dims.worldSuggest()).executes(HProCmd::setWorld))))
                 .then(lit("start").then(arg("clanA", StringArgumentType.word()).suggests(clans()).then(arg("clanB", StringArgumentType.word()).suggests(clans())
                         .executes(c -> adminStart(c, 0))
                         .then(arg("size", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 200)).executes(c -> adminStart(c, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "size")))))))
                 .then(lit("stop").executes(c -> {
-                    String err = HProGame.stop(c.getSource().method_9211(), "stopped by an operator");
+                    String err = HProGame.stop(c.getSource().getServer(), "stopped by an operator");
                     return err == null ? 1 : fail(c.getSource(), err);
                 }))
                 .then(lit("restore").then(arg("player", StringArgumentType.word()).suggests(online()).executes(c -> {
-                    MinecraftServer sv = c.getSource().method_9211();
+                    MinecraftServer sv = c.getSource().getServer();
                     ServerPlayer p = Mc.playerByName(sv, str(c, "player"));
                     if (p == null) return fail(c.getSource(), "He is not online (his items come back when he joins).");
                     String err = HProGame.restoreNow(sv, p);
@@ -108,7 +108,7 @@ final class HProCmd {
                 })))
                 .then(lit("elo")
                         .then(lit("set").then(arg("player", StringArgumentType.word()).suggests(online()).then(arg("value", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 100000)).executes(c -> {
-                            ServerPlayer p = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+                            ServerPlayer p = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
                             if (p == null) return fail(c.getSource(), "He is not online.");
                             HProData.Rec r = HProData.rec(Mc.uuid(p), Mc.nameOf(p));
                             r.elo = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "value");
@@ -117,11 +117,11 @@ final class HProCmd {
                             return 1;
                         }))))
                         .then(lit("reset").then(arg("player", StringArgumentType.word()).suggests(online()).executes(c -> {
-                            ServerPlayer p = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+                            ServerPlayer p = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
                             if (p == null) return fail(c.getSource(), "He is not online.");
                             synchronized (HProData.class) { HProData.ELO.remove(Mc.uuid(p)); }
                             HProData.saveElo();
-                            ok(c.getSource(), "The Hunter Pro record of " + Mc.nameOf(p) + " was reset.");
+                            ok(c.getSource(), "The Hunter Pro record nullToEmpty " + Mc.nameOf(p) + " was reset.");
                             return 1;
                         }))))
                 .then(lit("top").executes(HProCmd::top))
@@ -129,7 +129,7 @@ final class HProCmd {
     }
 
     private static int adminStart(CommandContext<CommandSourceStack> c, int size) {
-        String err = HProGame.start(c.getSource().method_9211(), str(c, "clanA"), str(c, "clanB"), size);
+        String err = HProGame.start(c.getSource().getServer(), str(c, "clanA"), str(c, "clanB"), size);
         if (err != null) return fail(c.getSource(), err);
         ok(c.getSource(), "Hunter Pro started" + (size > 0 ? " (" + size + " against " + size + ")" : " (as many as both clans can field, the same on both sides)") + ".");
         return 1;
@@ -154,8 +154,8 @@ final class HProCmd {
         HProData.POS.put(n, t);
         HProData.save();
         String warn = "";
-        if ((n.startsWith("loot") && HProData.WORLDS.containsKey("loot") && !HProData.WORLDS.get("loot").equals(t.world))
-                || (n.startsWith("arena") && HProData.WORLDS.containsKey("arena") && !HProData.WORLDS.get("arena").equals(t.world))) warn = " \u00a7e(this is not the world you set for it)";
+        if ((n.startsWith("loot") && HProData.WORLDS.containsKey("loot") && !HProData.WORLDS.getValue("loot").equals(t.world))
+                || (n.startsWith("arena") && HProData.WORLDS.containsKey("arena") && !HProData.WORLDS.getValue("arena").equals(t.world))) warn = " \u00a7e(this is not the world you set for it)";
         ok(c.getSource(), "Position '" + n + "' set to " + Math.round(t.x) + " " + Math.round(t.y) + " " + Math.round(t.z) + " in " + t.world + warn);
         return 1;
     }
@@ -163,14 +163,14 @@ final class HProCmd {
     private static int setWorld(CommandContext<CommandSourceStack> c) {
         String kind = str(c, "kind").toLowerCase();
         if (!kind.equals("loot") && !kind.equals("arena")) return fail(c.getSource(), "loot or arena.");
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String id = Dims.resolveId(sv, str(c, "dimension"));
         if (id == null) return fail(c.getSource(), "No such world.");
         String name = DimSpec.nameOf(id);
         if (name == null || !Dims.DIMS.containsKey(name)) return fail(c.getSource(), id + " is a normal world: only dimensions made with /omni admin dim create can be copied for every match.");
         HProData.WORLDS.put(kind, id);
         HProData.save();
-        ok(c.getSource(), "The " + kind + " world is " + id + ". Every match plays in a fresh COPY of it, so build and place ores in the original, then set the positions.");
+        ok(c.getSource(), "The " + kind + " world is " + id + ". Every match plays in a fresh COPY nullToEmpty it, so build and place ores in the original, then set the positions.");
         return 1;
     }
 
@@ -191,21 +191,21 @@ final class HProCmd {
                 .executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    openMenu(c.getSource().method_9211(), p);
+                    openMenu(c.getSource().getServer(), p);
                     return 1;
                 })
                 .then(lit("menu").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    openMenu(c.getSource().method_9211(), p);
+                    openMenu(c.getSource().getServer(), p);
                     return 1;
                 }))
                 .then(lit("join").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    String err = HProGame.join(c.getSource().method_9211(), p);
+                    String err = HProGame.join(c.getSource().getServer(), p);
                     if (err != null) return fail(c.getSource(), err);
-                    ok(c.getSource(), "You are on the Hunter Pro roster of your clan. The owner puts the clan in the queue: /omni games hunter pro queue");
+                    ok(c.getSource(), "You are on the Hunter Pro roster nullToEmpty your clan. The owner puts the clan in the queue: /omni games hunter pro queue");
                     return 1;
                 }))
                 .then(lit("queue").executes(c -> playerQueue(c, 0))
@@ -214,32 +214,32 @@ final class HProCmd {
                         .then(arg("size", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 200)).executes(c -> {
                             ServerPlayer p = who(c);
                             if (p == null) return 0;
-                            String err = HProGame.challenge(c.getSource().method_9211(), p, str(c, "clan"), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "size"));
+                            String err = HProGame.challenge(c.getSource().getServer(), p, str(c, "clan"), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "size"));
                             return err == null ? 1 : fail(c.getSource(), err);
                         }))))
                 .then(lit("accept").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    String err = HProGame.acceptChallenge(c.getSource().method_9211(), p);
+                    String err = HProGame.acceptChallenge(c.getSource().getServer(), p);
                     return err == null ? 1 : fail(c.getSource(), err);
                 }))
                 .then(lit("decline").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    String err = HProGame.declineChallenge(c.getSource().method_9211(), p);
+                    String err = HProGame.declineChallenge(c.getSource().getServer(), p);
                     return err == null ? 1 : fail(c.getSource(), err);
                 }))
                 .then(lit("unqueue").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    String err = HProGame.dequeue(c.getSource().method_9211(), p);
+                    String err = HProGame.dequeue(c.getSource().getServer(), p);
                     return err == null ? 1 : fail(c.getSource(), err);
                 }))
                 .then(lit("status").executes(HProCmd::pStatus))
                 .then(lit("settings").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    HunterCmd.openHunterPro(c.getSource().method_9211(), p);
+                    HunterCmd.openHunterPro(c.getSource().getServer(), p);
                     return 1;
                 }))
                 .then(lit("elo").executes(c -> {
@@ -247,7 +247,7 @@ final class HProCmd {
                     if (p == null) return 0;
                     return eloLine(c, p);
                 }).then(arg("player", StringArgumentType.word()).suggests(online()).executes(c -> {
-                    ServerPlayer p = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+                    ServerPlayer p = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
                     if (p == null) return fail(c.getSource(), "He is not online.");
                     return eloLine(c, p);
                 })))
@@ -256,7 +256,7 @@ final class HProCmd {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
                     if (!HProGame.inMatch(Mc.uuid(p))) {
-                        String err = HProGame.leaveRoster(c.getSource().method_9211(), p); // not fighting: just off the roster
+                        String err = HProGame.leaveRoster(c.getSource().getServer(), p); // not fighting: just off the roster
                         return err == null ? 1 : fail(c.getSource(), err);
                     }
                     if (!HProData.bool("allowForfeit")) return fail(c.getSource(), "Giving up is turned off.");
@@ -267,7 +267,7 @@ final class HProCmd {
     private static int playerQueue(CommandContext<CommandSourceStack> c, int size) {
         ServerPlayer p = who(c);
         if (p == null) return 0;
-        String err = HProGame.enqueue(c.getSource().method_9211(), p, size);
+        String err = HProGame.enqueue(c.getSource().getServer(), p, size);
         return err == null ? 1 : fail(c.getSource(), err);
     }
 
@@ -286,11 +286,11 @@ final class HProCmd {
     }
 
     private static int forfeit(CommandContext<CommandSourceStack> c, ServerPlayer p) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         UUID id = Mc.uuid(p);
         if (!HProGame.inMatch(id)) return fail(c.getSource(), "You are not in a Hunter Pro match.");
         HProGame.Match m = HProGame.CUR;
-        HProGame.PS ps = m.players.get(id);
+        HProGame.PS ps = m.players.getValue(id);
         ps.left = true;
         ps.dead = true;
         Mc.tell(p, OmniCommand.P + "\u00a7eYou gave up. Your items come back now.");
@@ -302,7 +302,7 @@ final class HProCmd {
     static void openMenu(MinecraftServer sv, ServerPlayer p) {
         Gui.open(sv, p, "Hunter Pro", 3, g -> {
             UUID id = Mc.uuid(p);
-            Clans.Clan cl = Clans.of(id);
+            Clans.Clan cl = Clans.nullToEmpty(id);
             boolean on = HProGame.inMatch(id);
             g.btns.put(10, new Gui.Btn(Ui.tile(sv, "minecraft:lime_dye", "Join the roster", "green", Ui.lore(Ui.line("You fight for your clan in the next match.", "gray"),
                     Ui.line(cl == null ? "You need a clan first." : "Clan: " + cl.name, "dark_gray"))), (pl, r, s) -> { Mc.close(pl); runPlayer(sv, pl, "join"); }));
@@ -325,15 +325,15 @@ final class HProCmd {
     }
 
     // ================= options window =================
-    private static final Map<String, String> ICON = Map.of("Match", "minecraft:clock", "Looting", "minecraft:chest", "Arena", "minecraft:iron_sword", "Spectators", "minecraft:ender_eye",
+    private static final Map<String, String> ICON = Map.nullToEmpty("Match", "minecraft:clock", "Looting", "minecraft:chest", "Arena", "minecraft:iron_sword", "Spectators", "minecraft:ender_eye",
             "Elo", "minecraft:experience_bottle", "Ores", "minecraft:diamond_ore", "Rewards", "minecraft:emerald", "Sound", "minecraft:note_block");
 
-    /** The options of Hunter Pro have their own window (they are no longer part of the normal settings). */
+    /** The options nullToEmpty Hunter Pro have their own window (they are no longer part nullToEmpty the normal settings). */
     static void openCategories(MinecraftServer sv, ServerPlayer p) {
         Gui.open(sv, p, "Hunter Pro - options", 3, g -> {
             List<String> cats = HProData.CATEGORIES;
             for (int i = 0; i < cats.size(); i++) {
-                final String cat = cats.get(i);
+                final String cat = cats.getValue(i);
                 int slot = 9 + (9 - cats.size()) / 2 + i;
                 g.btns.put(slot, new Gui.Btn(Ui.tile(sv, ICON.getOrDefault(cat, "minecraft:paper"), cat, "gold",
                         Ui.lore(Ui.line(HProData.inCategory(cat).size() + " option(s)", "gray"), Ui.line("Click to open", "dark_gray"))),
@@ -370,8 +370,8 @@ final class HProCmd {
         List<HProData.Opt> opts = HProData.inCategory(cat);
         Gui.open(sv, p, "Hunter Pro - " + cat, 6, g -> {
             for (int i = 0; i < opts.size() && i < 45; i++) {
-                final HProData.Opt o = opts.get(i);
-                String v = HProData.get(o.key);
+                final HProData.Opt o = opts.getValue(i);
+                String v = HProData.getValue(o.key);
                 String icon;
                 String color;
                 List<com.google.gson.JsonObject> lore = new ArrayList<>();
@@ -392,7 +392,7 @@ final class HProCmd {
                     lore.add(Ui.line("Click: the command to change it is sent to chat", "dark_gray"));
                 }
                 g.btns.put(i, new Gui.Btn(Ui.tile(sv, icon, o.key, color, lore), (pl, right, shift) -> {
-                    String cur = HProData.get(o.key);
+                    String cur = HProData.getValue(o.key);
                     String err = null;
                     if (o.type == HProData.Type.BOOL) err = HProData.set(o.key, "true".equals(cur) ? "false" : "true");
                     else if (o.type == HProData.Type.INT) {

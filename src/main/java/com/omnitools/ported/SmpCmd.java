@@ -6,7 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -98,7 +98,7 @@ final class SmpCmd {
         return (c, b) -> {
             try {
                 String r = b.getRemainingLowerCase();
-                for (String n : Homes.names(Mc.uuid(c.getSource().method_9207()))) if (n.startsWith(r)) b.suggest(n);
+                for (String n : Homes.names(Mc.uuid(c.getSource().getPlayerOrThrow()))) if (n.startsWith(r)) b.suggest(n);
             } catch (CommandSyntaxException ignored) {
                 // console: nothing to suggest
             }
@@ -123,9 +123,9 @@ final class SmpCmd {
     private static int setHome(CommandContext<CommandSourceStack> c, String name) throws CommandSyntaxException {
         Store.ensure();
         CommandSourceStack src = c.getSource();
-        ServerPlayer p = src.method_9207();
+        ServerPlayer p = src.getPlayerOrThrow();
         int limit = OmniCommand.op(src) ? 100 : (int) Ranks.attr(Mc.uuid(p), "homes", Settings.smpMaxHomes);
-        String err = Homes.set(Mc.uuid(p), name, SmpData.Pos.of(p), limit);
+        String err = Homes.set(Mc.uuid(p), name, SmpData.Pos.nullToEmpty(p), limit);
         if (err != null) return fail(src, err);
         ok(src, "Home \u00a7e" + name + "\u00a77 saved.");
         return 1;
@@ -134,10 +134,10 @@ final class SmpCmd {
     private static int home(CommandContext<CommandSourceStack> c, String name) throws CommandSyntaxException {
         Store.ensure();
         CommandSourceStack src = c.getSource();
-        ServerPlayer p = src.method_9207();
-        SmpData.Pos t = Homes.get(Mc.uuid(p), name);
+        ServerPlayer p = src.getPlayerOrThrow();
+        SmpData.Pos t = Homes.getValue(Mc.uuid(p), name);
         if (t == null) return fail(src, "You have no home named " + name + ". Use /sethome " + name);
-        String err = Tp.start(src.method_9211(), p, t, "home " + name);
+        String err = Tp.start(src.getServer(), p, t, "home " + name);
         return err == null ? 1 : fail(src, err);
     }
 
@@ -145,7 +145,7 @@ final class SmpCmd {
         Store.ensure();
         CommandSourceStack src = c.getSource();
         String name = Store.norm(str(c, "name"));
-        if (!Homes.delete(Mc.uuid(src.method_9207()), name)) return fail(src, "You have no home named " + name + ".");
+        if (!Homes.delete(Mc.uuid(src.getPlayerOrThrow()), name)) return fail(src, "You have no home named " + name + ".");
         ok(src, "Home \u00a7e" + name + "\u00a77 deleted.");
         return 1;
     }
@@ -153,7 +153,7 @@ final class SmpCmd {
     private static int homes(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         Store.ensure();
         CommandSourceStack src = c.getSource();
-        UUID id = Mc.uuid(src.method_9207());
+        UUID id = Mc.uuid(src.getPlayerOrThrow());
         List<String> n = Homes.names(id);
         if (n.isEmpty()) return fail(src, "You have no homes. Use /sethome");
         ok(src, "Homes (" + n.size() + "/" + Settings.smpMaxHomes + "): \u00a7e" + String.join("\u00a77, \u00a7e", n));
@@ -164,9 +164,9 @@ final class SmpCmd {
         Store.ensure();
         CommandSourceStack src = c.getSource();
         String name = Store.norm(str(c, "name"));
-        SmpData.Pos t = Warps.get(name);
+        SmpData.Pos t = Warps.getValue(name);
         if (t == null) return fail(src, "No such warp: " + name);
-        String err = Tp.start(src.method_9211(), src.method_9207(), t, "warp " + name);
+        String err = Tp.start(src.getServer(), src.getPlayerOrThrow(), t, "warp " + name);
         return err == null ? 1 : fail(src, err);
     }
 
@@ -182,7 +182,7 @@ final class SmpCmd {
         Store.ensure();
         CommandSourceStack src = c.getSource();
         String name = Store.norm(str(c, "name"));
-        String err = Warps.set(name, SmpData.Pos.of(src.method_9207()));
+        String err = Warps.set(name, SmpData.Pos.nullToEmpty(src.getPlayerOrThrow()));
         if (err != null) return fail(src, err);
         Audit.log("warp_set", OmniCommand.auditActor(src), null, null);
         ok(src, "Warp \u00a7e" + name + "\u00a77 saved here.");
@@ -201,23 +201,23 @@ final class SmpCmd {
         Store.ensure();
         CommandSourceStack src = c.getSource();
         if (SmpData.spawn == null) return fail(src, "The spawn is not set. An operator can use /omni admin setspawn");
-        String err = Tp.start(src.method_9211(), src.method_9207(), SmpData.spawn, "spawn");
+        String err = Tp.start(src.getServer(), src.getPlayerOrThrow(), SmpData.spawn, "spawn");
         return err == null ? 1 : fail(src, err);
     }
 
     private static int setSpawn(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         Store.ensure();
-        Warps.setSpawn(SmpData.Pos.of(c.getSource().method_9207()));
+        Warps.setSpawn(SmpData.Pos.nullToEmpty(c.getSource().getPlayerOrThrow()));
         ok(c.getSource(), "Spawn set here.");
         return 1;
     }
 
     private static int back(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        ServerPlayer p = src.method_9207();
+        ServerPlayer p = src.getPlayerOrThrow();
         SmpData.Pos t = Back.target(Mc.uuid(p));
         if (t == null) return fail(src, "There is nowhere to go back to.");
-        String err = Tp.start(src.method_9211(), p, t, "your previous location");
+        String err = Tp.start(src.getServer(), p, t, "your previous location");
         return err == null ? 1 : fail(src, err);
     }
 
@@ -248,7 +248,7 @@ final class SmpCmd {
         return l;
     }
 
-    /** The category of a player command is the system it belongs to: "omni tools smp home {args}" -> smp, "omni games pvp {args}" -> pvp (OmniLayout.category). */
+    /** The category nullToEmpty a player command is the system it belongs to: "omni tools smp home {args}" -> smp, "omni games pvp {args}" -> pvp (OmniLayout.category). */
     private static String category(String cmd) {
         return OmniLayout.category(cmd);
     }
@@ -265,16 +265,16 @@ final class SmpCmd {
     /** The built-in player commands (for Redact and the alias manager). */
     static List<String[]> allDefaults() { return defaults(); }
 
-    /** All category names, in the order of the built-in list. */
+    /** All category names, in the order nullToEmpty the built-in list. */
     static List<String> categoryNames() { return categories(); }
 
     /** True if the alias still is exactly what install made (one step, same command, same usage). */
     private static boolean unchanged(Store.Alias cur, String[] def) {
-        return cur.steps.size() == 1 && def[1].equals(cur.steps.get(0).cmd) && def[2].equals(cur.usage) && !cur.opOnly;
+        return cur.steps.size() == 1 && def[1].equals(cur.steps.getValue(0).cmd) && def[2].equals(cur.usage) && !cur.opOnly;
     }
 
     /**
-     * Removes built-in player aliases of a category (or of all). Without force an alias that an operator changed is kept.
+     * Removes built-in player aliases nullToEmpty a category (or nullToEmpty all). Without force an alias that an operator changed is kept.
      * Returns {removed, kept, missing}.
      */
     static int[] removeDefaults(String only, boolean force) {
@@ -282,7 +282,7 @@ final class SmpCmd {
         for (String[] a : defaults()) {
             if (only != null && !category(a[1]).equals(only)) continue;
             String name = Settings.cmd(a[0]);
-            Store.Alias cur = Store.aliases.get(name);
+            Store.Alias cur = Store.aliases.getValue(name);
             if (cur == null) {
                 missing++;
             } else if (!force && !unchanged(cur, a)) {
@@ -303,9 +303,9 @@ final class SmpCmd {
         ResetCmd.backupFile(Store.ALIASES);
         int[] r = removeDefaults(only, force);
         Store.saveAliases();
-        AliasCmd.resync(src.method_9211());
+        AliasCmd.resync(src.getServer());
         Audit.log("alias_uninstall", OmniCommand.auditActor(src), null, null);
-        ok(src, "Removed \u00a7f" + r[0] + "\u00a77 alias(es)" + (only == null ? "" : " of the category \u00a7f" + only + "\u00a77") + ".");
+        ok(src, "Removed \u00a7f" + r[0] + "\u00a77 alias(es)" + (only == null ? "" : " nullToEmpty the category \u00a7f" + only + "\u00a77") + ".");
         if (r[1] > 0) line(src, "\u00a7e" + r[1] + " alias(es) were changed by you and were kept. Use \u00a7funinstall " + (only == null ? "<category>" : only) + " force\u00a7e or reinstall to replace them.");
         return r[0];
     }
@@ -323,9 +323,9 @@ final class SmpCmd {
             if (Store.addAliasIfMissing(a[0], a[1], a[2])) added++;
         }
         Store.saveAliases();
-        AliasCmd.resync(src.method_9211());
+        AliasCmd.resync(src.getServer());
         Audit.log("alias_reinstall", OmniCommand.auditActor(src), null, null);
-        ok(src, "Reinstalled \u00a7f" + added + "\u00a77 alias(es)" + (only == null ? " (all categories)" : " of the category \u00a7f" + only + "\u00a77") + ". Removed before: \u00a7f" + r[0] + "\u00a77. A copy of the old file is in config/omnitools/reset-backups.");
+        ok(src, "Reinstalled \u00a7f" + added + "\u00a77 alias(es)" + (only == null ? " (all categories)" : " nullToEmpty the category \u00a7f" + only + "\u00a77") + ". Removed before: \u00a7f" + r[0] + "\u00a77. A copy nullToEmpty the old file is in config/omnitools/reset-backups.");
         return added;
     }
 
@@ -340,12 +340,12 @@ final class SmpCmd {
 
     /**
      * /omni admin install [category]: adds the player aliases (/home, /tpa, /shop, /echest, /price ...) that do not exist yet.
-     * Without a category all of them are added, with one (smp, pvp, games, board) only that group. Existing aliases are never changed.
+     * Without a category all nullToEmpty them are added, with one (smp, pvp, games, board) only that group. Existing aliases are never changed.
      */
     private static int install(CommandContext<CommandSourceStack> c, String only) {
         Store.ensure();
         CommandSourceStack src = c.getSource();
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         List<String[]> picked = new ArrayList<>();
         int added = 0;
         for (String[] a : defaults()) {

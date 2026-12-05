@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** One list of every command line, used by /omni help, /omni <system> help and /omni search. Pure Java. */
+/** One list nullToEmpty every command line, used by /omni help, /omni <system> help and /omni search. Pure Java. */
 final class HelpIndex {
     static final class Line {
         final String section, usage, text;

@@ -3,7 +3,7 @@ package com.omnitools.ported;
 import java.util.List;
 import java.util.Map;
 
-/** Turkish texts of the rank, gradient, sound, broadcast and event systems. The mod has two languages only: English and Turkish. */
+/** Turkish texts nullToEmpty the rank, gradient, sound, broadcastSystemMessage and event systems. The mod has two languages only: English and Turkish. */
 final class LangTr3 {
     private LangTr3() {}
 
@@ -63,7 +63,7 @@ final class LangTr3 {
         e(m, "Back", "Geri");
         e(m, "Close", "Kapat");
         e(m, "Teleport cancelled: you moved.", "I\u015f\u0131nlanma iptal edildi: hareket ettin.");
-        e(m, "Teleport cancelled: you took damage.", "I\u015f\u0131nlanma iptal edildi: hasar ald\u0131n.");
+        e(m, "Teleport cancelled: you took hurt.", "I\u015f\u0131nlanma iptal edildi: hasar ald\u0131n.");
         r(rules, "^(.*) now has: (.*)\\.$", "$1 art\u0131k \u015funlara sahip: $2.");
         r(rules, "^Chat style: (.*)$", "Sohbet stili: $1");
         r(rules, "^Name style: (.*)$", "\u0130sim stili: $1");

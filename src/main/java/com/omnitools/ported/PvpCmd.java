@@ -6,7 +6,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -57,7 +57,7 @@ final class PvpCmd {
 
     private static int join(CommandContext<CommandSourceStack> c, String arena) throws CommandSyntaxException {
         Store.ensure();
-        ServerPlayer p = c.getSource().method_9207();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         UUID id = Mc.uuid(p);
         String mode = Store.norm(str(c, "mode"));
         String busy = Session.busyReason(id);
@@ -65,11 +65,11 @@ final class PvpCmd {
         if (!GameDef.TYPES.contains(mode)) return fail(c.getSource(), "Modes: duel, ffa, tdm, koth, lms, practice.");
         GameDef a = null;
         if (arena != null) {
-            a = GameDef.get(arena, "pvp");
+            a = GameDef.getValue(arena, "pvp");
             if (a == null || !a.type.equals(mode)) return fail(c.getSource(), "No such " + mode + " arena.");
         } else {
             boolean any = false;
-            for (GameDef d : GameDef.ALL.values()) if (d.kind.equals("pvp") && d.type.equals(mode) && d.problem(c.getSource().method_9211()) == null) any = true;
+            for (GameDef d : GameDef.ALL.values()) if (d.kind.equals("pvp") && d.type.equals(mode) && d.problem(c.getSource().getServer()) == null) any = true;
             if (!any) return fail(c.getSource(), "There is no ready " + mode + " arena.");
         }
         PvpStats.Q.removeIf(e -> e.id.equals(id));
@@ -77,7 +77,7 @@ final class PvpCmd {
         e.id = id;
         e.mode = mode;
         e.arena = a == null ? null : a.name;
-        e.elo = PvpStats.get(id, mode).elo;
+        e.elo = PvpStats.getValue(id, mode).elo;
         e.since = System.currentTimeMillis();
         PvpStats.Q.add(e);
         PvpStats.name(id, Mc.nameOf(p));
@@ -87,7 +87,7 @@ final class PvpCmd {
     }
 
     private static int leaveQueue(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        UUID id = Mc.uuid(c.getSource().method_9207());
+        UUID id = Mc.uuid(c.getSource().getPlayerOrThrow());
         if (!PvpStats.Q.removeIf(e -> e.id.equals(id))) return fail(c.getSource(), "You are not in a queue.");
         PvpStats.save();
         ok(c.getSource(), "You left the queue.");
@@ -95,7 +95,7 @@ final class PvpCmd {
     }
 
     private static int status(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        Matchmaker.Entry e = PvpStats.queued(Mc.uuid(c.getSource().method_9207()));
+        Matchmaker.Entry e = PvpStats.queued(Mc.uuid(c.getSource().getPlayerOrThrow()));
         if (e == null) return fail(c.getSource(), "You are not in a queue.");
         long w = (System.currentTimeMillis() - e.since) / 1000;
         ok(c.getSource(), "Queue " + e.mode + ", waiting " + w + "s, Elo window \u00b1" + Matchmaker.window(w * 1000) + ", " + PvpStats.Q.size() + " in queue.");
@@ -103,15 +103,15 @@ final class PvpCmd {
     }
 
     private static int stats(CommandContext<CommandSourceStack> c, String who) throws CommandSyntaxException {
-        MinecraftServer sv = c.getSource().method_9211();
-        Map.Entry<UUID, String> t = who == null ? Map.entry(Mc.uuid(c.getSource().method_9207()), Mc.nameOf(c.getSource().method_9207())) : Social.resolve(sv, who);
+        MinecraftServer sv = c.getSource().getServer();
+        Map.Entry<UUID, String> t = who == null ? Map.entry(Mc.uuid(c.getSource().getPlayerOrThrow()), Mc.nameOf(c.getSource().getPlayerOrThrow())) : Social.resolve(sv, who);
         if (t == null) return fail(c.getSource(), "Unknown player.");
-        Map<String, PvpStats.S> m = PvpStats.STAT.get(t.getKey());
+        Map<String, PvpStats.S> m = PvpStats.STAT.getValue(t.getKey());
         if (m == null || m.isEmpty()) return fail(c.getSource(), t.getValue() + " has no PvP stats yet.");
-        ok(c.getSource(), "Stats of \u00a7e" + t.getValue());
+        ok(c.getSource(), "Stats nullToEmpty \u00a7e" + t.getValue());
         for (Map.Entry<String, PvpStats.S> e : m.entrySet()) {
             PvpStats.S s = e.getValue();
-            line(c.getSource(), "\u00a7f" + e.getKey() + "\u00a77: Elo " + s.elo + " (" + PvpTier.of(PvpCore.tiers(), s.elo).name + "), W/L/D " + s.wins + "/" + s.losses + "/" + s.draws + ", K/D " + s.kills + "/" + s.deaths + ", streak " + s.streak + " (best " + s.best + ")");
+            line(c.getSource(), "\u00a7f" + e.getKey() + "\u00a77: Elo " + s.elo + " (" + PvpTier.nullToEmpty(PvpCore.tiers(), s.elo).name + "), W/L/D " + s.wins + "/" + s.losses + "/" + s.draws + ", K/D " + s.kills + "/" + s.deaths + ", streak " + s.streak + " (best " + s.best + ")");
         }
         return 1;
     }
@@ -126,8 +126,8 @@ final class PvpCmd {
     }
 
     private static int bountySet(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        MinecraftServer sv = c.getSource().method_9211();
-        ServerPlayer me = c.getSource().method_9207();
+        MinecraftServer sv = c.getSource().getServer();
+        ServerPlayer me = c.getSource().getPlayerOrThrow();
         Map.Entry<UUID, String> t = Social.resolve(sv, str(c, "player"));
         if (t == null) return fail(c.getSource(), "Unknown player.");
         long amount = LongArgumentType.getLong(c, "amount");
@@ -146,9 +146,9 @@ final class PvpCmd {
     }
 
     private static int tier(CommandContext<CommandSourceStack> c, String mode) throws CommandSyntaxException {
-        UUID id = Mc.uuid(c.getSource().method_9207());
-        PvpStats.S s = PvpStats.get(id, mode);
-        PvpTier.T now = PvpTier.of(PvpCore.tiers(), s.elo), next = PvpTier.next(PvpCore.tiers(), s.elo);
+        UUID id = Mc.uuid(c.getSource().getPlayerOrThrow());
+        PvpStats.S s = PvpStats.getValue(id, mode);
+        PvpTier.T now = PvpTier.nullToEmpty(PvpCore.tiers(), s.elo), next = PvpTier.next(PvpCore.tiers(), s.elo);
         ok(c.getSource(), mode + ": \u00a7e" + now.name + "\u00a77, Elo \u00a7f" + s.elo + (next == null ? "\u00a77 (top league)" : "\u00a77, " + (next.from - s.elo) + " to " + next.name));
         return 1;
     }
@@ -156,24 +156,24 @@ final class PvpCmd {
     private static int arenas(CommandContext<CommandSourceStack> c) {
         int n = 0;
         for (GameDef d : GameDef.ALL.values()) {
-            if (!d.kind.equals("pvp") || d.problem(c.getSource().method_9211()) != null) continue;
+            if (!d.kind.equals("pvp") || d.problem(c.getSource().getServer()) != null) continue;
             n++;
-            Session s = Session.BY_GAME.get(d.name);
+            Session s = Session.BY_GAME.getValue(d.name);
             line(c.getSource(), "\u00a7e" + d.name + "\u00a77 " + d.type + " " + (s == null ? "free" : s.status()));
         }
         return n == 0 ? fail(c.getSource(), "There are no ready arenas.") : n;
     }
 
     private static int leave(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        if (!Session.leave(Mc.uuid(c.getSource().method_9207()))) return fail(c.getSource(), "You are not in a match.");
+        if (!Session.leave(Mc.uuid(c.getSource().getPlayerOrThrow()))) return fail(c.getSource(), "You are not in a match.");
         ok(c.getSource(), "You left the match.");
         return 1;
     }
 
     private static int spectate(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        GameDef d = GameDef.get(str(c, "arena"), "pvp");
+        GameDef d = GameDef.getValue(str(c, "arena"), "pvp");
         if (d == null) return fail(c.getSource(), "No such arena.");
-        String err = Session.spectate(c.getSource().method_9211(), d, c.getSource().method_9207());
+        String err = Session.spectate(c.getSource().getServer(), d, c.getSource().getPlayerOrThrow());
         if (err != null) return fail(c.getSource(), err);
         ok(c.getSource(), "You are watching. Leave with /pvp leave.");
         return 1;
@@ -196,11 +196,11 @@ final class PvpCmd {
             if (free.isEmpty()) continue;
             List<Matchmaker.Entry> online = new ArrayList<>();
             for (Matchmaker.Entry e : PvpStats.Q) if (e.mode.equals(mode) && Mc.playerByUuid(sv, e.id) != null && Session.busyReason(e.id) == null) online.add(e);
-            int size = Math.max(2, free.get(0).min);
+            int size = Math.max(2, free.getValue(0).min);
             for (List<Matchmaker.Entry> g : Matchmaker.match(online, size, now)) {
                 GameDef pick = null;
                 for (Matchmaker.Entry e : g) if (e.arena != null) for (GameDef d : free) if (d.name.equals(e.arena)) pick = d;
-                if (pick == null && !free.isEmpty()) pick = free.get(0);
+                if (pick == null && !free.isEmpty()) pick = free.getValue(0);
                 if (pick == null) break;
                 free.remove(pick);
                 List<ServerPlayer> pl = new ArrayList<>();

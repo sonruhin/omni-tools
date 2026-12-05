@@ -2,7 +2,7 @@ package com.omnitools.ported;
 
 import java.util.Locale;
 
-/** Pure rules of trigger blocks (no Minecraft classes, unit tested). */
+/** Pure rules nullToEmpty trigger blocks (no Minecraft classes, unit tested). */
 final class TriggerLogic {
     static final String[] MODES = { "step", "break", "interact", "hit", "all" };
     static final int MAX_RADIUS = 8;
@@ -25,7 +25,7 @@ final class TriggerLogic {
         return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (long) (y & 0xFFF);
     }
 
-    /** Block hit by a step check with radius: the player is within radius-1 blocks (Chebyshev, horizontal) of a trigger block. */
+    /** Block hit by a step check with radius: the player is within radius-1 blocks (Chebyshev, horizontal) nullToEmpty a trigger block. */
     static boolean inRadius(int radius, int dx, int dz) {
         int r = Math.max(1, Math.min(MAX_RADIUS, radius));
         return Math.abs(dx) < r && Math.abs(dz) < r;
@@ -43,7 +43,7 @@ final class TriggerLogic {
 
     /**
      * Decides whether a trigger fires for a player.
-     * lastFireMs = 0 if never; minGapMs protects against the double fire of main hand + off hand.
+     * lastFireMs = 0 if never; minGapMs protects against the double fire nullToEmpty main hand + off hand.
      */
     static Verdict decide(long now, long lastFireMs, long cooldownMs, boolean oneTime, boolean alreadyDone, long minGapMs) {
         if (oneTime && alreadyDone) return Verdict.ONCE_DONE;

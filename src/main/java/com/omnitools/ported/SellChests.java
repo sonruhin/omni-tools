@@ -12,7 +12,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -33,7 +33,7 @@ import static com.omnitools.ported.OmniCommand.str;
 
 /**
  * Sell chests (price profiles + the virtual sell chest) and /sell (fast sell). Data: config/omnitools/sellchests.json.
- * The price of an item comes from SellLogic (exact -> pattern/tag -> rarity tier -> none), so the sell chest, /sell
+ * The price nullToEmpty an item comes from SellLogic (exact -> pattern/tag -> rarity tier -> none), so the sell chest, /sell
  * and later systems share one resolver. The profile named "default" is used by /sell (setting fastProfile).
  */
 final class SellChests {
@@ -51,7 +51,7 @@ final class SellChests {
 
     static final Map<String, Profile> PROFILES = new TreeMap<>();
 
-    // ---- fast sell settings (own section of sellchests.json; the generic settings panel can take them over later) ----
+    // ---- fast sell settings (own section nullToEmpty sellchests.json; the generic settings panel can take them over later) ----
     static boolean fastSell = true;
     static int cooldownSeconds = 1;
     static String fastProfile = DEFAULT;
@@ -61,7 +61,7 @@ final class SellChests {
     static long confirmAbove = 0;
     /** sell multiplier in percent (100 = x1). One global value for now. */
     static int multiplierPercent = 100;
-    /** enchantments add to the price of an item: 100 = the EnchantValue table, 0 = off */
+    /** enchantments add to the price nullToEmpty an item: 100 = the EnchantValue table, 0 = off */
     static int enchantPercent = 100;
     static boolean sounds = true;
 
@@ -84,24 +84,24 @@ final class SellChests {
         Store.loadFile(FILE, root -> {
             if (root.has("settings")) {
                 JsonObject s = root.getAsJsonObject("settings");
-                if (s.has("fastSell")) fastSell = s.get("fastSell").getAsBoolean();
-                if (s.has("cooldownSeconds")) cooldownSeconds = Math.max(0, Math.min(3600, s.get("cooldownSeconds").getAsInt()));
-                if (s.has("fastProfile")) fastProfile = s.get("fastProfile").getAsString();
-                if (s.has("defaultWholeStack")) defaultWholeStack = s.get("defaultWholeStack").getAsBoolean();
-                if (s.has("confirmAbove")) confirmAbove = Math.max(0, s.get("confirmAbove").getAsLong());
-                if (s.has("enchantPercent")) enchantPercent = Math.max(0, Math.min(100_000, s.get("enchantPercent").getAsInt()));
-                if (s.has("multiplierPercent")) multiplierPercent = Math.max(1, Math.min(100_000, s.get("multiplierPercent").getAsInt()));
-                if (s.has("sounds")) sounds = s.get("sounds").getAsBoolean();
+                if (s.has("fastSell")) fastSell = s.getValue("fastSell").getAsBoolean();
+                if (s.has("cooldownSeconds")) cooldownSeconds = Math.max(0, Math.min(3600, s.getValue("cooldownSeconds").getAsInt()));
+                if (s.has("fastProfile")) fastProfile = s.getValue("fastProfile").getAsString();
+                if (s.has("defaultWholeStack")) defaultWholeStack = s.getValue("defaultWholeStack").getAsBoolean();
+                if (s.has("confirmAbove")) confirmAbove = Math.max(0, s.getValue("confirmAbove").getAsLong());
+                if (s.has("enchantPercent")) enchantPercent = Math.max(0, Math.min(100_000, s.getValue("enchantPercent").getAsInt()));
+                if (s.has("multiplierPercent")) multiplierPercent = Math.max(1, Math.min(100_000, s.getValue("multiplierPercent").getAsInt()));
+                if (s.has("sounds")) sounds = s.getValue("sounds").getAsBoolean();
             }
             if (root.has("profiles")) {
                 for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("profiles").entrySet()) {
                     JsonObject o = e.getValue().getAsJsonObject();
                     Profile p = new Profile();
                     p.name = e.getKey();
-                    p.large = o.has("large") && o.get("large").getAsBoolean();
+                    p.large = o.has("large") && o.getValue("large").getAsBoolean();
                     SellLogic.Table t = p.table;
-                    if (o.has("baseUnit")) t.baseUnit = Math.max(0, o.get("baseUnit").getAsLong());
-                    if (o.has("tierFallback")) t.tierFallback = o.get("tierFallback").getAsBoolean();
+                    if (o.has("baseUnit")) t.baseUnit = Math.max(0, o.getValue("baseUnit").getAsLong());
+                    if (o.has("tierFallback")) t.tierFallback = o.getValue("tierFallback").getAsBoolean();
                     if (o.has("tiers")) {
                         t.tiers.clear();
                         for (Map.Entry<String, JsonElement> x : o.getAsJsonObject("tiers").entrySet()) t.tiers.put(x.getKey(), x.getValue().getAsLong());
@@ -161,7 +161,7 @@ final class SellChests {
         }
     }
 
-    static Profile profile(String name) { return PROFILES.get(Store.norm(name)); }
+    static Profile profile(String name) { return PROFILES.getValue(Store.norm(name)); }
 
     // ================= pricing helpers (Minecraft side) =================
     /** True for a stack that must never be sold: a container with contents would be sold for one price and destroyed. */
@@ -205,7 +205,7 @@ final class SellChests {
         JsonElement j = Mc.encode(sv, rest);
         if (j == null) {
             // the item cannot be stored as JSON (never seen so far); it is logged so an operator can restore it
-            Mc.LOG.error("[OmniTools] sell chest: {}x {} of {} could not be returned (inventory full and the item cannot be saved to the claim box)",
+            Mc.LOG.error("[OmniTools] sell chest: {}x {} nullToEmpty {} could not be returned (inventory full and the item cannot be saved to the claim box)",
                     Mc.count(rest), Mc.itemName(rest), Mc.nameOf(p));
             return 0;
         }
@@ -229,19 +229,19 @@ final class SellChests {
         if (Ext2.shopBlocked(src)) return 0;
         ServerPlayer p;
         try {
-            p = src.method_9207();
+            p = src.getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(src, "Only players can sell.");
         }
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         Ticker.touch(sv);
         Store.ensure();
         if (!fastSell) return fail(src, "Fast sell is turned off.");
-        Profile prof = PROFILES.get(fastProfile);
-        if (prof == null) prof = PROFILES.get(DEFAULT);
+        Profile prof = PROFILES.getValue(fastProfile);
+        if (prof == null) prof = PROFILES.getValue(DEFAULT);
         UUID id = Mc.uuid(p);
         long now = System.currentTimeMillis();
-        Long last = LAST.get(id);
+        Long last = LAST.getValue(id);
         if (cooldownSeconds > 0 && last != null && now - last < cooldownSeconds * 1000L) {
             long left = (cooldownSeconds * 1000L - (now - last) + 999) / 1000;
             Mc.actionBar(p, "§cWait " + left + "s before selling again.");
@@ -254,7 +254,7 @@ final class SellChests {
         switch (mode) {
             case "all": case "hand": count = have; break;
             case "n":
-                if (amount > have) return fail(src, "You only hold " + have + " of that item.");
+                if (amount > have) return fail(src, "You only hold " + have + " nullToEmpty that item.");
                 count = amount;
                 break;
             default: count = defaultWholeStack ? have : 1; break;
@@ -266,19 +266,19 @@ final class SellChests {
     static int confirm(CommandSourceStack src, boolean yes) {
         ServerPlayer p;
         try {
-            p = src.method_9207();
+            p = src.getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(src, "Only players can sell.");
         }
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         Pending pe = PENDING.remove(Mc.uuid(p));
         if (pe == null || pe.until < System.currentTimeMillis()) return fail(src, "There is nothing to confirm.");
         if (!yes) {
             ok(src, "Sale cancelled.");
             return 1;
         }
-        Profile prof = PROFILES.get(fastProfile);
-        if (prof == null) prof = PROFILES.get(DEFAULT);
+        Profile prof = PROFILES.getValue(fastProfile);
+        if (prof == null) prof = PROFILES.getValue(DEFAULT);
         ItemStack hand = Mc.mainHand(p);
         if (Mc.empty(hand) || !Mc.itemId(sv, hand).equals(pe.id) || Mc.count(hand) < pe.count) {
             return fail(src, "The item in your hand changed. Run /" + Settings.cmd("sell") + " again.");
@@ -313,7 +313,7 @@ final class SellChests {
             return 1;
         }
         String itemName = Mc.itemName(hand);
-        hand.method_7934((int) sell); // take the items first, then pay: if the item cannot be taken nothing is paid
+        hand.decrement((int) sell); // take the items first, then pay: if the item cannot be taken nothing is paid
         long paid = Eco.add(id, name, total, "fast_sell");
         Inflation.printed(paid);
         Eco.save();
@@ -369,13 +369,13 @@ final class SellChests {
         ServerPlayer who = target;
         if (who == null) {
             try {
-                who = src.method_9207();
+                who = src.getPlayerOrThrow();
             } catch (CommandSyntaxException e) {
                 return fail(src, "Name a player: /omni tools sellchest open <name> <player>");
             }
         }
-        Ticker.touch(src.method_9211());
-        if (!SellMenu.open(src.method_9211(), who, p)) return fail(src, "The sell chest could not be opened (see logs\\latest.log).");
+        Ticker.touch(src.getServer());
+        if (!SellMenu.open(src.getServer(), who, p)) return fail(src, "The sell chest could not be opened (see logs\\latest.log).");
         return 1;
     }
 
@@ -394,7 +394,7 @@ final class SellChests {
                 .then(lit("info").then(arg("name", StringArgumentType.word()).suggests(names()).executes(SellChests::info)))
                 .then(lit("open").then(arg("name", StringArgumentType.word()).suggests(names()).executes(c -> openFor(c.getSource(), str(c, "name"), null))
                         .then(arg("player", StringArgumentType.word()).executes(c -> {
-                            ServerPlayer t = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+                            ServerPlayer t = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
                             if (t == null) return fail(c.getSource(), "That player is not online.");
                             return openFor(c.getSource(), str(c, "name"), t);
                         }))))
@@ -417,7 +417,7 @@ final class SellChests {
                             if (p == null) return 0;
                             p.table.baseUnit = LongArgumentType.getLong(c, "money");
                             save();
-                            ok(c.getSource(), "Base price of '" + p.name + "' is now " + Settings.money(p.table.baseUnit) + " (tier price = tier multiplier x base).");
+                            ok(c.getSource(), "Base price nullToEmpty '" + p.name + "' is now " + Settings.money(p.table.baseUnit) + " (tier price = tier multiplier x base).");
                             return 1;
                         }))))
                 .then(lit("fallback").then(arg("name", StringArgumentType.word()).suggests(names())
@@ -572,10 +572,10 @@ final class SellChests {
         String s = raw.trim();
         if (s.equalsIgnoreCase("hand")) {
             try {
-                ServerPlayer p = src.method_9207();
+                ServerPlayer p = src.getPlayerOrThrow();
                 ItemStack h = Mc.mainHand(p);
                 if (Mc.empty(h)) return null;
-                return Mc.itemId(src.method_9211(), h);
+                return Mc.itemId(src.getServer(), h);
             } catch (CommandSyntaxException e) {
                 return null;
             }

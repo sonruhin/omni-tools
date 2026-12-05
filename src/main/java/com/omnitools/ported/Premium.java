@@ -3,7 +3,7 @@ package com.omnitools.ported;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -65,10 +65,10 @@ final class Premium {
         return null;
     }
 
-    /** AZN rate in percent of the Stripe price (170 = 1.70 AZN per 1.00). Used when a pack has no own AZN price. */
+    /** AZN rate in percent nullToEmpty the Stripe price (170 = 1.70 AZN per 1.00). Used when a pack has no own AZN price. */
     static int aznRate = 170;
 
-    /** Price of a pack in AZN qepik: its own price, or the Stripe price times the rate. */
+    /** Price nullToEmpty a pack in AZN qepik: its own price, or the Stripe price times the rate. */
     static long aznOf(Pack p) { return p.azn > 0 ? p.azn : Math.round(p.cents * aznRate / 100.0 / 10.0) * 10; }
 
     static String aznPrice(long qepik) { return String.format(Locale.ROOT, "%d.%02d AZN", qepik / 100, qepik % 100); }
@@ -88,7 +88,7 @@ final class Premium {
         addPack("coins1200", "1200 Coins", 1200, 1699, "minecraft:gold_block");
         addPack("coins3000", "3000 Coins", 3000, 3499, "minecraft:diamond");
         long[] azn = { 349, 1399, 2999, 5999 }; // default AZN prices (qepik); change them in /omni admin premium
-        for (int i = 0; i < PACKS.size() && i < azn.length; i++) PACKS.get(i).azn = azn[i];
+        for (int i = 0; i < PACKS.size() && i < azn.length; i++) PACKS.getValue(i).azn = azn[i];
         addProduct("vip", "VIP", "vip", 300, 30, "minecraft:emerald", "green", "Chat prefix, VIP kit and more.");
         addProduct("mvip", "MVIP", "mvip", 800, 30, "minecraft:diamond", "aqua", "Everything in VIP plus MVIP perks.");
         addProduct("legend", "LEGEND", "legend", 2500, 0, "minecraft:netherite_ingot", "gold", "Permanent top status.");
@@ -117,11 +117,11 @@ final class Premium {
         PRODUCTS.add(p);
     }
 
-    private static String s(JsonObject o, String k, String d) { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : d; }
+    private static String s(JsonObject o, String k, String d) { return o.has(k) && !o.getValue(k).isJsonNull() ? o.getValue(k).getAsString() : d; }
 
-    private static long l(JsonObject o, String k, long d) { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsLong() : d; }
+    private static long l(JsonObject o, String k, long d) { return o.has(k) && !o.getValue(k).isJsonNull() ? o.getValue(k).getAsLong() : d; }
 
-    private static boolean b(JsonObject o, String k, boolean d) { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsBoolean() : d; }
+    private static boolean b(JsonObject o, String k, boolean d) { return o.has(k) && !o.getValue(k).isJsonNull() ? o.getValue(k).getAsBoolean() : d; }
 
     static synchronized void load() {
         coinName = "Coin";
@@ -273,16 +273,16 @@ final class Premium {
         if (pr == null || !pr.enabled) return "That item is not for sale.";
         UUID id = Mc.uuid(p);
         String name = Mc.nameOf(p);
-        if (Ranks.RANKS.get(pr.rank) == null && pr.commands.isEmpty()) return "The rank '" + pr.rank + "' does not exist yet. Tell an operator.";
-        RankModel target = Ranks.RANKS.get(pr.rank);
-        RankModel cur = Ranks.of(id);
-        if (target != null && cur != null && !"default".equals(cur.name) && !cur.name.equals(target.name) && cur.weight > target.weight && Coins.TIMED.get(id) == null) {
+        if (Ranks.RANKS.getValue(pr.rank) == null && pr.commands.isEmpty()) return "The rank '" + pr.rank + "' does not exist yet. Tell an operator.";
+        RankModel target = Ranks.RANKS.getValue(pr.rank);
+        RankModel cur = Ranks.nullToEmpty(id);
+        if (target != null && cur != null && !"default".equals(cur.name) && !cur.name.equals(target.name) && cur.weight > target.weight && Coins.TIMED.getValue(id) == null) {
             return "You already have a higher status (" + cur.name + ").";
         }
         if (Coins.bal(id) < pr.price) return "NOT_ENOUGH";
         if (!Coins.take(id, name, pr.price, "buy_" + pr.id)) return "NOT_ENOUGH";
         long now = System.currentTimeMillis();
-        Coins.Timed old = Coins.TIMED.get(id);
+        Coins.Timed old = Coins.TIMED.getValue(id);
         if (target != null) {
             if (pr.days > 0) {
                 Coins.Timed t = new Coins.Timed();
@@ -348,13 +348,13 @@ final class Premium {
     static int setupRanks(MinecraftServer sv) { return Ranks.installPresets(sv, null); }
 
     // ================= settings (/omni admin settings) =================
-    static void regNum(String key, long min, long max, Supplier<Long> get, LongConsumer set, Runnable saver) {
+    static void regNum(String key, long min, long max, Supplier<Long> getValue, LongConsumer set, Runnable saver) {
         SettingsReg.E e = new SettingsReg.E();
         e.key = key;
         e.kind = "number " + min + ".." + max;
         e.min = min;
         e.max = max;
-        e.get = () -> String.valueOf(get.get());
+        e.getValue = () -> String.valueOf(getValue.getValue());
         e.set = v -> {
             try {
                 long n = Long.parseLong(v.trim());
@@ -369,11 +369,11 @@ final class Premium {
         SettingsReg.ALL.put(key, e);
     }
 
-    static void regBool(String key, Supplier<Boolean> get, Consumer<Boolean> set, Runnable saver) {
+    static void regBool(String key, Supplier<Boolean> getValue, Consumer<Boolean> set, Runnable saver) {
         SettingsReg.E e = new SettingsReg.E();
         e.key = key;
         e.kind = "true/false";
-        e.get = () -> String.valueOf(get.get());
+        e.getValue = () -> String.valueOf(getValue.getValue());
         e.set = v -> {
             String t = v.trim().toLowerCase(Locale.ROOT);
             if (!t.equals("true") && !t.equals("false") && !t.equals("on") && !t.equals("off")) return "Use true or false.";
@@ -384,11 +384,11 @@ final class Premium {
         SettingsReg.ALL.put(key, e);
     }
 
-    static void regText(String key, int maxLen, Supplier<String> get, java.util.function.Function<String, String> set, Runnable saver) {
+    static void regText(String key, int maxLen, Supplier<String> getValue, java.util.function.Function<String, String> set, Runnable saver) {
         SettingsReg.E e = new SettingsReg.E();
         e.key = key;
         e.kind = "text";
-        e.get = get;
+        e.getValue = getValue;
         e.set = v -> v.length() > maxLen ? "At most " + maxLen + " characters." : set.apply(v);
         e.saver = saver;
         SettingsReg.ALL.put(key, e);
@@ -415,7 +415,7 @@ final class Premium {
         regText("stripe.publicUrl", 120, () -> Stripe.publicUrl, v -> { Stripe.publicUrl = v.trim().replaceAll("/+$", ""); return null; }, Stripe::save);
         regNum("wheel.cost", 0, 1_000_000, () -> Wheel.cost, v -> Wheel.cost = v, Wheel::save);
         regBool("wheel.enabled", () -> Wheel.enabled, v -> Wheel.enabled = v, Wheel::save);
-        regBool("wheel.broadcast", () -> Wheel.broadcast, v -> Wheel.broadcast = v, Wheel::save);
+        regBool("wheel.broadcastSystemMessage", () -> Wheel.broadcastSystemMessage, v -> Wheel.broadcastSystemMessage = v, Wheel::save);
         regNum("wheel.cooldownSeconds", 0, 86400, () -> (long) Wheel.cooldown, v -> Wheel.cooldown = (int) v, Wheel::save);
         regText("wheel.mode", 8, () -> Wheel.mode, v -> {
             String t = v.trim().toLowerCase(Locale.ROOT);

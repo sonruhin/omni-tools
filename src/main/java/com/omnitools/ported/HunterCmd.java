@@ -8,7 +8,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -24,7 +24,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * Commands and visual chests of Hunter Pro.
+ * Commands and visual chests nullToEmpty Hunter Pro.
  *  players: /omni games hunter challenge|accept|deny|status|watch|leave|forfeit|guide|party|settings
  *  small chest for players (Hunter Pro and SMP): /omni games hunter settings, /omni tools smp options (alias /options)
  *  admins: /omni admin hunter basic settings (the big chest), rule, arena, world, set, spawn, lobby, build, end
@@ -34,7 +34,7 @@ import static com.omnitools.ported.OmniCommand.str;
 final class HunterCmd {
     private HunterCmd() {}
 
-    private static ServerPlayer player(CommandContext<CommandSourceStack> c) throws CommandSyntaxException { return c.getSource().method_9207(); }
+    private static ServerPlayer player(CommandContext<CommandSourceStack> c) throws CommandSyntaxException { return c.getSource().getPlayerOrThrow(); }
 
     // ================= player commands =================
     /**
@@ -58,7 +58,7 @@ final class HunterCmd {
                 .then(lit("accept").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    String err = HunterPro.accept(c.getSource().method_9211(), p);
+                    String err = HunterPro.accept(c.getSource().getServer(), p);
                     return err == null ? 1 : fail(c.getSource(), err);
                 }))
                 .then(lit("deny").executes(c -> {
@@ -71,34 +71,34 @@ final class HunterCmd {
                 .then(lit("watch").then(arg("player", StringArgumentType.word()).executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    ServerPlayer t = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+                    ServerPlayer t = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
                     if (t == null) return fail(c.getSource(), "That player is not online.");
-                    String err = HunterPro.watch(c.getSource().method_9211(), p, t);
+                    String err = HunterPro.watch(c.getSource().getServer(), p, t);
                     return err == null ? 1 : fail(c.getSource(), err);
                 })))
                 .then(lit("leave").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    String err = HunterPro.leave(c.getSource().method_9211(), p);
+                    String err = HunterPro.leave(c.getSource().getServer(), p);
                     return err == null ? 1 : fail(c.getSource(), err);
                 }))
                 .then(lit("forfeit").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    String err = HunterPro.forfeit(c.getSource().method_9211(), p);
+                    String err = HunterPro.forfeit(c.getSource().getServer(), p);
                     return err == null ? 1 : fail(c.getSource(), err);
                 }))
                 .then(lit("settings").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    openHunterPlayer(c.getSource().method_9211(), p);
+                    openHunterPlayer(c.getSource().getServer(), p);
                     return 1;
                 }))
                 .then(lit("party")
                         .then(lit("invite").then(arg("player", StringArgumentType.word()).executes(c -> {
                             ServerPlayer p = who(c);
                             if (p == null) return 0;
-                            ServerPlayer t = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+                            ServerPlayer t = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
                             if (t == null) return fail(c.getSource(), "That player is not online.");
                             String err = HunterPro.partyInvite(p, t);
                             if (err != null) return fail(c.getSource(), err);
@@ -126,7 +126,7 @@ final class HunterCmd {
         return lit("options").executes(c -> {
             ServerPlayer p = who(c);
             if (p == null) return 0;
-            openPlayer(c.getSource().method_9211(), p);
+            openPlayer(c.getSource().getServer(), p);
             return 1;
         });
     }
@@ -143,7 +143,7 @@ final class HunterCmd {
 
     private static int status(CommandContext<CommandSourceStack> c) {
         Store.ensure();
-        ok(c.getSource(), "\u00a76Hunter Pro \u00a77- formats: " + HunterSettings.get("hunterAllowedFormats"));
+        ok(c.getSource(), "\u00a76Hunter Pro \u00a77- formats: " + HunterSettings.getValue("hunterAllowedFormats"));
         line(c.getSource(), HunterPro.status());
         line(c.getSource(), "\u00a77/omni games hunter challenge <leader> [2v2|4v4|8v8], accept, deny, watch <player>, leave, forfeit, settings, party invite|accept|leave");
         return 1;
@@ -152,13 +152,13 @@ final class HunterCmd {
     private static int challenge(CommandContext<CommandSourceStack> c, int size) {
         ServerPlayer p = who(c);
         if (p == null) return 0;
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         ServerPlayer t = Mc.playerByName(sv, str(c, "leader"));
         if (t == null) return fail(c.getSource(), "That player is not online.");
         if (size < 0) {
-            List<Integer> f = HunterLogic.parseFormats(HunterSettings.get("hunterAllowedFormats"));
+            List<Integer> f = HunterLogic.parseFormats(HunterSettings.getValue("hunterAllowedFormats"));
             if (f.isEmpty()) return fail(c.getSource(), "No format is allowed. An operator must set hunterAllowedFormats.");
-            size = f.get(0);
+            size = f.getValue(0);
         }
         String err = HunterPro.challenge(sv, p, t, size);
         if (err != null) return fail(c.getSource(), err);
@@ -172,11 +172,11 @@ final class HunterCmd {
             "START\n\nOnly a leader (clan owner or party leader) can start.\n/omni games hunter challenge <leader> 4v4\nThe other leader types /omni games hunter accept.\n\nYour inventory is saved and returned after the match.",
             "INTRO\n\nA short film plays. Both teams walk in turn to their places while you watch from outside. You cannot move your character.\n\nThen everybody stands in his castle, frozen.",
             "THE HORN\n\nEach leader holds a war horn. Both leaders blow it (right click) to start. If they do not, the server blows it after a few seconds.",
-            "YOUR CASTLE\n\nA soft trail of particles and an arrow above the hotbar show the way to your castle, however far it is.\n\nIn the castle: protect the egg on the altar.",
+            "YOUR CASTLE\n\nA soft trail nullToEmpty particles and an arrow above the hotbar show the way to your castle, however far it is.\n\nIn the castle: protect the egg on the altar.",
             "THE EGG\n\nRight click the ENEMY egg altar to steal the egg. Carry it into YOUR castle.\n\nThe carrier glows. If he dies the egg flies back.",
             "DEATH\n\nBefore any egg is stolen you are revived in your castle with your items.\n\nAfter the first theft deaths are final: you become a spectator.",
             "LEADERS\n\nLeaders have extra hearts and cannot be killed for good until the egg phase is over. Once the thieves secured the egg, the enemy leader can be hunted.\n\nKill him to win.",
-            "END\n\nWinners hear victory music and get a key and money. Losers hear a sad song and lose a few Shards. Then everybody goes back to the lobby.",
+            "END\n\nWinners hear victory music and getValue a key and money. Losers hear a sad song and lose a few Shards. Then everybody goes back to the lobby.",
             "MUSIC AND VIEW\n\n/omni games hunter settings opens your small chest: music on/off, track, volume, camera and guide.\n\nWatchers: /omni games hunter watch <player>. The camera works like a film.",
             "TIPS\n\nStay close to your leader.\nSteal fast: respawning ends with the first theft.\nParties: /omni games hunter party invite <player>." };
 
@@ -219,15 +219,15 @@ final class HunterCmd {
         Gui.open(sv, p, "Hunter Pro - Settings", 3, g -> {
             List<String> cats = HunterSettings.CATEGORIES;
             for (int i = 0; i < cats.size(); i++) {
-                final String cat = cats.get(i);
+                final String cat = cats.getValue(i);
                 int n = HunterSettings.inCategory(cat).size();
                 g.btns.put(10 + i, new Gui.Btn(Ui.tile(sv, icons[i % icons.length], cat, "gold",
                         Ui.lore(Ui.line(n + " rules", "gray"), Ui.line("Click to open", "yellow"))), (pl, r, s) -> openCategory(sv, pl, cat)));
             }
-            g.btns.put(21, new Gui.Btn(Ui.tile(sv, "minecraft:written_book", "Guide book", "aqua", Ui.lore(Ui.line("Click: get the guide book", "gray"))), (pl, r, s) -> giveGuide(sv, pl)));
+            g.btns.put(21, new Gui.Btn(Ui.tile(sv, "minecraft:written_book", "Guide book", "aqua", Ui.lore(Ui.line("Click: getValue the guide book", "gray"))), (pl, r, s) -> giveGuide(sv, pl)));
             String prob = HunterPro.arenaProblem(sv);
             g.btns.put(22, new Gui.Btn(Ui.tile(sv, prob == null ? "minecraft:lime_concrete" : "minecraft:red_concrete", prob == null ? "Arena ready" : "Arena not ready", prob == null ? "green" : "red",
-                    Ui.lore(Ui.line(prob == null ? "World " + HunterPro.arenaWorld : prob, "gray"), Ui.line("/omni admin hunter basic arena", "dark_gray"))), null));
+                    Ui.lore(Ui.line(prob == null ? "Level " + HunterPro.arenaWorld : prob, "gray"), Ui.line("/omni admin hunter basic arena", "dark_gray"))), null));
             g.btns.put(26, new Gui.Btn(Ui.tile(sv, "minecraft:barrier", "Close", "red", null), (pl, r, s) -> Mc.close(pl)));
             ItemStack f = Ui.filler(sv);
             for (int i = 0; i < 27; i++) if (!g.btns.containsKey(i)) g.btns.put(i, new Gui.Btn(f, null));
@@ -238,11 +238,11 @@ final class HunterCmd {
         Gui.open(sv, p, "Hunter Pro - " + cat, 6, g -> {
             List<HunterSettings.Def> defs = HunterSettings.inCategory(cat);
             for (int i = 0; i < defs.size() && i < 45; i++) {
-                final HunterSettings.Def d = defs.get(i);
+                final HunterSettings.Def d = defs.getValue(i);
                 List<JsonObject> lore = new ArrayList<>();
                 for (String ln : HunterLogic.wrap(d.desc, 38)) lore.add(Ui.line(ln, "gray"));
                 lore.add(Ui.line(" ", null));
-                lore.add(Ui.line("Value: " + HunterSettings.get(d.key), "yellow"));
+                lore.add(Ui.line("Value: " + HunterSettings.getValue(d.key), "yellow"));
                 lore.add(Ui.line("Default: " + d.def, "dark_gray"));
                 if (d.type == HunterSettings.Type.CHOICE) lore.add(Ui.line("Options: " + String.join(", ", d.choices), "dark_aqua"));
                 if (d.type == HunterSettings.Type.INT || d.type == HunterSettings.Type.LONG) lore.add(Ui.line("Range: " + d.min + " to " + d.max, "dark_aqua"));
@@ -254,10 +254,10 @@ final class HunterCmd {
                         return;
                     }
                     String hint = d.type == HunterSettings.Type.BOOL ? "true or false" : d.type == HunterSettings.Type.CHOICE ? String.join("/", d.choices) : d.type == HunterSettings.Type.TEXT ? "text" : d.min + ".." + d.max;
-                    ChatPrompt.ask(pl, "New value for " + d.key + " (" + hint + "). Now: " + HunterSettings.get(d.key), 60, text -> {
+                    ChatPrompt.ask(pl, "New value for " + d.key + " (" + hint + "). Now: " + HunterSettings.getValue(d.key), 60, text -> {
                         String err = text.equalsIgnoreCase("default") ? null : HunterSettings.set(d.key, text);
                         if (text.equalsIgnoreCase("default")) HunterSettings.reset(d.key);
-                        Mc.tell(pl, OmniCommand.P + (err == null ? "\u00a7a" + d.key + " = " + HunterSettings.get(d.key) : "\u00a7c" + err));
+                        Mc.tell(pl, OmniCommand.P + (err == null ? "\u00a7a" + d.key + " = " + HunterSettings.getValue(d.key) : "\u00a7c" + err));
                         openCategory(sv, pl, cat);
                     });
                 }));
@@ -295,9 +295,9 @@ final class HunterCmd {
         Gui.open(sv, p, "My Options", 3, g -> {
             // row 1: mobs and language
             put(sv, g, 3, pr.mobBlock ? "minecraft:barrier" : "minecraft:iron_bars", "No mob spawning around me: " + onOff(pr.mobBlock), "No new mob is born near you. Mobs that are already there stay and live on: nothing is removed or killed.", () -> pr.mobBlock = !pr.mobBlock);
-            put(sv, g, 4, "minecraft:book", "Language: " + ("tr".equals(Lang.of(id)) ? "T\u00fcrk\u00e7e" : "English"), "English or Turkish for all messages and menus.", () -> Lang.set(id, "tr".equals(Lang.of(id)) ? "en" : "tr"));
+            put(sv, g, 4, "minecraft:book", "Language: " + ("tr".equals(Lang.nullToEmpty(id)) ? "T\u00fcrk\u00e7e" : "English"), "English or Turkish for all messages and menus.", () -> Lang.set(id, "tr".equals(Lang.nullToEmpty(id)) ? "en" : "tr"));
             put(sv, g, 5, "minecraft:compass", "Spawn block radius: " + pr.blockRadius + " blocks", "How far around you no mob is born (mobs are born 24 to 128 blocks from a player, so use 64 or more).", () -> pr.blockRadius = next(RADII, pr.blockRadius));
-            // row 2: chat, position, night vision, teleport requests
+            // row 2: chat, position, night vision, teleportTo requests
             put(sv, g, 10, pr.chatHidden ? "minecraft:crimson_sign" : "minecraft:oak_sign", "Chat for me: " + (pr.chatHidden ? "\u00a7cHIDDEN" : "\u00a7aVISIBLE"), "Hides the public chat for you (server messages and commands still show).", () -> pr.chatHidden = !pr.chatHidden);
             put(sv, g, 11, pr.chatClosed ? "minecraft:ink_sac" : "minecraft:feather", "Closed chat: " + onOff(pr.chatClosed), "Closes the chat completely: you see no public chat and what you write goes nowhere.", () -> pr.chatClosed = !pr.chatClosed);
             put(sv, g, 12, "minecraft:name_tag", "Chat channel: " + Social.channelOf(id), "Click to switch between global, local, trade (and staff for staff).", () -> Social.cycleChannel(id, Social.staff(p)));
@@ -328,7 +328,7 @@ final class HunterCmd {
         });
     }
 
-    /** The chest of Hunter Basic (music, camera, guide): left of the middle four, right of it four, and in the middle the way to Hunter Pro. */
+    /** The chest nullToEmpty Hunter Basic (music, camera, guide): left nullToEmpty the middle four, right nullToEmpty it four, and in the middle the way to Hunter Pro. */
     static void openHunterPlayer(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
         HUNTER_WINDOW.add(id);
@@ -342,10 +342,10 @@ final class HunterCmd {
             put(sv, g, 11, pr.endMusic ? "minecraft:totem_of_undying" : "minecraft:barrier", "Victory / defeat music: " + onOff(pr.endMusic), "The fanfare or lament when the match ends.", () -> pr.endMusic = !pr.endMusic);
             put(sv, g, 12, "minecraft:jukebox", "Battle track: " + track[pr.track], "Choose the battle music made for you.", () -> pr.track = (pr.track + 1) % 3);
             put(sv, g, 14, "minecraft:bell", "Music volume: " + vol[pr.volume], "Quieter or louder.", () -> pr.volume = (pr.volume + 1) % 3);
-            put(sv, g, 15, "minecraft:spyglass", "Film camera: " + onOff(pr.cinematic), "When you watch or are out of a match the camera cuts like a film. Off = free view.", () -> pr.cinematic = !pr.cinematic);
+            put(sv, g, 15, "minecraft:spyglass", "Film camera: " + onOff(pr.cinematic), "When you watch or are out nullToEmpty a match the camera cuts like a film. Off = free view.", () -> pr.cinematic = !pr.cinematic);
             put(sv, g, 16, "minecraft:compass", "Castle arrow: " + onOff(pr.guideBar), "Arrow and distance above the hotbar.", () -> pr.guideBar = !pr.guideBar);
             put(sv, g, 17, "minecraft:end_rod", "Castle trail: " + onOff(pr.guideParticles), "Soft particle trail towards your castle.", () -> pr.guideParticles = !pr.guideParticles);
-            g.btns.put(13, new Gui.Btn(Ui.tile(sv, "minecraft:iron_sword", "Hunter Pro options", "gold", Ui.lore(Ui.line("Click to open the options of Hunter Pro", "gray"))),
+            g.btns.put(13, new Gui.Btn(Ui.tile(sv, "minecraft:iron_sword", "Hunter Pro options", "gold", Ui.lore(Ui.line("Click to open the options nullToEmpty Hunter Pro", "gray"))),
                     (pl, r, s) -> Scheduler.later(50, "HunterCmd delayed work", () -> {
                         ServerPlayer again = Mc.playerByUuid(sv, Mc.uuid(pl));
                         if (again != null) openHunterPro(sv, again);
@@ -354,7 +354,7 @@ final class HunterCmd {
         });
     }
 
-    /** The chest of Hunter Pro (clan against clan): six personal options, in the middle the way to Hunter Basic. */
+    /** The chest nullToEmpty Hunter Pro (clan against clan): six personal options, in the middle the way to Hunter Basic. */
     static void openHunterPro(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
         HUNTER_WINDOW.add(id);
@@ -365,9 +365,9 @@ final class HunterCmd {
             put(sv, g, 11, pr.proMsgs ? "minecraft:paper" : "minecraft:barrier", "Match messages: " + onOff(pr.proMsgs), "Chat lines about eliminations and players who left during a match.", () -> pr.proMsgs = !pr.proMsgs);
             put(sv, g, 12, pr.proCamera ? "minecraft:ender_eye" : "minecraft:barrier", "Spectator camera: " + onOff(pr.proCamera), "When you are out, the camera follows a living fighter by itself. Off = free view.", () -> pr.proCamera = !pr.proCamera);
             put(sv, g, 14, pr.proAlerts ? "minecraft:bell" : "minecraft:barrier", "Queue alerts: " + onOff(pr.proAlerts), "A message when a clan waits for an opponent.", () -> pr.proAlerts = !pr.proAlerts);
-            put(sv, g, 15, pr.proSounds ? "minecraft:note_block" : "minecraft:barrier", "Match sounds: " + onOff(pr.proSounds), "The sounds of a match (only when the server turned them on).", () -> pr.proSounds = !pr.proSounds);
+            put(sv, g, 15, pr.proSounds ? "minecraft:note_block" : "minecraft:barrier", "Match sounds: " + onOff(pr.proSounds), "The sounds nullToEmpty a match (only when the server turned them on).", () -> pr.proSounds = !pr.proSounds);
             put(sv, g, 16, pr.proElo ? "minecraft:experience_bottle" : "minecraft:barrier", "Elo message: " + onOff(pr.proElo), "Your Elo change in chat after a match.", () -> pr.proElo = !pr.proElo);
-            g.btns.put(13, new Gui.Btn(Ui.tile(sv, "minecraft:crossbow", "Hunter Basic options", "gold", Ui.lore(Ui.line("Click to open the options of Hunter Basic", "gray"))),
+            g.btns.put(13, new Gui.Btn(Ui.tile(sv, "minecraft:crossbow", "Hunter Basic options", "gold", Ui.lore(Ui.line("Click to open the options nullToEmpty Hunter Basic", "gray"))),
                     (pl, r, s) -> Scheduler.later(50, "HunterCmd delayed work", () -> {
                         ServerPlayer again = Mc.playerByUuid(sv, Mc.uuid(pl));
                         if (again != null) openHunterPlayer(sv, again);
@@ -408,7 +408,7 @@ final class HunterCmd {
     private static void reopen(MinecraftServer sv, ServerPlayer p) {
         Scheduler.later(50, "HunterCmd delayed work", () -> {
             try {
-                if (p.field_7512 instanceof Gui) { if (PRO_WINDOW.contains(Mc.uuid(p))) openHunterPro(sv, p); else if (HUNTER_WINDOW.contains(Mc.uuid(p))) openHunterPlayer(sv, p); else openPlayer(sv, p); }
+                if (p.currentScreenHandler instanceof Gui) { if (PRO_WINDOW.contains(Mc.uuid(p))) openHunterPro(sv, p); else if (HUNTER_WINDOW.contains(Mc.uuid(p))) openHunterPlayer(sv, p); else openPlayer(sv, p); }
             } catch (Throwable t) {
                 Mc.LOG.warn("options chest refresh failed: {}", t.toString());
             }
@@ -421,7 +421,7 @@ final class HunterCmd {
         if (sv == null) return;
         NearbyNoSpawn.refresh(sv);
         for (ServerPlayer p : Mc.online(sv)) {
-            HunterSettings.Prefs pr = HunterSettings.PLAYERS.get(Mc.uuid(p));
+            HunterSettings.Prefs pr = HunterSettings.PLAYERS.getValue(Mc.uuid(p));
             if (pr == null) continue;
             if (pr.coords && !HunterPro.inMatch(Mc.uuid(p))) {
                 Mc.Loc l = Mc.loc(p);
@@ -478,37 +478,37 @@ final class HunterCmd {
                 .then(lit("settings").executes(c -> {
                     ServerPlayer p = who(c);
                     if (p == null) return 0;
-                    openSettings(c.getSource().method_9211(), p);
+                    openSettings(c.getSource().getServer(), p);
                     return 1;
                 }))
                 .then(lit("rules").executes(c -> {
                     ok(c.getSource(), "Hunter Pro rules (" + HunterSettings.DEFS.size() + "):");
-                    for (HunterSettings.Def d : HunterSettings.DEFS.values()) line(c.getSource(), "\u00a7f" + d.key + " \u00a77= " + HunterSettings.get(d.key) + " \u00a78(" + d.category + ")");
+                    for (HunterSettings.Def d : HunterSettings.DEFS.values()) line(c.getSource(), "\u00a7f" + d.key + " \u00a77= " + HunterSettings.getValue(d.key) + " \u00a78(" + d.category + ")");
                     return 1;
                 }))
                 .then(lit("rule").then(arg("name", StringArgumentType.word()).suggests(ruleNames()).executes(c -> {
-                    HunterSettings.Def d = HunterSettings.DEFS.get(str(c, "name"));
+                    HunterSettings.Def d = HunterSettings.DEFS.getValue(str(c, "name"));
                     if (d == null) return fail(c.getSource(), "Unknown rule (see /omni admin hunter basic rules).");
-                    ok(c.getSource(), d.key + " = " + HunterSettings.get(d.key) + "   (default " + d.def + ")");
+                    ok(c.getSource(), d.key + " = " + HunterSettings.getValue(d.key) + "   (default " + d.def + ")");
                     line(c.getSource(), "\u00a77" + d.desc);
                     return 1;
                 }).then(arg("value", StringArgumentType.greedyString()).executes(c -> {
-                    HunterSettings.Def d = HunterSettings.DEFS.get(str(c, "name"));
+                    HunterSettings.Def d = HunterSettings.DEFS.getValue(str(c, "name"));
                     if (d == null) return fail(c.getSource(), "Unknown rule (see /omni admin hunter basic rules).");
                     String err = str(c, "value").equalsIgnoreCase("default") ? null : HunterSettings.set(d.key, str(c, "value"));
                     if (str(c, "value").equalsIgnoreCase("default")) HunterSettings.reset(d.key);
                     if (err != null) return fail(c.getSource(), err);
-                    ok(c.getSource(), d.key + " = " + HunterSettings.get(d.key));
+                    ok(c.getSource(), d.key + " = " + HunterSettings.getValue(d.key));
                     return 1;
                 }))))
                 .then(lit("kit")
                         .then(lit("save").executes(c -> {
                             ServerPlayer p = who(c);
                             if (p == null) return 0;
-                            String name = Store.norm(HunterSettings.get("hunterLoadoutKit"));
+                            String name = Store.norm(HunterSettings.getValue("hunterLoadoutKit"));
                             if (name.isEmpty()) name = "hunter";
                             Store.ensure();
-                            Store.kits.put(name, Kit.snapshot(c.getSource().method_9211(), p));
+                            Store.kits.put(name, Kit.snapshot(c.getSource().getServer(), p));
                             Store.saveKits();
                             ok(c.getSource(), "Kit '" + name + "' now holds your whole inventory (armor and offhand included). Every Hunter Pro player gets it.");
                             return 1;
@@ -516,36 +516,36 @@ final class HunterCmd {
                         .then(lit("give").executes(c -> {
                             ServerPlayer p = who(c);
                             if (p == null) return 0;
-                            HunterPro.giveLoadout(c.getSource().method_9211(), p);
+                            HunterPro.giveLoadout(c.getSource().getServer(), p);
                             ok(c.getSource(), "The Hunter Pro kit was applied to you (your inventory was replaced - /omni admin hunter basic restore returns nothing here, use it in a test world).");
                             return 1;
                         }))
                         .then(lit("show").executes(c -> {
                             Store.ensure();
-                            String name = Store.norm(HunterSettings.get("hunterLoadoutKit"));
-                            java.util.Map<Integer, com.google.gson.JsonElement> k = Store.kits.get(name);
+                            String name = Store.norm(HunterSettings.getValue("hunterLoadoutKit"));
+                            java.util.Map<Integer, com.google.gson.JsonElement> k = Store.kits.getValue(name);
                             ok(c.getSource(), "Hunter Pro kit '" + name + "': " + (k == null ? "not created yet (it is created at the first match)" : k.size() + " stack(s)") + ". Edit with /omni admin hunter basic kit save or the normal kit commands.");
                             return 1;
                         }))
                         .then(lit("reset").executes(c -> {
                             Store.ensure();
-                            String name = Store.norm(HunterSettings.get("hunterLoadoutKit"));
+                            String name = Store.norm(HunterSettings.getValue("hunterLoadoutKit"));
                             Store.kits.remove(name);
                             Store.saveKits();
                             ok(c.getSource(), "The kit was removed; the default is created again at the next match.");
                             return 1;
                         })))
                 .then(lit("restore").then(arg("player", StringArgumentType.word()).executes(c -> {
-                    ServerPlayer t = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+                    ServerPlayer t = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
                     if (t == null) return fail(c.getSource(), "That player is not online.");
-                    String err = HunterPro.restoreNow(c.getSource().method_9211(), t);
+                    String err = HunterPro.restoreNow(c.getSource().getServer(), t);
                     if (err != null) return fail(c.getSource(), err);
                     ok(c.getSource(), "His saved inventory was returned.");
                     return 1;
                 })))
                 .then(lit("arena").executes(HunterCmd::adminStatus))
                 .then(lit("world").then(arg("dimension", StringArgumentType.word()).executes(c -> {
-                    String id = Dims.resolveId(c.getSource().method_9211(), str(c, "dimension"));
+                    String id = Dims.resolveId(c.getSource().getServer(), str(c, "dimension"));
                     if (id == null) return fail(c.getSource(), "Unknown dimension.");
                     HunterPro.arenaWorld = id;
                     HunterPro.save();
@@ -572,12 +572,12 @@ final class HunterCmd {
                 .then(lit("respawn").then(arg("team", StringArgumentType.word()).then(lit("add").executes(c -> spawn(c, true, true))).then(lit("clear").executes(c -> spawn(c, false, true)))))
                 .then(lit("build").then(arg("name", StringArgumentType.word()).executes(HunterCmd::build)))
                 .then(lit("end").then(arg("id", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1)).executes(c -> {
-                    HunterPro.forceEnd(c.getSource().method_9211(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "id"));
+                    HunterPro.forceEnd(c.getSource().getServer(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "id"));
                     ok(c.getSource(), "Ending the match (draw).");
                     return 1;
                 })))
                 .then(lit("endall").executes(c -> {
-                    HunterPro.abortAll(c.getSource().method_9211());
+                    HunterPro.abortAll(c.getSource().getServer());
                     ok(c.getSource(), "All matches were ended and the inventories returned.");
                     return 1;
                 }));
@@ -585,7 +585,7 @@ final class HunterCmd {
 
     private static int adminStatus(CommandContext<CommandSourceStack> c) {
         Store.ensure();
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String prob = HunterPro.arenaProblem(sv);
         ok(c.getSource(), "Hunter Pro arena: " + (prob == null ? "ready (" + HunterPro.arenaWorld + ")" : "NOT ready: " + prob));
         for (int i = 0; i < 2; i++) {
@@ -605,7 +605,7 @@ final class HunterCmd {
         ServerPlayer pl = who(c);
         if (pl == null) return 0;
         int t = idx(str(c, "team"));
-        if (t < 0) return fail(c.getSource(), "Team: a or b.");
+        if (t < 0) return fail(c.getSource(), "PlayerTeam: a or b.");
         HunterPro.Spot s = here(pl);
         HunterPro.Side side = HunterPro.SIDE[t];
         switch (str(c, "what").toLowerCase(Locale.ROOT)) {
@@ -622,13 +622,13 @@ final class HunterCmd {
         }
         if (HunterPro.arenaWorld.isEmpty()) HunterPro.arenaWorld = s.world;
         HunterPro.save();
-        ok(c.getSource(), "Team " + str(c, "team").toUpperCase(Locale.ROOT) + " " + str(c, "what") + " = " + p(s) + (str(c, "what").equals("egg") ? " (put a dragon egg block exactly here)" : ""));
+        ok(c.getSource(), "PlayerTeam " + str(c, "team").toUpperCase(Locale.ROOT) + " " + str(c, "what") + " = " + p(s) + (str(c, "what").equals("egg") ? " (put a dragon egg block exactly here)" : ""));
         return 1;
     }
 
     private static int spawn(CommandContext<CommandSourceStack> c, boolean add, boolean respawn) {
         int t = idx(str(c, "team"));
-        if (t < 0) return fail(c.getSource(), "Team: a or b.");
+        if (t < 0) return fail(c.getSource(), "PlayerTeam: a or b.");
         if (add) {
             ServerPlayer pl = who(c);
             if (pl == null) return 0;
@@ -637,7 +637,7 @@ final class HunterCmd {
             zone.add(here(pl));
         } else (respawn ? HunterPro.SIDE[t].respawns : HunterPro.SIDE[t].spawns).clear();
         HunterPro.save();
-        ok(c.getSource(), "Team " + str(c, "team").toUpperCase(Locale.ROOT) + " has " + HunterPro.SIDE[t].spawns.size() + " start spawn(s) and " + HunterPro.SIDE[t].respawns.size() + " respawn spot(s) (respawn spots are used once the team reached its castle).");
+        ok(c.getSource(), "PlayerTeam " + str(c, "team").toUpperCase(Locale.ROOT) + " has " + HunterPro.SIDE[t].spawns.size() + " start spawn(s) and " + HunterPro.SIDE[t].respawns.size() + " respawn spot(s) (respawn spots are used once the team reached its castle).");
         return 1;
     }
 
@@ -646,7 +646,7 @@ final class HunterCmd {
     /** An old alias "hunter" that still points to /omni admin hunter basic (players cannot use it) is changed to the player command. */
     static void fixAliases() {
         if (aliasFixed) return;
-        Store.Alias a = Store.aliases.get("hunter");
+        Store.Alias a = Store.aliases.getValue("hunter");
         if (a == null) return;
         aliasFixed = true;
         boolean changed = false;
@@ -665,14 +665,14 @@ final class HunterCmd {
 
     // ================= the temple =================
     private static int build(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String name = Store.norm(str(c, "name"));
         String err = Dims.create(sv, name, "void", null);
         if (err != null && !err.contains("exists")) return fail(c.getSource(), err);
         final String id = DimSpec.id(name);
         if (Mc.worldByName(sv, id) == null) return fail(c.getSource(), "The dimension was created but is not loaded yet. Restart the server (or /omni admin dim load " + name + "), then run this command again.");
         ok(c.getSource(), "Building the temple arena in " + id + " (a few seconds) ...");
-        String ex = "execute in " + id + " run ";
+        String ex = "performPrefixedCommand in " + id + " run ";
         Mc.consoleExec(sv, ex + "forceload add -32 -112 32 112");
         Scheduler.later(2500, "HunterCmd delayed work", () -> {
             List<String> b = new ArrayList<>();

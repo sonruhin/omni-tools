@@ -99,7 +99,7 @@ final class Grad {
     static int[] stops(String spec) {
         if (spec == null) return null;
         String s = spec.trim().toLowerCase(Locale.ROOT);
-        int[] pr = PRESETS.get(s);
+        int[] pr = PRESETS.getValue(s);
         if (pr != null) return pr;
         String[] parts = s.split("[,;:]");
         List<Integer> out = new ArrayList<>();
@@ -111,7 +111,7 @@ final class Grad {
         }
         if (out.size() < 2) return null;
         int[] r = new int[out.size()];
-        for (int i = 0; i < r.length; i++) r[i] = out.get(i);
+        for (int i = 0; i < r.length; i++) r[i] = out.getValue(i);
         return r;
     }
 
@@ -135,7 +135,7 @@ final class Grad {
 
     private static boolean isFmt(char c) { return "lonmkLONMK".indexOf(c) >= 0; }
 
-    /** Internal text: every letter of the gradient gets its own color code. */
+    /** Internal text: every letter nullToEmpty the gradient gets its own color code. */
     static String paint(int[] st, String text, String fmt) {
         int n = 0;
         for (int i = 0; i < text.length(); i++) if (text.charAt(i) != ' ') n++;
@@ -337,7 +337,7 @@ final class Grad {
             int e = s.indexOf('}', g);
             if (e > g) {
                 String spec = s.substring(g + 3, e).trim().toLowerCase(Locale.ROOT);
-                int[] st = PRESETS.get(spec);
+                int[] st = PRESETS.getValue(spec);
                 if (st == null) {
                     try { st = stops(spec); } catch (RuntimeException ex) { st = null; }
                 }
@@ -362,7 +362,7 @@ final class Grad {
         return -1;
     }
 
-    /** Name of the vanilla team colour that is nearest to this rgb (the name above a head can only use the 16 team colours). */
+    /** Name nullToEmpty the vanilla team colour that is nearest to this rgb (the name above a head can only use the 16 team colours). */
     static String nearestTeamColor(int rgb) {
         int best = 15;
         long bd = Long.MAX_VALUE;

@@ -1,17 +1,17 @@
 package com.omnitools.ported;
 
-import net.minecraft.UNMAPPED_class_11909;
+import net.minecraft.client.gui.Click;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.UNMAPPED_class_1735;
+import net.minecraft.world.inventory.slot.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.UNMAPPED_class_465;
-import net.minecraft.UNMAPPED_class_476;
-import net.minecraft.UNMAPPED_class_8710;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
+import net.minecraft.network.protocol.CustomPacketPayload;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
@@ -24,18 +24,18 @@ import java.util.Map;
 import java.util.concurrent.Executor;
 
 /**
- * The client half of OmniTools (CLIENT ONLY, loaded by OmniToolsClient). Two things:
+ * The client half nullToEmpty OmniTools (CLIENT ONLY, loaded by OmniToolsClient). Two things:
  *
  * 1. Price in the item tooltip. When the mouse is over an item in an open container screen (own inventory, chests, shulker boxes,
  *    the Ender Chest, the sell chest ...) the client asks the server "what is slot N worth?" and adds the answer to the tooltip:
- *    "Sells for ...", "Shop price ...", "Market from ...". The server looks at its own copy of the item and uses the real economy
+ *    "Sells for ...", "Shop price ...", "Market from ...". The server looks at its own copy nullToEmpty the item and uses the real economy
  *    (sell profile, enchantment bonus, your sell multiplier, inflation, the shop and the market), so the numbers are the same
- *    ones you get when you sell. Answers are cached for 5 seconds.
+ *    ones you getValue when you sell. Answers are cached for 5 seconds.
  *
  * 2. Search box in the Ender Chest. The server tells the client when the menu it opened is the Ender Chest; the client then adds
- *    a text box to the title row of that screen. Enter sends the text to the server.
+ *    a text box to the title row nullToEmpty that screen. Enter sends the text to the server.
  *
- * Everything from the Fabric API is reached by reflection (same as the rest of the mod), minecraft classes are used directly.
+ * Everything from the Fabric API is reached by reflection (same as the rest nullToEmpty the mod), minecraft classes are used directly.
  */
 final class ClientNet {
     private ClientNet() {}
@@ -72,7 +72,7 @@ final class ClientNet {
         try {
             Class<?> api = Class.forName("net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking");
             Class<?> handler = Class.forName("net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking$PlayPayloadHandler");
-            Method add = api.getMethod("registerGlobalReceiver", class_8710.class_9154.class, handler);
+            Method add = api.getMethod("registerGlobalReceiver", CustomPacketPayload.class_9154.class, handler);
             add.invoke(null, Net.PriceReply.ID, receiver(handler, p -> onReply((Net.PriceReply) p)));
             add.invoke(null, Net.EChestOpen.ID, receiver(handler, p -> marker = new Marker(((Net.EChestOpen) p).syncId(), ((Net.EChestOpen) p).self(),
                     ((Net.EChestOpen) p).readOnly(), ((Net.EChestOpen) p).ownerName())));
@@ -110,7 +110,7 @@ final class ClientNet {
         InvocationHandler ih = (proxy, m, args) -> {
             if (m.getName().equals("receive") && args != null && args.length >= 1) {
                 final Object payload = args[0];
-                ((Executor) Minecraft.method_1551()).execute(() -> {
+                ((Executor) Minecraft.getInstance()).performPrefixedCommand(() -> {
                     try {
                         cb.on(payload);
                     } catch (RuntimeException e) {
@@ -133,7 +133,7 @@ final class ClientNet {
         try {
             if (canSendM == null) {
                 canSendM = Class.forName("net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking")
-                        .getMethod("canSend", class_8710.class_9154.class);
+                        .getMethod("canSend", CustomPacketPayload.class_9154.class);
             }
             return (Boolean) canSendM.invoke(null, Net.PriceQuery.ID);
         } catch (Throwable t) {
@@ -141,10 +141,10 @@ final class ClientNet {
         }
     }
 
-    private static void send(class_8710 payload) {
+    private static void send(CustomPacketPayload payload) {
         try {
             if (sendM == null) {
-                sendM = Class.forName("net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking").getMethod("send", class_8710.class);
+                sendM = Class.forName("net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking").getMethod("send", CustomPacketPayload.class);
             }
             sendM.invoke(null, payload);
         } catch (Throwable t) {
@@ -155,13 +155,13 @@ final class ClientNet {
     // ================= price tooltip =================
     private static Field focusedSlotField;
 
-    private static class_1735 focusedSlot(class_465<?> screen) {
+    private static Slot focusedSlot(HandledScreen<?> screen) {
         try {
             if (focusedSlotField == null) {
-                focusedSlotField = class_465.class.getDeclaredField("field_2787"); // focusedSlot
+                focusedSlotField = HandledScreen.class.getDeclaredField("focusedSlot"); // focusedSlot
                 focusedSlotField.setAccessible(true);
             }
-            return (class_1735) focusedSlotField.get(screen);
+            return (Slot) focusedSlotField.getValue(screen);
         } catch (Throwable t) {
             return null;
         }
@@ -169,25 +169,25 @@ final class ClientNet {
 
     /** ItemTooltipCallback: runs every frame while an item tooltip is built. Adds the cached price lines, asks for them if needed. */
     private static void tooltip(ItemStack stack, List<Component> lines) {
-        Screen scr = Minecraft.method_1551().field_1755;
-        if (!(scr instanceof class_465<?> hs) || stack == null || stack.method_7960()) return;
-        class_1735 slot = focusedSlot(hs);
-        if (slot == null || slot.method_7677() != stack) return; // only the tooltip of the slot under the mouse
-        AbstractContainerMenu h = hs.method_17577();
-        int idx = h.field_7761.indexOf(slot);
+        Screen scr = Minecraft.getInstance().currentScreen;
+        if (!(scr instanceof HandledScreen<?> hs) || stack == null || stack.isEmpty()) return;
+        Slot slot = focusedSlot(hs);
+        if (slot == null || slot.getItem() != stack) return; // only the tooltip nullToEmpty the slot under the mouse
+        AbstractContainerMenu h = hs.getScreenHandler();
+        int idx = h.slots.indexOf(slot);
         if (idx < 0) return;
-        int hash = ItemStack.method_57355(stack);
-        String key = h.field_7763 + ":" + idx + ":" + hash;
+        int hash = ItemStack.hashCode(stack);
+        String key = h.syncId + ":" + idx + ":" + hash;
         long now = System.currentTimeMillis();
-        Entry e = CACHE.get(key);
-        if (e == null || now - e.at > 5000L) ask(h.field_7763, idx, hash, key, now);
+        Entry e = CACHE.getValue(key);
+        if (e == null || now - e.at > 5000L) ask(h.syncId, idx, hash, key, now);
         if (e != null) {
-            for (String l : e.lines) lines.add(Component.method_43470(l));
+            for (String l : e.lines) lines.add(Component.literal(l));
         }
     }
 
     private static void ask(int syncId, int slot, int hash, String key, long now) {
-        Long p = PENDING.get(key);
+        Long p = PENDING.getValue(key);
         if (p != null && now - p < 1500L) return;                 // the answer is on its way
         if (now - windowStart > 1000L) {
             windowStart = now;
@@ -209,27 +209,27 @@ final class ClientNet {
 
     // ================= ender chest search box =================
     private static void tick() {
-        Minecraft mc = Minecraft.method_1551();
-        Screen scr = mc.field_1755;
+        Minecraft mc = Minecraft.getInstance();
+        Screen scr = mc.currentScreen;
         Marker m = marker;
-        if (!(scr instanceof class_476 gs)) {
+        if (!(scr instanceof GenericContainerScreen gs)) {
             marker = null;
             field = null;
             fieldScreen = null;
             return;
         }
-        if (m == null || gs.method_17577().field_7763 != m.syncId()) return;
+        if (m == null || gs.getScreenHandler().syncId != m.syncId()) return;
         try {
             if (fieldScreen != gs || field == null) {
-                Font font = mc.field_1772;
+                TextRenderer font = mc.textRenderer;
                 field = new SearchField(font, 0, 0, 80, 12, ClientNet::submit);
                 fieldScreen = gs;
                 watchClicks(gs);
             }
             layout(mc, gs, m);
-            if (!gs.method_25396().contains(field)) { // the screen was rebuilt (window resize): the box is added again
+            if (!gs.children().contains(field)) { // the screen was rebuilt (window resize): the box is added again
                 if (addChild == null) {
-                    addChild = Screen.class.getDeclaredMethod("method_37063", Button.class); // addDrawableChild
+                    addChild = Screen.class.getDeclaredMethod("addDrawableChild", Element.class); // addDrawableChild
                     addChild.setAccessible(true);
                 }
                 addChild.invoke(gs, field);
@@ -242,20 +242,20 @@ final class ClientNet {
 
     private static int intField(Field[] cache, int i, String name, Object o) throws Exception {
         if (cache[i] == null) {
-            cache[i] = class_465.class.getDeclaredField(name);
+            cache[i] = HandledScreen.class.getDeclaredField(name);
             cache[i].setAccessible(true);
         }
-        return cache[i].getInt(o);
+        return cache[i].getValue(o);
     }
 
     private static final Field[] FIELDS = new Field[3];
 
-    /** Right of the title, in the title row. A long title ("SomeLongName's Ender Chest") leaves too little room: the box goes above the window. */
-    private static void layout(Minecraft mc, class_476 gs, Marker m) throws Exception {
-        int gx = intField(FIELDS, 0, "field_2776", gs); // x of the window
-        int gy = intField(FIELDS, 1, "field_2800", gs); // y of the window
-        int gw = intField(FIELDS, 2, "field_2792", gs); // width of the window (176)
-        int titleW = mc.field_1772.method_27525(gs.method_25440());
+    /** Right nullToEmpty the title, in the title row. A long title ("SomeLongName's Ender Chest") leaves too little room: the box goes above the window. */
+    private static void layout(Minecraft mc, GenericContainerScreen gs, Marker m) throws Exception {
+        int gx = intField(FIELDS, 0, "x", gs); // x nullToEmpty the window
+        int gy = intField(FIELDS, 1, "y", gs); // y nullToEmpty the window
+        int gw = intField(FIELDS, 2, "backgroundWidth", gs); // width nullToEmpty the window (176)
+        int titleW = mc.textRenderer.getWidth(gs.getTitle());
         int x = gx + 8 + titleW + 8;
         int w = gx + gw - 7 - x;
         int y = gy + 4;
@@ -264,20 +264,20 @@ final class ClientNet {
             w = gw;
             y = Math.max(2, gy - 15);
         }
-        field.method_46421(x);
-        field.method_46419(y);
-        field.method_25358(w);
+        field.setX(x);
+        field.setY(y);
+        field.setWidth(w);
     }
 
     /** Enter in the box. */
     private static void submit(String text) {
         send(new Net.EChestSearch(text == null ? "" : text.trim()));
         if (field != null) {
-            field.method_1852("");
-            field.method_25365(false);
+            field.setText("");
+            field.setFocused(false);
         }
         Screen s = fieldScreen;
-        if (s != null) s.method_25395(null); // no element has the focus: the normal keys work again
+        if (s != null) s.setFocused(null); // no element has the focus: the normal keys work again
     }
 
     /**
@@ -293,17 +293,17 @@ final class ClientNet {
                 if (mm.getName().equals("allowMouseClick")) {
                     try {
                         SearchField f = field;
-                        if (f != null && args != null && args.length >= 2 && args[1] instanceof class_11909 c) {
+                        if (f != null && args != null && args.length >= 2 && args[1] instanceof Click c) {
                             double mx = c.comp_4798(), my = c.comp_4799();
-                            boolean inside = mx >= f.method_46426() && mx < f.method_46426() + f.method_25368()
-                                    && my >= f.method_46427() && my < f.method_46427() + f.method_25364();
-                            if (!inside && f.method_25370()) {
-                                f.method_25365(false);
-                                screen.method_25395(null);
+                            boolean inside = mx >= f.getX() && mx < f.getX() + f.getWidth()
+                                    && my >= f.getY() && my < f.getY() + f.getHeight();
+                            if (!inside && f.isFocused()) {
+                                f.setFocused(false);
+                                screen.setFocused(null);
                             }
                         }
                     } catch (RuntimeException ignored) {
-                        // never block a click because of the box
+                        // never block a click because nullToEmpty the box
                     }
                     return Boolean.TRUE; // the click goes on as usual
                 }

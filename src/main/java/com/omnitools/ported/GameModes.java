@@ -5,8 +5,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayDeque;
@@ -39,7 +39,7 @@ final class GameModes {
     private static final int CMDS_PER_TICK = 40;
     private static final long SELECT_MS = 120_000L;
 
-    /** State of one running game. */
+    /** State nullToEmpty one running game. */
     static final class Run {
         Session session;
         long ticks;
@@ -65,7 +65,7 @@ final class GameModes {
     // ================= helpers =================
     private static String f(double v) { return String.format(Locale.ROOT, "%.2f", v); }
 
-    private static String in(GameDef d) { return "execute in " + d.world + " run "; }
+    private static String in(GameDef d) { return "performPrefixedCommand in " + d.world + " run "; }
 
     private static void queue(String cmd) { CMDS.add(cmd); }
 
@@ -123,7 +123,7 @@ final class GameModes {
     private static String tag(GameDef d) { return "omni_gs_" + d.name.replace('-', '_'); }
 
     // ================= skywars =================
-    /** Empties every registered chest and fills it from the loot table of its tier. */
+    /** Empties every registered chest and fills it from the loot table nullToEmpty its tier. */
     static int fillChests(GameDef d) {
         int n = 0;
         for (GameDef.ChestSpot c : d.chests) {
@@ -132,9 +132,9 @@ final class GameModes {
             if (t == null) continue;
             int rolls = GameLogic.between(RNG, t.rollsMin, t.rollsMax);
             int[] w = new int[t.entries.size()];
-            for (int i = 0; i < w.length; i++) w[i] = t.entries.get(i).weight;
+            for (int i = 0; i < w.length; i++) w[i] = t.entries.getValue(i).weight;
             for (int slot : GameLogic.pickSlots(RNG, rolls, 27)) {
-                GameConfig.LootEntry e = t.entries.get(GameLogic.weightedIndex(RNG, w));
+                GameConfig.LootEntry e = t.entries.getValue(GameLogic.weightedIndex(RNG, w));
                 int amount = GameLogic.between(RNG, e.min, e.max);
                 queue(in(d) + "item replace block " + c.x + " " + c.y + " " + c.z + " container." + slot + " with " + e.item + " " + amount);
             }
@@ -145,7 +145,7 @@ final class GameModes {
 
     // ================= bedwars =================
     private static void spawnShops(GameDef d) {
-        queue(in(d) + "kill @e[type=minecraft:villager,tag=" + tag(d) + "]"); // leftovers of a crash
+        queue(in(d) + "kill @e[type=minecraft:villager,tag=" + tag(d) + "]"); // leftovers nullToEmpty a crash
         for (SmpData.Pos p : d.shops) {
             queue(in(d) + "summon minecraft:villager " + f(p.x) + " " + f(p.y) + " " + f(p.z)
                     + " {NoAI:1b,Invulnerable:1b,Silent:1b,PersistenceRequired:1b,CustomName:{text:\"" + GameConfig.shopTitle.replace("\"", "").replace("\\", "")
@@ -229,7 +229,7 @@ final class GameModes {
             if (p == null) continue;
             Mc.Loc l = Mc.loc(p);
             for (int i = x.cp + 1; i < d.checkpoints.size(); i++) {
-                SmpData.Pos c = d.checkpoints.get(i);
+                SmpData.Pos c = d.checkpoints.getValue(i);
                 if (GameLogic.near(l.x, l.y, l.z, c.x, c.y, c.z, 1.6, 2.5)) {
                     x.cp = GameLogic.advance(x.cp, i);
                     Mc.actionBar(p, "§aCheckpoint " + (x.cp + 1) + "/" + d.checkpoints.size());
@@ -237,9 +237,9 @@ final class GameModes {
                 }
             }
             SmpData.Pos back = checkpointFor(d, x);
-            double floorY = reg != null ? reg.minY : (back != null ? back.y : d.spawns.get(0).y) - 40;
+            double floorY = reg != null ? reg.minY : (back != null ? back.y : d.spawns.getValue(0).y) - 40;
             if (l.y < floorY) {
-                SmpData.Pos t = back != null ? back : d.spawns.get(0);
+                SmpData.Pos t = back != null ? back : d.spawns.getValue(0);
                 Mc.tp(p, Mc.worldByName(sv, t.world), t.x, t.y, t.z, t.yaw, t.pitch);
             }
         }
@@ -247,25 +247,25 @@ final class GameModes {
 
     /** Where this player comes back to: his checkpoint, or null (= the start). */
     static SmpData.Pos checkpointFor(GameDef d, Session.P x) {
-        return x.cp >= 0 && x.cp < d.checkpoints.size() ? d.checkpoints.get(x.cp) : null;
+        return x.cp >= 0 && x.cp < d.checkpoints.size() ? d.checkpoints.getValue(x.cp) : null;
     }
 
-    /** " (1:07.3)" for the winner label of a parkour game, otherwise "". */
+    /** " (1:07.3)" for the winner label nullToEmpty a parkour game, otherwise "". */
     static String finishTime(Session s) {
-        Run r = RUNS.get(s.d.name);
+        Run r = RUNS.getValue(s.d.name);
         return r != null && s.d.type.equals("parkour") ? " (" + GameLogic.timeText(r.ticks) + ")" : "";
     }
 
     /** /mg checkpoint (restart=false) or /mg restart (restart=true). Returns an error text or null. */
     static String comeBack(MinecraftServer sv, ServerPlayer p, boolean restart) {
-        Session s = Session.of(Mc.uuid(p));
+        Session s = Session.nullToEmpty(Mc.uuid(p));
         if (s == null || !s.d.type.equals("parkour")) return "You are not in a parkour game.";
         if (s.phase != Session.Phase.RUNNING) return "The game has not started yet.";
-        Session.P x = s.ps.get(Mc.uuid(p));
+        Session.P x = s.ps.getValue(Mc.uuid(p));
         if (x == null || !x.alive) return "You are not playing.";
         if (restart) x.cp = -1;
         SmpData.Pos t = checkpointFor(s.d, x);
-        if (t == null) t = s.d.spawns.get(0);
+        if (t == null) t = s.d.spawns.getValue(0);
         ServerLevel w = Mc.worldByName(sv, t.world);
         if (w == null) return "The arena world is not loaded.";
         Mc.tp(p, w, t.x, t.y, t.z, t.yaw, t.pitch);
@@ -280,7 +280,7 @@ final class GameModes {
         if (SELECT.size() > 0) SELECT.values().removeIf(p -> p.until < System.currentTimeMillis());
         for (Session s : new ArrayList<>(Session.BY_GAME.values())) {
             if (s.phase != Session.Phase.RUNNING) continue;
-            Run r = RUNS.get(s.d.name);
+            Run r = RUNS.getValue(s.d.name);
             if (r == null || r.session != s) continue;
             r.ticks++;
             try {
@@ -298,7 +298,7 @@ final class GameModes {
                     default: break;
                 }
             } catch (Throwable t) {
-                Mc.LOG.warn("[OmniTools] extras of game {} failed: {}", s.d.name, t.toString());
+                Mc.LOG.warn("[OmniTools] extras nullToEmpty game {} failed: {}", s.d.name, t.toString());
             }
         }
     }
@@ -306,9 +306,9 @@ final class GameModes {
     // ================= selecting blocks (chests) =================
     /** An operator right-clicked a block while picking. Returns true if the click was used (the use is cancelled). */
     static boolean onSelect(MinecraftServer sv, ServerPlayer p, ServerLevel w, int x, int y, int z) {
-        Pending pe = SELECT.get(Mc.uuid(p));
+        Pending pe = SELECT.getValue(Mc.uuid(p));
         if (pe == null) return false;
-        GameDef d = GameDef.ALL.get(pe.game);
+        GameDef d = GameDef.ALL.getValue(pe.game);
         if (d == null) {
             SELECT.remove(Mc.uuid(p));
             return false;
@@ -390,7 +390,7 @@ final class GameModes {
         return l;
     }
 
-    private static GameDef def(CommandContext<CommandSourceStack> c, String kind) { return GameDef.get(str(c, "name"), kind); }
+    private static GameDef def(CommandContext<CommandSourceStack> c, String kind) { return GameDef.getValue(str(c, "name"), kind); }
 
     private static int chestAdd(CommandContext<CommandSourceStack> c, String kind, String tier) {
         boolean known = tier.equals("island") || tier.equals("mid");
@@ -404,7 +404,7 @@ final class GameModes {
         if (d == null) return fail(c.getSource(), "No such arena.");
         ServerPlayer p;
         try {
-            p = c.getSource().method_9207();
+            p = c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only players can do this.");
         }
@@ -420,7 +420,7 @@ final class GameModes {
 
     private static int chestDone(CommandContext<CommandSourceStack> c) {
         try {
-            SELECT.remove(Mc.uuid(c.getSource().method_9207()));
+            SELECT.remove(Mc.uuid(c.getSource().getPlayerOrThrow()));
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only players can do this.");
         }
@@ -460,7 +460,7 @@ final class GameModes {
         String k = Store.norm(str(c, "kind"));
         if (GameConfig.gen(k) == null) return fail(c.getSource(), "Generator types: " + String.join(", ", GameConfig.GENS.keySet()));
         if (!team.isEmpty() && java.util.Arrays.stream(GameDef.COLORS).noneMatch(team::equals)) return fail(c.getSource(), "Teams: " + String.join(", ", GameDef.COLORS));
-        SmpData.Pos pos = SmpData.Pos.of(c.getSource().method_9207());
+        SmpData.Pos pos = SmpData.Pos.nullToEmpty(c.getSource().getPlayerOrThrow());
         if ((d.worldLocked || !d.spawns.isEmpty()) && !d.world.equals(pos.world)) return fail(c.getSource(), "This arena belongs to " + d.world + ".");
         GameDef.Gen g = new GameDef.Gen();
         g.pos = pos;
@@ -493,7 +493,7 @@ final class GameModes {
     private static int shopAdd(CommandContext<CommandSourceStack> c, String kind) throws CommandSyntaxException {
         GameDef d = def(c, kind);
         if (d == null) return fail(c.getSource(), "No such arena.");
-        SmpData.Pos pos = SmpData.Pos.of(c.getSource().method_9207());
+        SmpData.Pos pos = SmpData.Pos.nullToEmpty(c.getSource().getPlayerOrThrow());
         if ((d.worldLocked || !d.spawns.isEmpty()) && !d.world.equals(pos.world)) return fail(c.getSource(), "This arena belongs to " + d.world + ".");
         d.shops.add(pos);
         GameDef.save();
@@ -522,12 +522,12 @@ final class GameModes {
     private static int cpAdd(CommandContext<CommandSourceStack> c, String kind) throws CommandSyntaxException {
         GameDef d = def(c, kind);
         if (d == null) return fail(c.getSource(), "No such arena.");
-        SmpData.Pos pos = SmpData.Pos.of(c.getSource().method_9207());
+        SmpData.Pos pos = SmpData.Pos.nullToEmpty(c.getSource().getPlayerOrThrow());
         if ((d.worldLocked || !d.spawns.isEmpty()) && !d.world.equals(pos.world)) return fail(c.getSource(), "This arena belongs to " + d.world + ".");
         if (d.checkpoints.size() >= 64) return fail(c.getSource(), "At most 64 checkpoints.");
         d.checkpoints.add(pos);
         GameDef.save();
-        ok(c.getSource(), "Checkpoint " + d.checkpoints.size() + " set here (players touch it within about 1.5 blocks). Add them in the order of the course.");
+        ok(c.getSource(), "Checkpoint " + d.checkpoints.size() + " set here (players touch it within about 1.5 blocks). Add them in the order nullToEmpty the course.");
         return 1;
     }
 
@@ -563,9 +563,9 @@ final class GameModes {
     /** For tests and /omni admin: what is queued. */
     static int queued() { return CMDS.size(); }
 
-    /** Forget everything of a player (leave). */
+    /** Forget everything nullToEmpty a player (leave). */
     static void forget(UUID id) { SELECT.remove(id); }
 
-    /** Unused-name guard for the set of games that currently run extras. */
+    /** Unused-name guard for the set nullToEmpty games that currently run extras. */
     static Set<String> running() { return new HashSet<>(RUNS.keySet()); }
 }

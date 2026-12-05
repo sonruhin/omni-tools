@@ -9,7 +9,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -61,7 +61,7 @@ final class ShopCmd {
         return (c, b) -> {
             String r = b.getRemainingLowerCase();
             try {
-                for (ServerPlayer p : Mc.online(c.getSource().method_9211())) {
+                for (ServerPlayer p : Mc.online(c.getSource().getServer())) {
                     String n = Mc.nameOf(p);
                     if (n.toLowerCase(Locale.ROOT).startsWith(r)) b.suggest(n);
                 }
@@ -85,7 +85,7 @@ final class ShopCmd {
         return (c, b) -> {
             String r = b.getRemainingLowerCase();
             try {
-                UUID me = onlyMine ? Mc.uuid(c.getSource().method_9207()) : null;
+                UUID me = onlyMine ? Mc.uuid(c.getSource().getPlayerOrThrow()) : null;
                 for (Shop.Listing l : Shop.listings.values()) {
                     if ((me == null || l.seller.equals(me)) && l.id.startsWith(r)) b.suggest(l.id);
                 }
@@ -102,7 +102,7 @@ final class ShopCmd {
         };
     }
 
-    private static void touch(CommandSourceStack src) { Ticker.touch(src.method_9211()); }
+    private static void touch(CommandSourceStack src) { Ticker.touch(src.getServer()); }
 
     /** Tells a player now, or leaves a notice that is shown when they join. */
     private static void tellOrNotice(MinecraftServer sv, Who to, String text) {
@@ -171,12 +171,12 @@ final class ShopCmd {
     private static int balance(CommandContext<CommandSourceStack> c, String name) {
         CommandSourceStack src = c.getSource();
         Store.ensure();
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         touch(src);
         if (name == null) {
             ServerPlayer me;
             try {
-                me = src.method_9207();
+                me = src.getPlayerOrThrow();
             } catch (CommandSyntaxException e) {
                 return fail(src, "The console has no balance. Use /omni eco balance <player>.");
             }
@@ -192,11 +192,11 @@ final class ShopCmd {
     private static int pay(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
         Store.ensure();
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         touch(src);
         ServerPlayer me;
         try {
-            me = src.method_9207();
+            me = src.getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(src, "Only players can pay. Operators can use /omni eco give.");
         }
@@ -223,7 +223,7 @@ final class ShopCmd {
         if (from >= all.size()) return fail(src, "There is nothing on that page.");
         ok(src, "Richest players (page " + page + "):");
         for (int i = from; i < all.size(); i++) {
-            Eco.Account a = all.get(i).getValue();
+            Eco.Account a = all.getValue(i).getValue();
             line(src, "\u00a78" + (i + 1) + ". \u00a7e" + (a.name.isEmpty() ? "?" : a.name) + " \u00a77- \u00a76" + Settings.money(a.bal));
         }
         return all.size() - from;
@@ -232,7 +232,7 @@ final class ShopCmd {
     private static int adminEco(CommandContext<CommandSourceStack> c, String what) {
         CommandSourceStack src = c.getSource();
         Store.ensure();
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         Who w = resolve(sv, str(c, "player"));
         if (w == null) return fail(src, "Unknown player: " + str(c, "player") + ". They must have joined the server before.");
         long amount = what.equals("reset") ? Settings.startingBalance : LongArgumentType.getLong(c, "amount");
@@ -311,7 +311,7 @@ final class ShopCmd {
 
     private static ServerPlayer player(CommandSourceStack src) {
         try {
-            return src.method_9207();
+            return src.getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             fail(src, "Only players can use this command.");
             return null;
@@ -328,7 +328,7 @@ final class ShopCmd {
         touch(src);
         ShopGui.State st = new ShopGui.State();
         st.shop = shop;
-        if (ShopGui.openBrowse(src.method_9211(), p, st) == null) return fail(src, "Could not open the shop (see logs\\latest.log).");
+        if (ShopGui.openBrowse(src.getServer(), p, st) == null) return fail(src, "Could not open the shop (see logs\\latest.log).");
         return 1;
     }
 
@@ -341,7 +341,7 @@ final class ShopCmd {
         touch(src);
         ShopGui.State st = new ShopGui.State();
         st.search = str(c, "text").trim().toLowerCase(Locale.ROOT);
-        if (ShopGui.openBrowse(src.method_9211(), p, st) == null) return fail(src, "Could not open the shop (see logs\\latest.log).");
+        if (ShopGui.openBrowse(src.getServer(), p, st) == null) return fail(src, "Could not open the shop (see logs\\latest.log).");
         return 1;
     }
 
@@ -354,7 +354,7 @@ final class ShopCmd {
         touch(src);
         ShopGui.State st = new ShopGui.State();
         st.sellerName = str(c, "name");
-        if (ShopGui.openBrowse(src.method_9211(), p, st) == null) return fail(src, "Could not open the shop (see logs\\latest.log).");
+        if (ShopGui.openBrowse(src.getServer(), p, st) == null) return fail(src, "Could not open the shop (see logs\\latest.log).");
         return 1;
     }
 
@@ -365,7 +365,7 @@ final class ShopCmd {
         ServerPlayer p = player(src);
         if (p == null) return 0;
         touch(src);
-        if (ShopGui.openSell(src.method_9211(), p, new ShopGui.State()) == null) return fail(src, "Could not open the sell menu (see logs\\latest.log).");
+        if (ShopGui.openSell(src.getServer(), p, new ShopGui.State()) == null) return fail(src, "Could not open the sell menu (see logs\\latest.log).");
         return 1;
     }
 
@@ -376,7 +376,7 @@ final class ShopCmd {
         ServerPlayer p = player(src);
         if (p == null) return 0;
         touch(src);
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         ItemStack live = Mc.mainHand(p);
         if (Mc.empty(live)) return fail(src, "You are not holding anything to sell.");
         int amount = withAmount ? IntegerArgumentType.getInteger(c, "amount") : Mc.count(live);
@@ -398,7 +398,7 @@ final class ShopCmd {
         ServerPlayer p = player(src);
         if (p == null) return 0;
         touch(src);
-        if (ShopGui.openMine(src.method_9211(), p, new ShopGui.State()) == null) return fail(src, "Could not open the menu (see logs\\latest.log).");
+        if (ShopGui.openMine(src.getServer(), p, new ShopGui.State()) == null) return fail(src, "Could not open the menu (see logs\\latest.log).");
         return 1;
     }
 
@@ -408,7 +408,7 @@ final class ShopCmd {
         ServerPlayer p = player(src);
         if (p == null) return 0;
         touch(src);
-        if (ShopGui.openClaim(src.method_9211(), p, new ShopGui.State()) == null) return fail(src, "Could not open the menu (see logs\\latest.log).");
+        if (ShopGui.openClaim(src.getServer(), p, new ShopGui.State()) == null) return fail(src, "Could not open the menu (see logs\\latest.log).");
         return 1;
     }
 
@@ -420,7 +420,7 @@ final class ShopCmd {
         UUID me = Mc.uuid(p);
         int shown = 0;
         for (int i = Shop.history.size() - 1; i >= 0 && shown < 10; i--) {
-            Shop.Sale s = Shop.history.get(i);
+            Shop.Sale s = Shop.history.getValue(i);
             if (!s.seller.equals(me)) continue;
             if (shown == 0) ok(src, "Your last sales:");
             line(src, "\u00a78#" + s.id + " \u00a7f" + Shop.pretty(s.itemId) + (s.count > 1 ? " x" + s.count : "") + " \u00a77for \u00a76"
@@ -451,7 +451,7 @@ final class ShopCmd {
         ServerPlayer p = player(src);
         if (p == null) return 0;
         String id = str(c, "id");
-        String err = Shop.cancel(src.method_9211(), p, id, admin(src));
+        String err = Shop.cancel(src.getServer(), p, id, admin(src));
         if (err != null) return fail(src, err);
         ok(src, "Listing \u00a7f#" + id + "\u00a77 cancelled. The item went back to you (or to your claim box).");
         return 1;
@@ -464,7 +464,7 @@ final class ShopCmd {
         int n = 0;
         for (Shop.Listing l : Shop.listings.values()) {
             if (player != null && !l.sellerName.equalsIgnoreCase(player)) continue;
-            if (n == 0) ok(src, "Active listings" + (player != null ? " of " + player : "") + ":");
+            if (n == 0) ok(src, "Active listings" + (player != null ? " nullToEmpty " + player : "") + ":");
             if (n++ >= 25) {
                 line(src, "\u00a78...");
                 break;
@@ -481,9 +481,9 @@ final class ShopCmd {
         Store.ensure();
         ServerPlayer actor = null;
         try {
-            actor = src.method_9207();
+            actor = src.getPlayerOrThrow();
         } catch (CommandSyntaxException ignored) { }
-        String err = Shop.cancel(src.method_9211(), actor, str(c, "id"), true);
+        String err = Shop.cancel(src.getServer(), actor, str(c, "id"), true);
         if (err != null) return fail(src, err);
         ok(src, "Listing \u00a7f#" + str(c, "id") + "\u00a77 removed. The item is in the owner's claim box.");
         return 1;
@@ -623,7 +623,7 @@ final class ShopCmd {
     private static int adminLimit(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
         Store.ensure();
-        Who w = resolve(src.method_9211(), str(c, "player"));
+        Who w = resolve(src.getServer(), str(c, "player"));
         if (w == null) return fail(src, "Unknown player: " + str(c, "player"));
         String val = str(c, "value").toLowerCase(Locale.ROOT);
         if (val.equals("reset")) {
@@ -648,7 +648,7 @@ final class ShopCmd {
     private static int adminSweep(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
         Store.ensure();
-        int n = Shop.sweep(src.method_9211());
+        int n = Shop.sweep(src.getServer());
         ok(src, n + " expired listing(s) moved to claim boxes.");
         return n;
     }

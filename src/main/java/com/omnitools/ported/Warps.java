@@ -20,7 +20,7 @@ final class Warps {
         return r;
     }
 
-    static SmpData.Pos get(String name) { return SmpData.warps.get(name); }
+    static SmpData.Pos getValue(String name) { return SmpData.warps.getValue(name); }
 
     static List<String> names() { return new ArrayList<>(SmpData.warps.keySet()); }
 

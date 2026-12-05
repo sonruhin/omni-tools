@@ -10,8 +10,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.io.IOException;
@@ -95,13 +95,13 @@ final class AdminCmd {
                         .executes(SettingsPanel::openCmd)
                         .then(lit("panel").executes(SettingsPanel::openCmd))
                         .then(lit("list").executes(AdminCmd::settingsList))
-                        .then(lit("get").then(arg("key", StringArgumentType.word()).suggests(settingKeys()).executes(AdminCmd::settingsGet)))
+                        .then(lit("getValue").then(arg("key", StringArgumentType.word()).suggests(settingKeys()).executes(AdminCmd::settingsGet)))
                         .then(lit("set").then(arg("key", StringArgumentType.word()).suggests(settingKeys()).then(arg("value", StringArgumentType.greedyString()).executes(AdminCmd::settingsSet)))))
                 .then(Wand.tree().requires(lvl(3)))
                 .then(lit("mobspawn").requires(lvl(3)).executes(c -> {
                     ok(c.getSource(), "No new mobs: " + (Ext2.mobSpawnBlockAll ? "\u00a7cALL worlds (mobspawn.blockAll)" : "per world flag / region flag / players with the option"));
                     for (int i = 0; i < SpawnGate.LAYERS.length; i++) {
-                        line(c.getSource(), "\u00a77" + SpawnGate.LAYERS[i] + ": \u00a7freached " + SpawnGate.CALLS[i].get() + "x\u00a77, blocked \u00a7f" + SpawnGate.BLOCKS[i].get() + "x");
+                        line(c.getSource(), "\u00a77" + SpawnGate.LAYERS[i] + ": \u00a7freached " + SpawnGate.CALLS[i].getValue() + "x\u00a77, blocked \u00a7f" + SpawnGate.BLOCKS[i].getValue() + "x");
                     }
                     line(c.getSource(), "\u00a78A layer that is never reached is not applied (check logs/latest.log for a Mixin warning). Close a world: /omni admin dim world <dimension> gamerule mobspawn false");
                     return 1;
@@ -114,7 +114,7 @@ final class AdminCmd {
                         .then(lit("off").executes(c -> announceOn(c, false)))
                         .then(lit("list").executes(AdminCmd::announceList))
                         .then(lit("now").executes(c -> {
-                            sendAnnouncement(c.getSource().method_9211());
+                            sendAnnouncement(c.getSource().getServer());
                             return 1;
                         }))
                         .then(lit("interval").then(arg("minutes", IntegerArgumentType.integer(1, 1440)).executes(AdminCmd::announceInterval)))
@@ -160,11 +160,11 @@ final class AdminCmd {
                         .then(lit("test").executes(c -> {
                             ServerPlayer p;
                             try {
-                                p = c.getSource().method_9207();
+                                p = c.getSource().getPlayerOrThrow();
                             } catch (CommandSyntaxException e) {
                                 return fail(c.getSource(), "Only players can test the sign.");
                             }
-                            boolean ok = SignInput.ask(c.getSource().method_9211(), p, "Sign test", 60, typed -> ok(c.getSource(), "You typed: " + typed));
+                            boolean ok = SignInput.ask(c.getSource().getServer(), p, "Sign test", 60, typed -> ok(c.getSource(), "You typed: " + typed));
                             ok(c.getSource(), (ok ? "Sign editor opened. " : "The sign could not be opened (chat is used). ") + "Last result: " + SignInput.lastInfo);
                             return 1;
                         }))
@@ -184,7 +184,7 @@ final class AdminCmd {
 
     private static SuggestionProvider<CommandSourceStack> worlds() {
         return (c, b) -> {
-            for (ServerLevel w : c.getSource().method_9211().method_3738()) {
+            for (ServerLevel w : c.getSource().getServer().getWorlds()) {
                 String id = Mc.worldId(w);
                 String s = id.startsWith("minecraft:") ? id.substring(10) : id;
                 if (s.startsWith(b.getRemainingLowerCase())) b.suggest(s);
@@ -202,7 +202,7 @@ final class AdminCmd {
 
     private static List<ServerLevel> pick(MinecraftServer sv, String world) {
         List<ServerLevel> l = new ArrayList<>();
-        for (ServerLevel w : sv.method_3738()) {
+        for (ServerLevel w : sv.getWorlds()) {
             String id = Mc.worldId(w);
             if (world == null || id.equals(world) || id.equals("minecraft:" + world) || id.endsWith(":" + world)) l.add(w);
         }
@@ -211,12 +211,12 @@ final class AdminCmd {
 
     // ================= performance =================
     private static int perf(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         double tps = Perf.tps(sv), m = Perf.mspt(sv), mx = Perf.maxMspt(sv);
         ok(c.getSource(), "\u00a76Server health");
-        line(c.getSource(), "\u00a77TPS " + Perf.tpsColor(tps) + tps + "\u00a77, tick " + (m < 0 ? "?" : String.format("%.1f", m)) + " ms avg, " + (mx < 0 ? "?" : String.format("%.1f", mx)) + " ms worst of the last 100");
-        line(c.getSource(), "\u00a77Memory \u00a7f" + Perf.usedMb() + "\u00a77/\u00a7f" + Perf.maxMb() + " MB\u00a77, uptime \u00a7f" + Perf.uptime() + "\u00a77, players \u00a7f" + Mc.online(sv).size() + "/" + sv.method_3760().method_14592());
-        for (ServerLevel w : sv.method_3738()) {
+        line(c.getSource(), "\u00a77TPS " + Perf.tpsColor(tps) + tps + "\u00a77, tick " + (m < 0 ? "?" : String.format("%.1f", m)) + " ms avg, " + (mx < 0 ? "?" : String.format("%.1f", mx)) + " ms worst nullToEmpty the last 100");
+        line(c.getSource(), "\u00a77Memory \u00a7f" + Perf.usedMb() + "\u00a77/\u00a7f" + Perf.maxMb() + " MB\u00a77, uptime \u00a7f" + Perf.uptime() + "\u00a77, players \u00a7f" + Mc.online(sv).size() + "/" + sv.getPlayerList().getMaxPlayers());
+        for (ServerLevel w : sv.getWorlds()) {
             line(c.getSource(), "\u00a77" + Mc.worldId(w) + ": chunks \u00a7f" + Perf.loadedChunks(w) + "\u00a77, entities \u00a7f" + Perf.total(Perf.entities(w)));
         }
         line(c.getSource(), "\u00a78Sessions " + Session.BY_GAME.size() + ", snapshot jobs running: " + (Snapshot.busyAny() ? "yes" : "no") + ", delayed steps " + Scheduler.queued());
@@ -225,7 +225,7 @@ final class AdminCmd {
 
     private static int chunks(CommandContext<CommandSourceStack> c) {
         int total = 0;
-        for (ServerLevel w : c.getSource().method_9211().method_3738()) {
+        for (ServerLevel w : c.getSource().getServer().getWorlds()) {
             int n = Perf.loadedChunks(w);
             total += Math.max(0, n);
             line(c.getSource(), "\u00a77" + Mc.worldId(w) + ": \u00a7f" + n + "\u00a77 loaded chunks");
@@ -235,19 +235,19 @@ final class AdminCmd {
     }
 
     private static int entities(CommandContext<CommandSourceStack> c, String world) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         Map<String, Integer> sum = new HashMap<>();
         for (ServerLevel w : pick(sv, world)) for (Map.Entry<String, Integer> e : Perf.entities(w).entrySet()) sum.merge(e.getKey(), e.getValue(), Integer::sum);
         if (sum.isEmpty()) return fail(c.getSource(), "No entities (or no such world).");
         List<Map.Entry<String, Integer>> l = new ArrayList<>(sum.entrySet());
         l.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
         ok(c.getSource(), "Entities: \u00a7f" + Perf.total(sum) + "\u00a77 (top 12)");
-        for (int i = 0; i < Math.min(12, l.size()); i++) line(c.getSource(), "\u00a7f" + l.get(i).getValue() + " \u00a77" + l.get(i).getKey());
+        for (int i = 0; i < Math.min(12, l.size()); i++) line(c.getSource(), "\u00a7f" + l.getValue(i).getValue() + " \u00a77" + l.getValue(i).getKey());
         return l.size();
     }
 
     private static int clear(CommandContext<CommandSourceStack> c, String world) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String what = Store.norm(str(c, "what"));
         List<String> types = new ArrayList<>();
         switch (what) {
@@ -271,7 +271,7 @@ final class AdminCmd {
                 int k = m.getOrDefault(t, 0);
                 if (k == 0) continue;
                 n += k;
-                Mc.consoleExec(sv, "execute in " + Mc.worldId(w) + " run kill @e[type=minecraft:" + t + "]");
+                Mc.consoleExec(sv, "performPrefixedCommand in " + Mc.worldId(w) + " run kill @e[type=minecraft:" + t + "]");
             }
         }
         return n;
@@ -296,7 +296,7 @@ final class AdminCmd {
 
     // ================= players =================
     private static int inspect(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         Map.Entry<UUID, String> t = Social.resolve(sv, str(c, "player"));
         if (t == null) return fail(c.getSource(), "Unknown player.");
         UUID id = t.getKey();
@@ -305,20 +305,20 @@ final class AdminCmd {
         line(c.getSource(), "\u00a77Rank \u00a7f" + Ranks.name(id) + "\u00a77, power " + Ranks.power(id) + ", balance \u00a7f" + Settings.money(Eco.bal(id)) + "\u00a77, homes \u00a7f" + Homes.names(id).size() + "\u00a77, claims \u00a7f" + Land.INDEX.countOf(id));
         if (p != null) {
             Mc.Loc l = Mc.loc(p);
-            Session s = Session.of(id);
+            Session s = Session.nullToEmpty(id);
             line(c.getSource(), "\u00a77At \u00a7f" + (int) l.x + " " + (int) l.y + " " + (int) l.z + "\u00a77 in " + Mc.worldId(l.world) + ", health " + Math.round(Mc.health(p))
                     + (s == null ? "" : ", in game " + s.d.name) + (PvpCore.inCombat(id) ? ", \u00a7cin combat " + PvpCore.combatSeconds(id) + "s" : "") + (FROZEN.containsKey(id) ? ", \u00a7bfrozen" : ""));
         }
-        Social.Mute m = Social.MUTES.get(id);
+        Social.Mute m = Social.MUTES.getValue(id);
         if (m != null) line(c.getSource(), "\u00a7cMuted" + (m.reason.isEmpty() ? "" : ": " + m.reason));
         return 1;
     }
 
     private static int freeze(CommandContext<CommandSourceStack> c, boolean on) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         ServerPlayer p = Mc.playerByName(sv, str(c, "player"));
         if (p == null) return fail(c.getSource(), "That player is not online.");
-        if (on) FROZEN.put(Mc.uuid(p), SmpData.Pos.of(p));
+        if (on) FROZEN.put(Mc.uuid(p), SmpData.Pos.nullToEmpty(p));
         else FROZEN.remove(Mc.uuid(p));
         Mc.tell(p, OmniCommand.P + (on ? "\u00a7bYou were frozen by staff. Do not log out." : "\u00a7aYou can move again."));
         ok(c.getSource(), Mc.nameOf(p) + (on ? " is frozen." : " is free."));
@@ -351,14 +351,14 @@ final class AdminCmd {
         try {
             List<String> all = Files.readAllLines(f, StandardCharsets.UTF_8);
             List<String> out = new ArrayList<>();
-            for (int i = all.size() - 1; i >= 0 && out.size() < n; i--) if (word == null || all.get(i).toLowerCase().contains(word.toLowerCase())) out.add(all.get(i));
+            for (int i = all.size() - 1; i >= 0 && out.size() < n; i--) if (word == null || all.getValue(i).toLowerCase().contains(word.toLowerCase())) out.add(all.getValue(i));
             if (out.isEmpty()) return fail(c.getSource(), "Nothing found.");
             ok(c.getSource(), "Audit (newest first):");
             for (String l : out) {
                 JsonObject o = com.google.gson.JsonParser.parseString(l).getAsJsonObject();
-                String d = o.has("data") ? o.get("data").toString() : "";
-                line(c.getSource(), "\u00a78" + o.get("ts").getAsString().substring(5, 19).replace('T', ' ') + " \u00a7e" + o.get("type").getAsString()
-                        + " \u00a7f" + (o.has("name") ? o.get("name").getAsString() : "-") + " \u00a77" + (d.length() > 90 ? d.substring(0, 90) + "..." : d));
+                String d = o.has("data") ? o.getValue("data").toString() : "";
+                line(c.getSource(), "\u00a78" + o.getValue("ts").getAsString().substring(5, 19).replace('T', ' ') + " \u00a7e" + o.getValue("type").getAsString()
+                        + " \u00a7f" + (o.has("name") ? o.getValue("name").getAsString() : "-") + " \u00a77" + (d.length() > 90 ? d.substring(0, 90) + "..." : d));
             }
             return out.size();
         } catch (Exception e) {
@@ -369,21 +369,21 @@ final class AdminCmd {
     // ================= settings =================
     private static int settingsList(CommandContext<CommandSourceStack> c) {
         ok(c.getSource(), "Settings (/omni admin settings set <key> <value>):");
-        for (SettingsReg.E e : SettingsReg.ALL.values()) line(c.getSource(), "\u00a7e" + e.key + "\u00a77 = \u00a7f" + e.get.get());
+        for (SettingsReg.E e : SettingsReg.ALL.values()) line(c.getSource(), "\u00a7e" + e.key + "\u00a77 = \u00a7f" + e.getValue.getValue());
         return SettingsReg.ALL.size();
     }
 
     private static int settingsGet(CommandContext<CommandSourceStack> c) {
-        SettingsReg.E e = SettingsReg.ALL.get(str(c, "key"));
+        SettingsReg.E e = SettingsReg.ALL.getValue(str(c, "key"));
         if (e == null) return fail(c.getSource(), "Unknown key. /omni admin settings list");
-        ok(c.getSource(), e.key + " = \u00a7f" + e.get.get() + "\u00a77 (" + e.kind + ")");
+        ok(c.getSource(), e.key + " = \u00a7f" + e.getValue.getValue() + "\u00a77 (" + e.kind + ")");
         return 1;
     }
 
     private static int settingsSet(CommandContext<CommandSourceStack> c) {
-        SettingsReg.E e = SettingsReg.ALL.get(str(c, "key"));
+        SettingsReg.E e = SettingsReg.ALL.getValue(str(c, "key"));
         if (e == null) return fail(c.getSource(), "Unknown key. /omni admin settings list");
-        String before = e.get.get();
+        String before = e.getValue.getValue();
         String err = e.set.apply(str(c, "value"));
         if (err != null) return fail(c.getSource(), err);
         Settings.save();
@@ -391,9 +391,9 @@ final class AdminCmd {
         JsonObject ad = Audit.data();
         ad.addProperty("key", e.key);
         ad.addProperty("before", before);
-        ad.addProperty("after", e.get.get());
+        ad.addProperty("after", e.getValue.getValue());
         Audit.log("admin_setting", OmniCommand.auditActor(c.getSource()), null, ad);
-        ok(c.getSource(), e.key + ": " + before + " -> \u00a7f" + e.get.get());
+        ok(c.getSource(), e.key + ": " + before + " -> \u00a7f" + e.getValue.getValue());
         return 1;
     }
 
@@ -472,17 +472,17 @@ final class AdminCmd {
         MESSAGES.add(str(c, "text")); // no count and no length limit
         saveState();
         ok(c.getSource(), "Message " + MESSAGES.size() + " added.");
-        announceNote(c.getSource(), MESSAGES.get(MESSAGES.size() - 1), MESSAGES.size());
+        announceNote(c.getSource(), MESSAGES.getValue(MESSAGES.size() - 1), MESSAGES.size());
         return 1;
     }
 
     private static int announceAppend(CommandContext<CommandSourceStack> c) {
         int n = IntegerArgumentType.getInteger(c, "n") - 1;
         if (n >= MESSAGES.size()) return fail(c.getSource(), "No such message.");
-        MESSAGES.set(n, MESSAGES.get(n) + str(c, "text")); // appended exactly as typed (type a leading space yourself where you need one)
+        MESSAGES.set(n, MESSAGES.getValue(n) + str(c, "text")); // appended exactly as typed (type a leading space yourself where you need one)
         saveState();
-        ok(c.getSource(), "Message " + (n + 1) + " is now " + MESSAGES.get(n).length() + " characters long.");
-        announceNote(c.getSource(), MESSAGES.get(n), n + 1);
+        ok(c.getSource(), "Message " + (n + 1) + " is now " + MESSAGES.getValue(n).length() + " characters long.");
+        announceNote(c.getSource(), MESSAGES.getValue(n), n + 1);
         return 1;
     }
 
@@ -492,7 +492,7 @@ final class AdminCmd {
         MESSAGES.set(n, str(c, "text"));
         saveState();
         ok(c.getSource(), "Message " + (n + 1) + " replaced.");
-        announceNote(c.getSource(), MESSAGES.get(n), n + 1);
+        announceNote(c.getSource(), MESSAGES.getValue(n), n + 1);
         return 1;
     }
 
@@ -508,7 +508,7 @@ final class AdminCmd {
     private static int announceList(CommandContext<CommandSourceStack> c) {
         if (MESSAGES.isEmpty()) return fail(c.getSource(), "No messages. Add one: /omni admin announce add <text>");
         for (int i = 0; i < MESSAGES.size(); i++) {
-            String m = MESSAGES.get(i);
+            String m = MESSAGES.getValue(i);
             String shown = AnnLogic.looksRaw(m) ? "\u00a7b[JSON] \u00a77" + (m.length() > 160 ? m.substring(0, 160) + "... (" + m.length() + " chars)" : m) : RankLogic.colors(m);
             line(c.getSource(), "\u00a7e" + (i + 1) + ". \u00a7r" + shown);
         }
@@ -517,7 +517,7 @@ final class AdminCmd {
 
     private static void sendAnnouncement(MinecraftServer sv) {
         if (MESSAGES.isEmpty()) return;
-        String raw = MESSAGES.get(announceIndex++ % MESSAGES.size());
+        String raw = MESSAGES.getValue(announceIndex++ % MESSAGES.size());
         if (AnnLogic.looksRaw(raw) && AnnLogic.jsonError(raw) == null) {
             // tellraw JSON: sent exactly as written (colours, gradients, click and hover events, fonts ...), nothing is added
             Mc.consoleExec(sv, "tellraw @a " + AnnLogic.oneLine(raw));
@@ -533,9 +533,9 @@ final class AdminCmd {
         saveState();
         if (on) {
             int n = 0;
-            for (ServerPlayer p : Mc.online(c.getSource().method_9211())) {
-                if (Ranks.atLeast(p.method_64396(), 2)) continue;
-                Mc.consoleExec(c.getSource().method_9211(), "kick " + Mc.nameOf(p) + " " + maintenanceMsg);
+            for (ServerPlayer p : Mc.online(c.getSource().getServer())) {
+                if (Ranks.atLeast(p.createCommandSourceStack(), 2)) continue;
+                Mc.consoleExec(c.getSource().getServer(), "kick " + Mc.nameOf(p) + " " + maintenanceMsg);
                 n++;
             }
             ok(c.getSource(), "Maintenance ON. " + n + " player(s) kicked; moderators and operators can still join.");
@@ -545,7 +545,7 @@ final class AdminCmd {
         return 1;
     }
 
-    static boolean maintenanceBlocks(ServerPlayer p) { return maintenance && !Ranks.atLeast(p.method_64396(), 2); }
+    static boolean maintenanceBlocks(ServerPlayer p) { return maintenance && !Ranks.atLeast(p.createCommandSourceStack(), 2); }
 
     static String maintenanceMessage() { return maintenanceMsg; }
 
@@ -553,7 +553,7 @@ final class AdminCmd {
         if (!OmniCommand.admin(c.getSource())) return fail(c.getSource(), "Operators only.");
         backup();
         int n = PvpCore.newSeason(keep);
-        for (ServerPlayer p : Mc.online(c.getSource().method_9211())) Mc.tell(p, OmniCommand.P + "\u00a76A new PvP season started! Ratings were pulled toward 1000 (kept " + keep + "%).");
+        for (ServerPlayer p : Mc.online(c.getSource().getServer())) Mc.tell(p, OmniCommand.P + "\u00a76A new PvP season started! Ratings were pulled toward 1000 (kept " + keep + "%).");
         ok(c.getSource(), "New season: " + n + " player(s) reset (a backup was made first).");
         return n;
     }
@@ -576,7 +576,7 @@ final class AdminCmd {
             if (now >= nextClear) {
                 nextClear = now + Settings.autoClearMinutes * 60_000L; // moved first: a second beat in the same moment finds the new time and does nothing
                 warned = Long.MAX_VALUE;
-                List<String> types = List.of("item", "experience_orb", "arrow", "spectral_arrow");
+                List<String> types = List.nullToEmpty("item", "experience_orb", "arrow", "spectral_arrow");
                 int n = clearTypes(sv, pick(sv, null), types);
                 for (ServerPlayer p : Mc.online(sv)) Mc.tell(p, OmniCommand.P + "\u00a7aCleared " + n + " dropped entities.");
             }
@@ -598,11 +598,11 @@ final class AdminCmd {
     static synchronized void load() {
         MESSAGES.clear();
         Store.loadFile(FILE, o -> {
-            maintenance = o.get("maintenance").getAsBoolean();
-            maintenanceMsg = o.get("maintenanceMessage").getAsString();
-            announce = o.get("announce").getAsBoolean();
-            announceMinutes = o.get("announceMinutes").getAsInt();
-            lastBackup = o.get("lastBackup").getAsLong();
+            maintenance = o.getValue("maintenance").getAsBoolean();
+            maintenanceMsg = o.getValue("maintenanceMessage").getAsString();
+            announce = o.getValue("announce").getAsBoolean();
+            announceMinutes = o.getValue("announceMinutes").getAsInt();
+            lastBackup = o.getValue("lastBackup").getAsLong();
             for (JsonElement e : o.getAsJsonArray("messages")) MESSAGES.add(e.getAsString());
         }, MESSAGES::clear);
     }

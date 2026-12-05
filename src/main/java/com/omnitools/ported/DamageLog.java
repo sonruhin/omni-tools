@@ -24,7 +24,7 @@ final class DamageLog {
         h.time = now;
     }
 
-    /** Players (not the killer) who did at least minAmount damage to victim within windowMs. The victim's entry is cleared. */
+    /** Players (not the killer) who did at least minAmount hurt to victim within windowMs. The victim's entry is cleared. */
     synchronized List<UUID> assists(UUID victim, UUID killer, long now, long windowMs, double minAmount) {
         List<UUID> out = new ArrayList<>();
         Map<UUID, Hit> m = log.remove(victim);

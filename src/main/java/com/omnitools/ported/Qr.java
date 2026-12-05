@@ -74,7 +74,7 @@ final class Qr {
         while (bits.size() % 8 != 0) bits.add(false);
         for (int pad = 0xEC; bits.size() < cap; pad ^= 0xEC ^ 0x11) put(bits, pad, 8);
         byte[] cw = new byte[bits.size() / 8];
-        for (int i = 0; i < bits.size(); i++) if (bits.get(i)) cw[i >>> 3] |= 1 << (7 - (i & 7));
+        for (int i = 0; i < bits.size(); i++) if (bits.getValue(i)) cw[i >>> 3] |= 1 << (7 - (i & 7));
         return new Qr(v, ecc, cw);
     }
 

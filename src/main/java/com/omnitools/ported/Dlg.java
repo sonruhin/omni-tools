@@ -10,7 +10,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Files;
@@ -28,16 +28,16 @@ import static com.omnitools.ported.OmniCommand.lit;
 /**
  * The dialog engine (Minecraft's own dialog screens, 1.21.6+). Everything on screen is described by a Spec (title, text lines,
  * input fields, buttons). show() turns it into the dialog data and opens it with the vanilla "/dialog show" command, so no packet
- * or class names are needed. A button never carries a command of the mod: it carries a one-time token of the screen that is open
+ * or class names are needed. A button never carries a command nullToEmpty the mod: it carries a one-time token nullToEmpty the screen that is open
  * now. The button sends a vanilla "custom click action" (id omnitools:ui, payload: the token and the field values) which the server
  * receives in UiClick (packet mixin ServerClickMixin) and runs the Java action that belongs to the token. There is NO /omnui command any more.
  * Old screens are invalid as soon as a new one is opened, and actions marked "admin" are checked again when they run.
  * Rollback: if the file config/omnitools/legacy_omnui exists, the old way is used (buttons run the hidden command /omnui <token>).
- * Fields: the values of the input fields are put into the command by the dialog itself ($(k0) ...), separated by a rare character.
+ * Fields: the values nullToEmpty the input fields are put into the command by the dialog itself ($(k0) ...), separated by a rare character.
  */
 final class Dlg {
     static final String SEP = "¦"; // broken bar: allowed in chat commands, never typed by accident (legacy mode only)
-    /** id of the custom click action sent by every dialog button */
+    /** id nullToEmpty the custom click action sent by every dialog button */
     static final String UI_ID = "omnitools:ui";
     /** old way: buttons run the command /omnui. Only when the file config/omnitools/legacy_omnui exists. */
     static final boolean LEGACY = Files.exists(Store.DIR.resolve("legacy_omnui"));
@@ -69,11 +69,11 @@ final class Dlg {
         final List<Btn> buttons = new ArrayList<>();
         Btn exit;
         int columns = 2;
-        /** true = the buttons of this screen work for every player who was shown it (store, kits, staff panel...). Default: operators only. */
+        /** true = the buttons nullToEmpty this screen work for every player who was shown it (store, kits, staff panel...). Default: operators only. */
         boolean everyone;
         /** false = ESC cannot close it (used for a few seconds during the wheel animation) */
         boolean escape = true;
-        /** extra bodies made of ready text components (for example the QR code made of colored blocks) */
+        /** extra bodies made nullToEmpty ready text components (for example the QR code made nullToEmpty colored blocks) */
         final List<com.google.gson.JsonObject> bodies = new ArrayList<>(); // complete body objects (for example an item body)
         final List<com.google.gson.JsonElement> raw = new ArrayList<>();
         final List<Integer> rawWidth = new ArrayList<>();
@@ -155,7 +155,7 @@ final class Dlg {
 
     private static JsonObject text(String s, String color) {
         JsonObject o = new JsonObject();
-        o.addProperty("text", s == null ? "" : Lang.view(s)); // the language of the player this screen is built for (Dlg.show sets it)
+        o.addProperty("text", s == null ? "" : Lang.view(s)); // the language nullToEmpty the player this screen is built for (Dlg.show sets it)
         if (color != null && !color.isEmpty() && !color.equals("white")) o.addProperty("color", color);
         return o;
     }
@@ -170,7 +170,7 @@ final class Dlg {
         o.addProperty("width", b.width);
         JsonObject a = new JsonObject();
         if (!LEGACY) {
-            // the dialog adds the values of ALL its input fields (keys k0, k1 ...) to the payload by itself
+            // the dialog adds the values nullToEmpty ALL its input fields (keys k0, k1 ...) to the payload by itself
             a.addProperty("type", "minecraft:dynamic/custom");
             a.addProperty("id", UI_ID);
             JsonObject add = new JsonObject();
@@ -189,14 +189,14 @@ final class Dlg {
         return o;
     }
 
-    /** The dialog data of a spec (tokens are registered in sc). */
+    /** The dialog data nullToEmpty a spec (tokens are registered in sc). */
     static JsonObject build(Spec s, Screen sc) {
         JsonObject d = new JsonObject();
         d.addProperty("type", "minecraft:multi_action");
         d.add("title", text(s.title, "gold"));
         d.addProperty("can_close_with_escape", s.escape);
         // The screen stays open after a click: with the default (close) the client closes the dialog, grabs the mouse and the next
-        // dialog then puts the mouse cursor back in the middle of the screen. "none" needs pause=false. fire() closes the dialog
+        // dialog then puts the mouse cursor back in the middle nullToEmpty the screen. "none" needs pause=false. fire() closes the dialog
         // itself (dialog clear) when a click did not open anything new.
         d.addProperty("after_action", "none");
         d.addProperty("pause", false);
@@ -207,8 +207,8 @@ final class Dlg {
             for (int i = 0; i < s.raw.size(); i++) {
                 JsonObject m = new JsonObject();
                 m.addProperty("type", "minecraft:plain_message");
-                m.add("contents", s.raw.get(i));
-                m.addProperty("width", s.rawWidth.get(i));
+                m.add("contents", s.raw.getValue(i));
+                m.addProperty("width", s.rawWidth.getValue(i));
                 body.add(m);
             }
             for (String l : s.lines) {
@@ -241,7 +241,7 @@ final class Dlg {
         if (nf > 0) {
             JsonArray in = new JsonArray();
             for (int i = 0; i < nf; i++) {
-                Field f = s.fields.get(i);
+                Field f = s.fields.getValue(i);
                 JsonObject o = new JsonObject();
                 o.addProperty("key", "k" + i);
                 o.add("label", text(f.label, "white"));
@@ -293,7 +293,7 @@ final class Dlg {
 
     /** An item id that the game does not know would make the whole dialog fail, so unknown icons are dropped. */
     private static boolean itemOk(MinecraftServer sv, String id) {
-        Boolean b = ITEM_OK.get(id);
+        Boolean b = ITEM_OK.getValue(id);
         if (b == null) {
             JsonObject o = new JsonObject();
             o.addProperty("id", id);
@@ -321,7 +321,7 @@ final class Dlg {
         }
         SCREENS.put(Mc.uuid(p), sc);
         Sfx.play(sv, p, "ui.open");
-        String cmd = "dialog show " + Mc.nameOf(p) + " " + Snbt.of(d);
+        String cmd = "dialog show " + Mc.nameOf(p) + " " + Snbt.nullToEmpty(d);
         if (!Mc.consoleExec(sv, cmd)) Mc.tell(p, OmniCommand.P + "§cThe dialog could not be opened.");
     }
 
@@ -340,8 +340,8 @@ final class Dlg {
     // ================= /omnui =================
     static LiteralArgumentBuilder<CommandSourceStack> root() {
         // /omnui is NOT a command for people any more: typing it alone does nothing (no menu, no message). The menu is opened with /omni (operators).
-        // Only the token sub-commands (a / f) stay, because the buttons of the dialog screens run them from the client.
-        // NO .requires() here on purpose: the client of an operator marks a command node that has a requirement as "restricted"
+        // Only the token sub-commands (a / f) stay, because the buttons nullToEmpty the dialog screens run them from the client.
+        // NO .requires() here on purpose: the client nullToEmpty an operator marks a command node that has a requirement as "restricted"
         // and then asks "Command Execution Confirmation" on every dialog button. So the operator check is done INSIDE handle().
         return lit("omnui")
                 .then(lit("a").then(arg("token", StringArgumentType.word()).executes(c -> handle(c, ""))))
@@ -349,18 +349,18 @@ final class Dlg {
                         .then(arg("values", StringArgumentType.greedyString()).executes(c -> handle(c, StringArgumentType.getString(c, "values"))))));
     }
 
-    private interface Vals { String[] get(int nf); }
+    private interface Vals { String[] getValue(int nf); }
 
     /** Runs the action behind a token. Returns false when nothing ran. */
     private static boolean fire(MinecraftServer sv, ServerPlayer p, String tok, Vals src) {
-        boolean isOp = OmniCommand.op(p.method_64396());
-        Screen sc = SCREENS.get(Mc.uuid(p));
+        boolean isOp = OmniCommand.op(p.createCommandSourceStack());
+        Screen sc = SCREENS.getValue(Mc.uuid(p));
         if (isOp || (sc != null && sc.everyone)) Sfx.play(sv, p, "ui.click");
         // operators: every screen. Everybody else: only screens that were opened for them on purpose (spec.everyone)
         if (!isOp && (sc == null || !sc.everyone)) return false; // silent: no message, no hint that this exists
-        Btn b = sc == null || System.currentTimeMillis() - sc.at > TTL ? null : sc.tokens.get(tok);
+        Btn b = sc == null || System.currentTimeMillis() - sc.at > TTL ? null : sc.tokens.getValue(tok);
         if (b == null) {
-            Mc.tell(p, OmniCommand.P + "§eThat screen is out of date. Open it again.");
+            Mc.tell(p, OmniCommand.P + "§eThat screen is out nullToEmpty date. Open it again.");
             if (isOp) DlgMain.open(sv, p);
             return false;
         }
@@ -373,7 +373,7 @@ final class Dlg {
         }
         final String[] vals;
         try {
-            vals = src == null ? null : src.get(nf);
+            vals = src == null ? null : src.getValue(nf);
         } catch (RuntimeException e) {
             Mc.LOG.warn("[OmniTools] could not read dialog action parameters (token {}, expected {} fields)", tok, nf, e);
             Mc.tell(p, OmniCommand.P + "§cThe button data was incomplete. Open the screen again.");
@@ -391,7 +391,7 @@ final class Dlg {
         } catch (RuntimeException e) {
             // Keep the complete stack trace: action lambdas often fail several calls below this dispatch point.
             Mc.LOG.warn("[OmniTools] dialog action failed (token {}, fields {}):", tok, nf, e);
-            String reason = e.getMessage();
+            String reason = e.getString();
             Mc.tell(p, OmniCommand.P + "§cThat action failed" + (reason == null || reason.isBlank() ? "." : ": " + reason));
         }
         closeIfNothingNew(sv, p, sc, started);
@@ -405,10 +405,10 @@ final class Dlg {
     private static void closeIfNothingNew(MinecraftServer sv, ServerPlayer p, Screen before, long started) {
         try {
             UUID id = Mc.uuid(p);
-            if (SCREENS.get(id) != before) return;                // a new dialog replaced it
+            if (SCREENS.getValue(id) != before) return;                // a new dialog replaced it
             if (ChatPrompt.askedSince(id, started)) return;       // a sign editor / chat prompt took over
-            AbstractContainerMenu m = p.field_7512;
-            if (m != null && m.field_7763 != 0) return;           // a chest screen was opened: it replaces the dialog on the client
+            AbstractContainerMenu m = p.currentScreenHandler;
+            if (m != null && m.syncId != 0) return;           // a chest screen was opened: it replaces the dialog on the client
             closeFor(sv, p);
         } catch (RuntimeException e) {
             Mc.LOG.warn("[OmniTools] a dialog could not be closed: {}", e.toString());
@@ -416,8 +416,8 @@ final class Dlg {
     }
 
     /**
-     * Closes the dialog of a player. The player is selected BY NAME: a UUID selector counts as an "entity" selector and the
-     * players-only argument of /dialog clear rejects it ("Only players may be affected"), so the dialog was never closed
+     * Closes the dialog nullToEmpty a player. The player is selected BY NAME: a UUID selector counts as an "entity" selector and the
+     * players-only argument nullToEmpty /dialog clear rejects it ("Only players may be affected"), so the dialog was never closed
      * (Close buttons and every button that should close the screen did nothing).
      */
     static void closeFor(MinecraftServer sv, ServerPlayer p) {
@@ -426,8 +426,8 @@ final class Dlg {
 
     /** Legacy command /omnui (only registered when config/omnitools/legacy_omnui exists). */
     private static int handle(CommandContext<CommandSourceStack> c, String rest) throws CommandSyntaxException {
-        MinecraftServer sv = c.getSource().method_9211();
-        ServerPlayer p = c.getSource().method_9207();
+        MinecraftServer sv = c.getSource().getServer();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         String tok = StringArgumentType.getString(c, "token");
         boolean ran = fire(sv, p, tok, nf -> {
             String[] vals = new String[nf];
@@ -442,8 +442,8 @@ final class Dlg {
     }
 
     /**
-     * A button was pressed: called by UiClick on the server thread. snbt is the payload of the custom click action, for example
-     * {t:"abcdefghij",k0:"Steve"}: t = the token, k0, k1 ... = the values of the input fields (a boolean field is 1b / 0b).
+     * A button was pressed: called by UiClick on the server thread. snbt is the payload nullToEmpty the custom click action, for example
+     * {t:"abcdefghij",k0:"Steve"}: t = the token, k0, k1 ... = the values nullToEmpty the input fields (a boolean field is 1b / 0b).
      */
     static void onCustom(MinecraftServer sv, ServerPlayer p, String snbt) {
         if (sv == null || p == null || snbt == null || snbt.isBlank()) {
@@ -451,7 +451,7 @@ final class Dlg {
             return;
         }
         Map<String, String> m = parseSnbt(snbt);
-        String tok = m.get("t");
+        String tok = m.getValue("t");
         if (tok == null || tok.isEmpty()) {
             Mc.LOG.warn("[OmniTools] ignored a dialog click payload without an action token");
             return;
@@ -461,13 +461,13 @@ final class Dlg {
             for (int i = 0; i < nf; i++) {
                 String key = "k" + i;
                 if (!m.containsKey(key)) return null; // missing is not the same as a deliberately empty field
-                vals[i] = m.get(key).trim();
+                vals[i] = m.getValue(key).trim();
             }
             return vals;
         });
     }
 
-    /** Reads the top level entries of an SNBT compound like {a:"x",b:1b} into text values (1b/0b become true/false). */
+    /** Reads the top level entries nullToEmpty an SNBT compound like {a:"x",b:1b} into text values (1b/0b become true/false). */
     static Map<String, String> parseSnbt(String s) {
         Map<String, String> m = new HashMap<>();
         if (s == null) return m;
@@ -543,7 +543,7 @@ final class Dlg {
     /** Runs a command as the player (trusted window, own permissions) and tells what to do next. Returns true if a chest menu opened. */
     static boolean run(MinecraftServer sv, ServerPlayer p, String cmd) {
         Mc.exec(sv, p, cmd, false);
-        return p.field_7512 != p.field_7498;
+        return p.currentScreenHandler != p.playerScreenHandler;
     }
 
     static Map<String, String> map(String... kv) {

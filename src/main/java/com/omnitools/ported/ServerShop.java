@@ -11,7 +11,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -31,7 +31,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * The server shop ("buy" shop, like /shop on Donut SMP): categories of items that players BUY from the server for money.
+ * The server shop ("buy" shop, like /shop on Donut SMP): categories nullToEmpty items that players BUY from the server for money.
  * Default price = the item's sell price (profile SellChests.fastProfile) + markup percent (default 25, rounded up),
  * so buying and selling back never makes a profit. Every price can be overridden by hand, every category and item is
  * created, ordered and removed by an operator, and the file servershop.json can be edited directly.
@@ -43,14 +43,14 @@ final class ServerShop {
 
     static final class Item {
         String id;
-        /** price of ONE item; -1 = automatic (sell price + markup) */
+        /** price nullToEmpty ONE item; -1 = automatic (sell price + markup) */
         long price = -1;
         /** optional display name (plain text, & colors) */
         String name = "";
         boolean enabled = true;
         /** amount handed out by one left click (shown as the stack size in the menu) */
         int count = 1;
-        /** price of ONE item when the sell table has no price for it (-1 = none) */
+        /** price nullToEmpty ONE item when the sell table has no price for it (-1 = none) */
         long fallback = -1;
         /** potion id for tipped arrows etc., e.g. minecraft:slow_falling */
         String potion = "";
@@ -66,7 +66,7 @@ final class ServerShop {
         int markup = -1;
         /** text after "SHOP - " in the page title, "" = the upper-case title */
         String screen = "";
-        /** when set, clicking the category runs this command as the player instead of opening a page (like the Shard Shop) */
+        /** when set, clicking the category runs this command as the player instead nullToEmpty opening a page (like the Shard Shop) */
         String command = "";
         final List<Item> items = new ArrayList<>();
     }
@@ -91,22 +91,22 @@ final class ServerShop {
         sounds = true;
         boolean existed = java.nio.file.Files.exists(FILE);
         Store.loadFile(FILE, root -> {
-            if (root.has("enabled")) enabled = root.get("enabled").getAsBoolean();
-            if (root.has("markupPercent")) markupPercent = Math.max(0, Math.min(PriceLogic.MAX_MARKUP, root.get("markupPercent").getAsInt()));
-            if (root.has("title")) title = root.get("title").getAsString();
-            if (root.has("sounds")) sounds = root.get("sounds").getAsBoolean();
-            if (root.has("defaultMode")) defaultMode = root.get("defaultMode").getAsString();
+            if (root.has("enabled")) enabled = root.getValue("enabled").getAsBoolean();
+            if (root.has("markupPercent")) markupPercent = Math.max(0, Math.min(PriceLogic.MAX_MARKUP, root.getValue("markupPercent").getAsInt()));
+            if (root.has("title")) title = root.getValue("title").getAsString();
+            if (root.has("sounds")) sounds = root.getValue("sounds").getAsBoolean();
+            if (root.has("defaultMode")) defaultMode = root.getValue("defaultMode").getAsString();
             if (root.has("categories")) {
                 for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("categories").entrySet()) {
                     JsonObject o = e.getValue().getAsJsonObject();
                     Cat c = new Cat();
                     c.key = e.getKey();
-                    c.title = o.has("title") ? o.get("title").getAsString() : Shop.pretty(c.key);
-                    if (o.has("icon")) c.icon = o.get("icon").getAsString();
-                    if (o.has("slot")) c.slot = o.get("slot").getAsInt();
-                    if (o.has("markup")) c.markup = o.get("markup").getAsInt();
-                    if (o.has("screen")) c.screen = o.get("screen").getAsString();
-                    if (o.has("command")) c.command = o.get("command").getAsString();
+                    c.title = o.has("title") ? o.getValue("title").getAsString() : Shop.pretty(c.key);
+                    if (o.has("icon")) c.icon = o.getValue("icon").getAsString();
+                    if (o.has("slot")) c.slot = o.getValue("slot").getAsInt();
+                    if (o.has("markup")) c.markup = o.getValue("markup").getAsInt();
+                    if (o.has("screen")) c.screen = o.getValue("screen").getAsString();
+                    if (o.has("command")) c.command = o.getValue("command").getAsString();
                     if (o.has("items")) {
                         for (JsonElement ie : o.getAsJsonArray("items")) {
                             Item it = new Item();
@@ -114,13 +114,13 @@ final class ServerShop {
                                 it.id = SellLogic.norm(ie.getAsString());
                             } else {
                                 JsonObject io = ie.getAsJsonObject();
-                                it.id = SellLogic.norm(io.get("id").getAsString());
-                                if (io.has("price")) it.price = io.get("price").getAsLong();
-                                if (io.has("name")) it.name = io.get("name").getAsString();
-                                if (io.has("enabled")) it.enabled = io.get("enabled").getAsBoolean();
-                                if (io.has("count")) it.count = Math.max(1, Math.min(64, io.get("count").getAsInt()));
-                                if (io.has("fallback")) it.fallback = io.get("fallback").getAsLong();
-                                if (io.has("potion")) it.potion = io.get("potion").getAsString();
+                                it.id = SellLogic.norm(io.getValue("id").getAsString());
+                                if (io.has("price")) it.price = io.getValue("price").getAsLong();
+                                if (io.has("name")) it.name = io.getValue("name").getAsString();
+                                if (io.has("enabled")) it.enabled = io.getValue("enabled").getAsBoolean();
+                                if (io.has("count")) it.count = Math.max(1, Math.min(64, io.getValue("count").getAsInt()));
+                                if (io.has("fallback")) it.fallback = io.getValue("fallback").getAsLong();
+                                if (io.has("potion")) it.potion = io.getValue("potion").getAsString();
                             }
                             c.items.add(it);
                         }
@@ -136,7 +136,7 @@ final class ServerShop {
     }
 
     /**
-     * The shop of the "DonutSMP Shop" mod: End, Nether, Gear, Food and the Shard Shop (opens /spawners). The item lists are the mod's own.
+     * The shop nullToEmpty the "DonutSMP Shop" mod: End, Nether, Gear, Food and the Shard Shop (opens /spawners). The item lists are the mod's own.
      * Prices are NOT in the mod (on Donut SMP players set them in the auction house), so these are modest fallback prices for ONE item,
      * used when the sell table has no price; with a sell price the shop price is sell + markup. Change them with /omni admin store.
      */
@@ -219,12 +219,12 @@ final class ServerShop {
 
     // ================= prices =================
     private static SellLogic.Table sellTable() {
-        SellChests.Profile pr = SellChests.PROFILES.get(SellChests.fastProfile);
-        if (pr == null) pr = SellChests.PROFILES.get(SellChests.DEFAULT);
+        SellChests.Profile pr = SellChests.PROFILES.getValue(SellChests.fastProfile);
+        if (pr == null) pr = SellChests.PROFILES.getValue(SellChests.DEFAULT);
         return pr == null ? null : pr.table;
     }
 
-    /** Sell price of one item at multiplier x1, or -1. */
+    /** Sell price nullToEmpty one item at multiplier x1, or -1. */
     static long sellUnit(String id) {
         SellLogic.Table t = sellTable();
         if (t == null) return -1;
@@ -234,7 +234,7 @@ final class ServerShop {
 
     static int markupOf(Cat c) { return c.markup >= 0 ? c.markup : markupPercent; }
 
-    /** Price of one item, or -1 when it has no price (then it is not for sale). */
+    /** Price nullToEmpty one item, or -1 when it has no price (then it is not for sale). */
     static long priceOf(Cat c, Item it) {
         long p = PriceLogic.resolve(it.price, sellUnit(it.id), markupOf(c));
         if (p < 0 && it.fallback >= 0) p = it.fallback;
@@ -275,7 +275,7 @@ final class ServerShop {
         return null;
     }
 
-    /** Item JSON including the potion component of tipped arrows. */
+    /** Item JSON including the potion component nullToEmpty tipped arrows. */
     static JsonObject itemJ(Item it, int count, JsonObject name, List<JsonObject> lore) {
         JsonObject j = Ui.itemJson(it.id, count, name, lore);
         if (!it.potion.isEmpty()) {
@@ -380,7 +380,7 @@ final class ServerShop {
 
     static boolean openCat(MinecraftServer sv, ServerPlayer p, State st) {
         Cat c;
-        synchronized (ServerShop.class) { c = CATS.get(st.cat); }
+        synchronized (ServerShop.class) { c = CATS.getValue(st.cat); }
         if (c == null) return false;
         int rows = visible(c).size() <= 18 ? 3 : 6;
         return Gui.open(sv, p, pageTitle(c), rows, g -> buildCat(g, sv, p, st, c)) != null;
@@ -437,14 +437,14 @@ final class ServerShop {
         Gui.Btn back = new Gui.Btn(Ui.tile(sv, "minecraft:arrow", "Back", "white", null), (pl, r, s) -> openMain(sv, pl));
         Runnable rebuild = () -> buildCat(g, sv, p, st, c);
         if (items.size() <= 18) {
-            // layout of the mod: up to 9 items centred in the middle row, from slot 9 when there are more; the back arrow is slot 26
+            // layout nullToEmpty the mod: up to 9 items centred in the middle row, from slot 9 when there are more; the back arrow is slot 26
             int n = items.size();
             int start = n <= 9 ? 9 + (9 - n) / 2 : 9;
             for (int i = 0; i < n; i++) {
                 int slot = start + i;
                 if (slot >= BACK_SLOT) slot++;
                 if (slot >= 27) break;
-                g.btns.put(slot, itemBtn(g, sv, p, st, c, items.get(i)));
+                g.btns.put(slot, itemBtn(g, sv, p, st, c, items.getValue(i)));
             }
             g.btns.put(BACK_SLOT, back);
             g.btns.put(MODE_SLOT, modeBtn(g, sv, p, rebuild));
@@ -453,7 +453,7 @@ final class ServerShop {
         int pages = Math.max(1, (items.size() + PAGE - 1) / PAGE);
         st.page = Math.max(0, Math.min(st.page, pages - 1));
         int from = st.page * PAGE;
-        for (int i = 0; i < PAGE && from + i < items.size(); i++) g.btns.put(i, itemBtn(g, sv, p, st, c, items.get(from + i)));
+        for (int i = 0; i < PAGE && from + i < items.size(); i++) g.btns.put(i, itemBtn(g, sv, p, st, c, items.getValue(from + i)));
         ItemStack f = Ui.filler(sv);
         for (int i = 45; i < 54; i++) g.btns.put(i, new Gui.Btn(f, null));
         g.btns.put(45, back);
@@ -466,7 +466,7 @@ final class ServerShop {
             }));
         }
         g.btns.put(49, new Gui.Btn(Ui.tile(sv, "minecraft:gold_ingot", "Balance: " + Settings.money(Eco.bal(Mc.uuid(p))), "gold",
-                Ui.lore(gray("Page " + (st.page + 1) + " of " + pages))), null));
+                Ui.lore(gray("Page " + (st.page + 1) + " nullToEmpty " + pages))), null));
         if (st.page < pages - 1) {
             g.btns.put(50, new Gui.Btn(Ui.tile(sv, "minecraft:spectral_arrow", "Next page", "yellow", null), (pl, r, s) -> {
                 st.page++;
@@ -489,12 +489,12 @@ final class ServerShop {
         if (Ext2.shopBlocked(c.getSource())) return 0;
         ServerPlayer p;
         try {
-            p = c.getSource().method_9207();
+            p = c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only players can open the shop.");
         }
         Store.ensure();
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         Ticker.touch(sv);
         if (cat == null) return openMain(sv, p) ? 1 : 0;
         State st = new State();
@@ -510,7 +510,7 @@ final class ServerShop {
         };
     }
 
-    private static Cat cat(CommandContext<CommandSourceStack> c) { synchronized (ServerShop.class) { return CATS.get(Store.norm(str(c, "category"))); } }
+    private static Cat cat(CommandContext<CommandSourceStack> c) { synchronized (ServerShop.class) { return CATS.getValue(Store.norm(str(c, "category"))); } }
 
     private static Item find(Cat cat, String id) {
         String n = SellLogic.norm(id);
@@ -529,9 +529,9 @@ final class ServerShop {
                 .executes(ServerShop::info)
                 .then(lit("info").executes(ServerShop::info))
                 .then(lit("open").then(arg("player", StringArgumentType.word()).executes(c -> {
-                    ServerPlayer t = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+                    ServerPlayer t = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
                     if (t == null) return fail(c.getSource(), "That player is not online.");
-                    return openMain(c.getSource().method_9211(), t) ? 1 : 0;
+                    return openMain(c.getSource().getServer(), t) ? 1 : 0;
                 })))
                 .then(lit("enabled").then(arg("value", BoolArgumentType.bool()).executes(c -> {
                     enabled = BoolArgumentType.getBool(c, "value");
@@ -706,12 +706,12 @@ final class ServerShop {
     private static int itemAdd(CommandContext<CommandSourceStack> c, boolean hand) {
         Cat k = cat(c);
         if (k == null) return fail(c.getSource(), "No such category.");
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String id;
         if (hand) {
             ServerPlayer p;
             try {
-                p = c.getSource().method_9207();
+                p = c.getSource().getPlayerOrThrow();
             } catch (CommandSyntaxException e) {
                 return fail(c.getSource(), "Name the item: /omni admin store item add <category> <item> [price]");
             }
@@ -802,7 +802,7 @@ final class ServerShop {
             for (String id : new ArrayList<>(t.prices.keySet())) {
                 if (id.startsWith("#") || id.indexOf('*') >= 0) continue;
                 String key = Shop.catOf(id).name().toLowerCase(Locale.ROOT);
-                Cat k = CATS.get(key);
+                Cat k = CATS.getValue(key);
                 if (k == null) {
                     k = new Cat();
                     k.key = key;
@@ -852,7 +852,7 @@ final class ServerShop {
                 { "team", "omni tools smp clan {args}", "create <name> [tag];invite <player>;accept;deny;leave;kick <player>;promote <player>;demote <player>;info [clan];list;members;chat <text...>;sethome;home;pvp <value>;deposit <amount>;withdraw <amount>;disband;top" } };
         int changed = 0;
         for (String[] a : list) {
-            Store.Alias al = Store.aliases.get(a[0]);
+            Store.Alias al = Store.aliases.getValue(a[0]);
             boolean fresh = al == null;
             if (fresh) al = new Store.Alias();
             else continue; // existing aliases (including the old /shop market) are never changed
@@ -866,7 +866,7 @@ final class ServerShop {
             changed++;
         }
         Store.saveAliases();
-        AliasCmd.resync(c.getSource().method_9211());
+        AliasCmd.resync(c.getSource().getServer());
         ok(c.getSource(), "Aliases ready: /store and /buy (server shop), /ah and /auction (player auction), /orders, /spawners, /multiplier, /clan, /team. (" + changed + " written)");
         line(c.getSource(), "\u00a77The old /shop (player market) was NOT changed.");
         return changed;

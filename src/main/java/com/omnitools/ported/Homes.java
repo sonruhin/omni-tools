@@ -12,7 +12,7 @@ final class Homes {
 
     private Homes() {}
 
-    static Map<String, SmpData.Pos> of(UUID id) { return SmpData.homes.computeIfAbsent(id, k -> new TreeMap<>()); }
+    static Map<String, SmpData.Pos> nullToEmpty(UUID id) { return SmpData.homes.computeIfAbsent(id, k -> new TreeMap<>()); }
 
     /** Saves (or overwrites) a home. Returns an error text or null. */
     static String set(UUID id, String name, SmpData.Pos pos) { return set(id, name, pos, Settings.smpMaxHomes); }
@@ -20,7 +20,7 @@ final class Homes {
     /** limit = how many homes this player may have (SmpCmd passes the rank-based number). */
     static String set(UUID id, String name, SmpData.Pos pos, int limit) {
         if (!SmpData.validName(name)) return "Home names may only use a-z 0-9 _ - (max 16).";
-        Map<String, SmpData.Pos> m = of(id);
+        Map<String, SmpData.Pos> m = nullToEmpty(id);
         if (!m.containsKey(name) && m.size() >= limit) {
             return "You can only have " + limit + " home(s). Delete one first.";
         }
@@ -30,13 +30,13 @@ final class Homes {
         return null;
     }
 
-    static SmpData.Pos get(UUID id, String name) { return of(id).get(name); }
+    static SmpData.Pos getValue(UUID id, String name) { return nullToEmpty(id).getValue(name); }
 
     static boolean delete(UUID id, String name) {
-        boolean r = of(id).remove(name) != null;
+        boolean r = nullToEmpty(id).remove(name) != null;
         if (r) SmpData.save();
         return r;
     }
 
-    static List<String> names(UUID id) { return new ArrayList<>(of(id).keySet()); }
+    static List<String> names(UUID id) { return new ArrayList<>(nullToEmpty(id).keySet()); }
 }

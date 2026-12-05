@@ -1,19 +1,19 @@
 package com.omnitools.ported;
 
-import net.minecraft.UNMAPPED_class_266;
-import net.minecraft.UNMAPPED_class_269;
-import net.minecraft.UNMAPPED_class_274;
+import net.minecraft.scoreboard.Objective;
+import net.minecraft.scoreboard.Scoreboard;
+import net.minecraft.scoreboard.ObjectiveCriteria;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.UNMAPPED_class_2736;
-import net.minecraft.UNMAPPED_class_2751;
-import net.minecraft.UNMAPPED_class_2757;
-import net.minecraft.UNMAPPED_class_2772;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.protocol.s2c.play.ScoreboardDisplayS2CPacket;
+import net.minecraft.network.protocol.s2c.play.ScoreboardObjectiveUpdateS2CPacket;
+import net.minecraft.network.protocol.s2c.play.ScoreboardScoreUpdateS2CPacket;
+import net.minecraft.network.protocol.s2c.play.PlayerListHeaderS2CPacket;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.UNMAPPED_class_8646;
-import net.minecraft.UNMAPPED_class_9006;
-import net.minecraft.UNMAPPED_class_9020;
-import net.minecraft.UNMAPPED_class_9022;
+import net.minecraft.scoreboard.DisplaySlot;
+import net.minecraft.network.protocol.s2c.play.ScoreboardScoreResetS2CPacket;
+import net.minecraft.scoreboard.number.BlankNumberFormat;
+import net.minecraft.scoreboard.number.NumberFormat;
 import net.minecraft.network.chat.Component;
 
 import java.lang.reflect.Constructor;
@@ -23,11 +23,11 @@ import java.util.Optional;
 
 /**
  * Per-player scoreboards and tab lists: packets are sent to ONE player only, so every player can see a different board.
- * The classes are verified in the 1.21.11 dump (class_2751 objective, class_2736 display slot, class_2757 score,
- * class_9006 score reset, class_2772 tab header/footer, class_266/class_269 objective and scoreboard). The packet
+ * The classes are verified in the 1.21.11 dump (ScoreboardObjectiveUpdateS2CPacket objective, ScoreboardDisplayS2CPacket display slot, ScoreboardScoreUpdateS2CPacket score,
+ * ScoreboardScoreResetS2CPacket score reset, PlayerListHeaderS2CPacket tab header/footer, Objective/Scoreboard objective and scoreboard). The packet
  * CONSTRUCTORS and the send method are found by reflection from their parameter types, so a different signature does not
  * crash the server: /omni tools board status then says what is missing and the per-player boards stay off.
- * TODO verify the constructor signatures with dump_extra (class_2751 class_2736 class_2757 class_9006 class_2772 class_8609).
+ * TODO verify the constructor signatures with dump_extra (ScoreboardObjectiveUpdateS2CPacket ScoreboardDisplayS2CPacket ScoreboardScoreUpdateS2CPacket ScoreboardScoreResetS2CPacket PlayerListHeaderS2CPacket ServerCommonNetworkHandler).
  */
 final class BoardNet {
     private static boolean tried, ok, tabOk;
@@ -72,21 +72,21 @@ final class BoardNet {
         tried = true;
         StringBuilder miss = new StringBuilder();
         try {
-            scoreboard = new class_269();
-            Optional<class_274> crit = class_274.method_1224("dummy");
+            scoreboard = new Scoreboard();
+            Optional<ObjectiveCriteria> crit = ObjectiveCriteria.getOrCreateStatCriterion("dummy");
             if (crit.isEmpty()) miss.append("criterion ");
             else {
-                criterion = crit.get();
-                renderType = crit.get().method_1227();
+                criterion = crit.getValue();
+                renderType = crit.getValue().getDefaultRenderType();
             }
-            for (class_8646 s : class_8646.values()) if ("sidebar".equals(s.method_15434())) sidebar = s;
+            for (DisplaySlot s : DisplaySlot.values()) if ("sidebar".equals(s.getString())) sidebar = s;
             if (sidebar == null) miss.append("sidebar-slot ");
-            blank = class_9020.field_47557;
-            cObjPkt = ctor(class_2751.class, class_266.class, int.class);
-            cDisplay = ctor(class_2736.class, class_8646.class, class_266.class);
-            cScore = ctor(class_2757.class, String.class, String.class, int.class, Optional.class, Optional.class);
-            cReset = ctor(class_9006.class, String.class, String.class);
-            cTab = ctor(class_2772.class, Component.class, Component.class);
+            blank = BlankNumberFormat.INSTANCE;
+            cObjPkt = ctor(ScoreboardObjectiveUpdateS2CPacket.class, Objective.class, int.class);
+            cDisplay = ctor(ScoreboardDisplayS2CPacket.class, DisplaySlot.class, Objective.class);
+            cScore = ctor(ScoreboardScoreUpdateS2CPacket.class, String.class, String.class, int.class, Optional.class, Optional.class);
+            cReset = ctor(ScoreboardScoreResetS2CPacket.class, String.class, String.class);
+            cTab = ctor(PlayerListHeaderS2CPacket.class, Component.class, Component.class);
             sendM = findSend();
             if (cObjPkt == null) miss.append("objective-packet ");
             if (cDisplay == null) miss.append("display-packet ");
@@ -103,23 +103,23 @@ final class BoardNet {
         return ok;
     }
 
-    static class_266 newObjective(String name, String title, boolean numbers) {
-        return new class_266((class_269) scoreboard, name, (class_274) criterion, Mc.text(title), (class_274.class_275) renderType, false,
-                numbers ? null : (class_9022) blank);
+    static Objective newObjective(String name, String title, boolean numbers) {
+        return new Objective((Scoreboard) scoreboard, name, (ObjectiveCriteria) criterion, Mc.text(title), (ObjectiveCriteria.class_275) renderType, false,
+                numbers ? null : (NumberFormat) blank);
     }
 
-    static void setTitle(class_266 o, String title) { o.method_1121(Mc.text(title)); }
+    static void setTitle(Objective o, String title) { o.setDisplayName(Mc.text(title)); }
 
     static void send(ServerPlayer p, Object packet) {
         try {
-            sendM.invoke(p.field_13987, packet);
+            sendM.invoke(p.connection, packet);
         } catch (Throwable t) {
             Mc.LOG.warn("[OmniTools] could not send a board packet: {}", t.toString());
         }
     }
 
     /** mode 0 = create, 1 = remove, 2 = update title. */
-    static void sendObjective(ServerPlayer p, class_266 o, int mode) {
+    static void sendObjective(ServerPlayer p, Objective o, int mode) {
         try {
             send(p, cObjPkt.newInstance(o, mode));
         } catch (Throwable t) {
@@ -127,7 +127,7 @@ final class BoardNet {
         }
     }
 
-    static void sendDisplay(ServerPlayer p, class_266 o) {
+    static void sendDisplay(ServerPlayer p, Objective o) {
         try {
             send(p, cDisplay.newInstance(sidebar, o));
         } catch (Throwable t) {
@@ -137,7 +137,7 @@ final class BoardNet {
 
     static void sendScore(ServerPlayer p, String holder, String objective, int score, String text, boolean numbers) {
         try {
-            send(p, cScore.newInstance(holder, objective, score, Optional.of(Mc.text(text)), numbers ? Optional.empty() : Optional.of(blank)));
+            send(p, cScore.newInstance(holder, objective, score, Optional.nullToEmpty(Mc.text(text)), numbers ? Optional.empty() : Optional.nullToEmpty(blank)));
         } catch (Throwable t) {
             Mc.LOG.warn("[OmniTools] score packet failed: {}", t.toString());
         }

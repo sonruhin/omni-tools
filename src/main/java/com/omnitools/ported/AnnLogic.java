@@ -20,7 +20,7 @@ final class AnnLogic {
             JsonParser.parseString(t);
             return null;
         } catch (JsonParseException | IllegalStateException e) {
-            String m = e.getMessage() == null ? "invalid JSON" : e.getMessage();
+            String m = e.getString() == null ? "invalid JSON" : e.getString();
             return m.length() > 120 ? m.substring(0, 120) : m;
         }
     }

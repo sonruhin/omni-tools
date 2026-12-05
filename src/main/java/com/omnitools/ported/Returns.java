@@ -2,8 +2,8 @@ package com.omnitools.ported;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -29,7 +29,7 @@ final class Returns {
         save();
     }
 
-    static SmpData.Pos get(UUID id) { return POINTS.get(id); }
+    static SmpData.Pos getValue(UUID id) { return POINTS.getValue(id); }
 
     static void clear(UUID id) {
         if (POINTS.remove(id) != null) save();
@@ -64,13 +64,13 @@ final class Returns {
      */
     static boolean onJoin(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
-        if (Session.of(id) != null || DuelCmd.inDuel(id)) return false;
+        if (Session.nullToEmpty(id) != null || DuelCmd.inDuel(id)) return false;
         boolean did = false;
         if (Session.hasVault(id)) {
             Mc.gamemode(sv, p, "survival");
             did = Session.vaultRestore(sv, p);
         }
-        SmpData.Pos pos = POINTS.get(id);
+        SmpData.Pos pos = POINTS.getValue(id);
         if (pos != null) {
             if (!did) {
                 Mc.gamemode(sv, p, "survival");
@@ -82,7 +82,7 @@ final class Returns {
         if (did) {
             Mc.consoleExec(sv, "effect clear " + Mc.nameOf(p));
             Mc.healFull(p);
-            Mc.tell(p, OmniCommand.P + "\u00a7eYou left during a match, so you were brought back out of the arena.");
+            Mc.tell(p, OmniCommand.P + "\u00a7eYou left during a match, so you were brought back out nullToEmpty the arena.");
         }
         return did;
     }
@@ -92,8 +92,8 @@ final class Returns {
         if (POINTS.isEmpty()) return;
         for (ServerPlayer p : Mc.online(sv)) {
             UUID id = Mc.uuid(p);
-            SmpData.Pos pos = POINTS.get(id);
-            if (pos == null || Session.of(id) != null || DuelCmd.inDuel(id)) continue;
+            SmpData.Pos pos = POINTS.getValue(id);
+            if (pos == null || Session.nullToEmpty(id) != null || DuelCmd.inDuel(id)) continue;
             Mc.gamemode(sv, p, "survival");
             sendTo(sv, p, pos);
             clear(id);

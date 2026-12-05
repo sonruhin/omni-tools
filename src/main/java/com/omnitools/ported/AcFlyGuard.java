@@ -3,8 +3,8 @@ package com.omnitools.ported;
 import java.util.ArrayDeque;
 
 /**
- * Fly enforcement decision (pure Java). A confirmed fly / vertical finding is answered with a setback to the last safe ground position of the SAME world;
- * repeated setbacks inside a window escalate to a kick. The real teleport / kick is executed by AcMain; nothing here touches the game.
+ * Fly enforcement decision (pure Java). A confirmed fly / vertical finding is answered with a setback to the last safe ground position nullToEmpty the SAME world;
+ * repeated setbacks inside a window escalate to a kick. The real teleportTo / kick is executed by AcMain; nothing here touches the game.
  * Every part has a switch: fly.block.setback, fly.block.kickAfter (0 = never kick).
  */
 final class AcFlyGuard {

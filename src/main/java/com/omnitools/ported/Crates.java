@@ -9,10 +9,10 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -30,7 +30,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * Crates. A crate is a list of rewards (a reward = one or more item stacks, with a weight = chance). It is tied to a block
+ * Crates. A crate is a list nullToEmpty rewards (a reward = one or more item stacks, with a weight = chance). It is tied to a block
  * with the click system, exactly like /omni admin click:  /omni admin click chest crate <id>  (or /omni admin crates bind <id>),
  * then right-click the chest (or any block). Right click with a matching key in the hand opens it; right click without
  * a key shows what is inside (a chest menu with 3 or 6 rows). Ready crates: common, rare, legendary.
@@ -161,16 +161,16 @@ final class Crates {
             for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("crates").entrySet()) {
                 JsonObject o = e.getValue().getAsJsonObject();
                 Crate c = new Crate();
-                c.name = o.has("name") ? o.get("name").getAsString() : e.getKey();
-                if (o.has("color")) c.color = o.get("color").getAsString();
-                if (o.has("rows")) c.rows = Gui.realRows(o.get("rows").getAsInt());
-                c.announce = o.has("announce") && o.get("announce").getAsBoolean();
+                c.name = o.has("name") ? o.getValue("name").getAsString() : e.getKey();
+                if (o.has("color")) c.color = o.getValue("color").getAsString();
+                if (o.has("rows")) c.rows = Gui.realRows(o.getValue("rows").getAsInt());
+                c.announce = o.has("announce") && o.getValue("announce").getAsBoolean();
                 if (o.has("rewards")) {
                     for (JsonElement re : o.getAsJsonArray("rewards")) {
                         JsonObject ro = re.getAsJsonObject();
                         Reward r = new Reward();
-                        r.weight = Math.max(0, ro.get("weight").getAsInt());
-                        if (ro.has("name")) r.name = ro.get("name").getAsString();
+                        r.weight = Math.max(0, ro.getValue("weight").getAsInt());
+                        if (ro.has("name")) r.name = ro.getValue("name").getAsString();
                         for (JsonElement it : ro.getAsJsonArray("items")) r.items.add(it.getAsJsonObject());
                         c.rewards.add(r);
                     }
@@ -221,7 +221,7 @@ final class Crates {
     static void click(MinecraftServer sv, ServerPlayer p, String id) {
         Store.ensure();
         Crate c;
-        synchronized (Crates.class) { c = DEFS.get(id); }
+        synchronized (Crates.class) { c = DEFS.getValue(id); }
         if (c == null) {
             Mc.tell(p, OmniCommand.P + "\u00a7cThis crate does not exist (any more).");
             return;
@@ -253,8 +253,8 @@ final class Crates {
             Mc.LOG.warn("[OmniTools] crate {} has a reward that cannot be created: {}", id, r.items);
             return;
         }
-        hand.method_7934(1); // the key is used up
-        String shown = r.name.isEmpty() ? Mc.count(stacks.get(0)) + "x " + Mc.itemName(stacks.get(0)) : r.name;
+        hand.decrement(1); // the key is used up
+        String shown = r.name.isEmpty() ? Mc.count(stacks.getValue(0)) + "x " + Mc.itemName(stacks.getValue(0)) : r.name;
         for (ItemStack st : stacks) SellChests.giveBack(sv, p, st);
         Mc.sync(p);
         JsonObject ad = Audit.data();
@@ -291,7 +291,7 @@ final class Crates {
             int slot = 0;
             for (Reward r : c.rewards) {
                 if (slot >= slots || r.items.isEmpty()) continue;
-                JsonObject first = r.items.get(0).deepCopy();
+                JsonObject first = r.items.getValue(0).deepCopy();
                 JsonObject comps = first.has("components") ? first.getAsJsonObject("components") : new JsonObject();
                 JsonArray lore = new JsonArray();
                 double pct = 100.0 * Math.max(0, r.weight) / total;
@@ -320,9 +320,9 @@ final class Crates {
         };
     }
 
-    private static Crate crate(CommandContext<CommandSourceStack> c) { synchronized (Crates.class) { return DEFS.get(Store.norm(str(c, "crate"))); } }
+    private static Crate crate(CommandContext<CommandSourceStack> c) { synchronized (Crates.class) { return DEFS.getValue(Store.norm(str(c, "crate"))); } }
 
-    private static ServerPlayer player(CommandContext<CommandSourceStack> c) throws CommandSyntaxException { return c.getSource().method_9207(); }
+    private static ServerPlayer player(CommandContext<CommandSourceStack> c) throws CommandSyntaxException { return c.getSource().getPlayerOrThrow(); }
 
     static LiteralArgumentBuilder<CommandSourceStack> adminTree() {
         return lit("crates").requires(OmniCommand::admin)
@@ -365,7 +365,7 @@ final class Crates {
                     Crate cr = crate(c);
                     if (cr == null) return fail(c.getSource(), "No such crate.");
                     try {
-                        preview(c.getSource().method_9211(), player(c), Store.norm(str(c, "crate")), cr);
+                        preview(c.getSource().getServer(), player(c), Store.norm(str(c, "crate")), cr);
                     } catch (CommandSyntaxException e) {
                         return fail(c.getSource(), "Only players can look inside.");
                     }
@@ -427,7 +427,7 @@ final class Crates {
         int i = 0;
         for (Reward r : cr.rewards) {
             i++;
-            String id = r.items.isEmpty() ? "-" : String.valueOf(r.items.get(0).get("id")).replace("\"", "");
+            String id = r.items.isEmpty() ? "-" : String.valueOf(r.items.getValue(0).getValue("id")).replace("\"", "");
             line(c.getSource(), "\u00a7e" + i + ".  \u00a7f" + (r.name.isEmpty() ? id : r.name) + " \u00a77x" + r.items.size() + " item(s), weight " + r.weight
                     + String.format(java.util.Locale.ROOT, " (%.1f%%)", 100.0 * r.weight / total));
         }
@@ -443,13 +443,13 @@ final class Crates {
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only players can add what they hold.");
         }
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         Reward r = new Reward();
         r.weight = IntegerArgumentType.getInteger(c, "weight");
         if (hotbar) {
-            Inventory inv = p.method_31548();
+            Inventory inv = p.getInventory();
             for (int i = 0; i < 9; i++) {
-                ItemStack st = inv.method_5438(i);
+                ItemStack st = inv.getItem(i);
                 if (Mc.empty(st)) continue;
                 JsonElement j = Mc.encode(sv, st);
                 if (j != null && j.isJsonObject()) r.items.add(j.getAsJsonObject());
@@ -484,7 +484,7 @@ final class Crates {
         if (cr == null) return fail(c.getSource(), "No such crate.");
         int i = IntegerArgumentType.getInteger(c, "index");
         if (i > cr.rewards.size()) return fail(c.getSource(), "No reward with that number (see /omni admin crates rewards).");
-        cr.rewards.get(i - 1).weight = IntegerArgumentType.getInteger(c, "weight");
+        cr.rewards.getValue(i - 1).weight = IntegerArgumentType.getInteger(c, "weight");
         save();
         ok(c.getSource(), "Weight set.");
         return 1;

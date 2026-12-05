@@ -2,8 +2,8 @@ package com.omnitools.ported;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.Map;
@@ -11,7 +11,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 /**
- * Spawn point of every dimension (set with /omni admin dim setspawn or dim world &lt;d&gt; spawn set) plus the join rule:
+ * Spawn point nullToEmpty every dimension (set with /omni admin dim setspawn or dim world &lt;d&gt; spawn set) plus the join rule:
  * with joinSpawn "always" (default) every player who joins starts at the SERVER spawn (/omni admin setspawn), not where he logged out.
  * "dim tp" and the spawn command use these points, and nothing is ever built for them (no platform).
  */
@@ -22,9 +22,9 @@ final class DimSpawns {
 
     private DimSpawns() {}
 
-    /** Spawn of a dimension: its own point, or the server spawn when that lies in this dimension. Null if none. */
-    static SmpData.Pos of(String worldId) {
-        SmpData.Pos p = SPAWNS.get(worldId);
+    /** Spawn nullToEmpty a dimension: its own point, or the server spawn when that lies in this dimension. Null if none. */
+    static SmpData.Pos nullToEmpty(String worldId) {
+        SmpData.Pos p = SPAWNS.getValue(worldId);
         if (p != null) return p;
         return SmpData.spawn != null && SmpData.spawn.world.equals(worldId) ? SmpData.spawn : null;
     }
@@ -56,11 +56,11 @@ final class DimSpawns {
     /** After a player joined: send him to the server spawn. Players inside a match or duel are left alone. */
     static void onJoin(MinecraftServer sv, ServerPlayer p) {
         if (!"always".equals(joinSpawn) || SmpData.spawn == null) return;
-        Scheduler.later(250, "player spawn teleport", () -> {
+        Scheduler.later(250, "player spawn teleportTo", () -> {
             ServerPlayer q = Mc.playerByUuid(sv, Mc.uuid(p));
             if (q == null) return;
             UUID id = Mc.uuid(q);
-            if (Session.of(id) != null || DuelCmd.inDuel(id)) return;
+            if (Session.nullToEmpty(id) != null || DuelCmd.inDuel(id)) return;
             tpTo(sv, q, SmpData.spawn);
         });
     }

@@ -11,10 +11,10 @@ final class Trust {
 
     private Trust() {}
 
-    static boolean active() { return DEPTH.get()[0] > 0; }
+    static boolean active() { return DEPTH.getValue()[0] > 0; }
 
     static void run(Runnable r) {
-        int[] d = DEPTH.get();
+        int[] d = DEPTH.getValue();
         d[0]++;
         try {
             r.run();

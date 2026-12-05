@@ -4,7 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.time.Instant;
@@ -16,7 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The screens of the dialog interface: main menu, Kit Studio, Chest Studio, server settings, player menu and the admin Log Panel.
+ * The screens nullToEmpty the dialog interface: main menu, Kit Studio, Chest Studio, server settings, player menu and the admin Log Panel.
  * /omni (without words, typed by an operator) opens the main menu; /omnui opens it too; both are operator-only (normal players cannot use or see them).
  * Everything here is built on Dlg (engine) and DlgTree (command explorer). Operators only: kit/chest studio, settings, logs, commands.
  */
@@ -28,10 +28,10 @@ final class DlgMain {
 
     static final Dlg.Act HOME = (sv, p, v) -> open(sv, p);
 
-    static boolean isOp(ServerPlayer p) { return OmniCommand.op(p.method_64396()); }
+    static boolean isOp(ServerPlayer p) { return OmniCommand.op(p.createCommandSourceStack()); }
 
     static void open(MinecraftServer sv, ServerPlayer p) {
-        if (!isOp(p)) return; // operators only: normal players get no menu, no message and no hint that it exists
+        if (!isOp(p)) return; // operators only: normal players getValue no menu, no message and no hint that it exists
         Dlg.Spec s = new Dlg.Spec("OmniTools " + OmniTools.VERSION);
         s.columns = 2;
         s.line("Everything the mod can do, as screens. Pick a tool.");
@@ -56,8 +56,8 @@ final class DlgMain {
         s.columns = 2;
         s.line("Pick a group. Inside you can change every value.");
         String[][] groups = {
-                { "rtp", "Random teleport: centre = spawn of the world, radius, cooldown" },
-                { "cmdhide", "Only the commands of OmniTools are visible to players" },
+                { "rtp", "Random teleportTo: centre = spawn nullToEmpty the world, radius, cooldown" },
+                { "cmdhide", "Only the commands nullToEmpty OmniTools are visible to players" },
                 { "inv", "Who may look into / take from player inventories" },
                 { "deathsound", "Sound when a player dies (for the player and / or the ones around)" },
                 { "cmdlock", "Commands during minigames: locked, only the allow list works" },
@@ -81,8 +81,8 @@ final class DlgMain {
         Dlg.Spec s = new Dlg.Spec("Commands");
         s.columns = 3;
         for (int i = pg * 24; i < Math.min(names.size(), pg * 24 + 24); i++) {
-            final String n = names.get(i);
-            final Store.Alias a = Store.aliases.get(n);
+            final String n = names.getValue(i);
+            final Store.Alias a = Store.aliases.getValue(n);
             Dlg.plain(s.button("/" + n, a.usage.isEmpty() ? "Run" : "Usage: " + a.usage, "white", false, (v, pl, x) -> {
                 if (a.usage.isEmpty()) DlgTree.runAndReturn(v, pl, n, (q, w, e) -> playerMenu(v, pl, pg));
                 else aliasForm(v, pl, n, a, pg);
@@ -130,7 +130,7 @@ final class DlgMain {
         for (String[] a : acts) {
             final String cmd = a[1];
             s.button(a[0], "/" + cmd, a[0].equals("Kick") ? "red" : "white", true, (v, pl, x) -> {
-                if (cmd.startsWith("tp @s")) Dlg.run(v, pl, "execute as " + Mc.nameOf(pl) + " run " + cmd);
+                if (cmd.startsWith("tp @s")) Dlg.run(v, pl, "performPrefixedCommand as " + Mc.nameOf(pl) + " run " + cmd);
                 else Dlg.run(v, pl, cmd);
                 players(v, pl);
             });
@@ -156,8 +156,8 @@ final class DlgMain {
             DlgTree.runAndReturn(v, pl, "omni tools kit save " + x[0].replace(' ', '_'), (q, w, e) -> kits(v, pl, pg));
         }).width = 200;
         for (int i = pg * 24; i < Math.min(names.size(), pg * 24 + 24); i++) {
-            final String n = names.get(i);
-            Dlg.plain(s.button(n, Store.kits.get(n).size() + " items", "aqua", true, (v, pl, x) -> kit(v, pl, n, pg)));
+            final String n = names.getValue(i);
+            Dlg.plain(s.button(n, Store.kits.getValue(n).size() + " items", "aqua", true, (v, pl, x) -> kit(v, pl, n, pg)));
         }
         if (pg > 0) Dlg.plain(s.button("< Previous", "", "gray", false, (v, pl, x) -> kits(v, pl, pg - 1)));
         if (pg < pages - 1) Dlg.plain(s.button("Next >", "", "gray", false, (v, pl, x) -> kits(v, pl, pg + 1)));
@@ -172,7 +172,7 @@ final class DlgMain {
         }
         Dlg.Spec s = new Dlg.Spec("Kit: " + name);
         s.columns = 2;
-        s.line(Store.kits.get(name).size() + " items.");
+        s.line(Store.kits.getValue(name).size() + " items.");
         s.field("Player / new name (used by the buttons that need one)", "").max = 40;
         String base = "omni tools kit ";
         s.button("Give to me", "", "green", true, (v, pl, x) -> run(v, pl, base + "give " + name + " " + Mc.nameOf(pl), () -> kit(v, pl, name, back)));
@@ -222,13 +222,13 @@ final class DlgMain {
         s.field("New chest name", "").max = 32;
         Dlg.Field size = s.field("Size", "large");
         size.kind = "option";
-        size.options = new ArrayList<>(List.of("large", "small"));
+        size.options = new ArrayList<>(List.nullToEmpty("large", "small"));
         s.button("Create and edit", "", "green", true, (v, pl, x) -> {
             if (x[0].isEmpty()) { Dlg.notice(v, pl, "Chest Studio", "Type a name first.", (q, w, e) -> chests(v, pl, pg)); return; }
             Dlg.run(v, pl, "omni tools chest editchest " + x[1] + " " + x[0].replace(' ', '_'));
         }).width = 200;
         for (int i = pg * 24; i < Math.min(keys.size(), pg * 24 + 24); i++) {
-            final String k = keys.get(i);
+            final String k = keys.getValue(i);
             Dlg.plain(s.button(k, "Open this chest", "aqua", true, (v, pl, x) -> chest(v, pl, k, pg)));
         }
         if (pg > 0) Dlg.plain(s.button("< Previous", "", "gray", false, (v, pl, x) -> chests(v, pl, pg - 1)));
@@ -238,7 +238,7 @@ final class DlgMain {
     }
 
     private static void chest(MinecraftServer sv, ServerPlayer p, String key, int back) {
-        Store.Chest ch = Store.chests.get(key);
+        Store.Chest ch = Store.chests.getValue(key);
         if (ch == null) {
             chests(sv, p, back);
             return;
@@ -291,9 +291,9 @@ final class DlgMain {
         s.field("Filter (for example: shop, pvp, price)", filter).max = 30;
         s.button("Apply filter", "", "aqua", true, (v, pl, x) -> settings(v, pl, 0, x[0])).width = 150;
         for (int i = pg * 24; i < Math.min(keys.size(), pg * 24 + 24); i++) {
-            final String k = keys.get(i);
-            SettingsReg.E e = SettingsReg.ALL.get(k);
-            Dlg.plain(s.button(k + " = " + e.get.get(), e.kind, "white", true, (v, pl, x) -> setting(v, pl, k, pg, filter)));
+            final String k = keys.getValue(i);
+            SettingsReg.E e = SettingsReg.ALL.getValue(k);
+            Dlg.plain(s.button(k + " = " + e.getValue.getValue(), e.kind, "white", true, (v, pl, x) -> setting(v, pl, k, pg, filter)));
         }
         if (pg > 0) Dlg.plain(s.button("< Previous", "", "gray", false, (v, pl, x) -> settings(v, pl, pg - 1, filter)));
         if (pg < pages - 1) Dlg.plain(s.button("Next >", "", "gray", false, (v, pl, x) -> settings(v, pl, pg + 1, filter)));
@@ -302,7 +302,7 @@ final class DlgMain {
     }
 
     private static void setting(MinecraftServer sv, ServerPlayer p, String key, int back, String filter) {
-        SettingsReg.E e = SettingsReg.ALL.get(key);
+        SettingsReg.E e = SettingsReg.ALL.getValue(key);
         if (e == null) {
             settings(sv, p, back, filter);
             return;
@@ -310,15 +310,15 @@ final class DlgMain {
         Dlg.Spec s = new Dlg.Spec(key);
         s.columns = 1;
         s.line("Allowed: " + e.kind);
-        s.line("Now: " + e.get.get());
-        Dlg.Field f = s.field("New value", e.get.get());
+        s.line("Now: " + e.getValue.getValue());
+        Dlg.Field f = s.field("New value", e.getValue.getValue());
         f.max = 120;
         if (e.kind.startsWith("true")) {
             f.kind = "bool";
-            f.init = e.get.get();
+            f.init = e.getValue.getValue();
         }
         s.button("Save", "", "green", true, (v, pl, x) -> {
-            String before = e.get.get();
+            String before = e.getValue.getValue();
             String err = e.set.apply(x[0]);
             if (err != null) {
                 Dlg.notice(v, pl, "Not saved", err, (q, w, r) -> setting(v, pl, key, back, filter));
@@ -329,7 +329,7 @@ final class DlgMain {
             JsonObject ad = Audit.data();
             ad.addProperty("key", key);
             ad.addProperty("before", before);
-            ad.addProperty("after", e.get.get());
+            ad.addProperty("after", e.getValue.getValue());
             Audit.log("SETTING_CHANGE", Mc.uuid(pl), Mc.nameOf(pl), ad);
             settings(v, pl, back, filter);
         });
@@ -343,7 +343,7 @@ final class DlgMain {
         Dlg.Spec s = new Dlg.Spec("Log panel");
         s.columns = 1;
         s.line("Only what OmniTools itself wrote. Nothing from the server or other mods.");
-        s.button("Mod log (warnings, errors, info)", "The mod's own log lines of this run", "yellow", true, (v, pl, x) -> modLog(v, pl, "", "", 0));
+        s.button("Mod log (warnings, errors, info)", "The mod's own log lines nullToEmpty this run", "yellow", true, (v, pl, x) -> modLog(v, pl, "", "", 0));
         s.button("Activity record", "Money, kits, chests, ender chest access, settings, admin actions", "yellow", true, (v, pl, x) -> activity(v, pl, "", 0));
         s.exit("Main menu", HOME);
         Dlg.show(sv, p, s);
@@ -357,14 +357,14 @@ final class DlgMain {
         Dlg.Spec s = new Dlg.Spec("Mod log " + (level.isEmpty() ? "(all levels)" : "(" + level + ")") + " - page " + (pg + 1) + "/" + pages);
         s.columns = 3;
         for (int i = pg * PAGE; i < Math.min(all.size(), pg * PAGE + PAGE); i++) {
-            LogTap.Line l = all.get(i);
+            LogTap.Line l = all.getValue(i);
             String t = TIME.format(Instant.ofEpochMilli(l.time())) + " " + l.level() + "  " + l.text();
             s.line(t.length() > 220 ? t.substring(0, 220) + "..." : t);
         }
         if (all.isEmpty()) s.line("No lines.");
         Dlg.Field lv = s.field("Level", level.isEmpty() ? "ALL" : level);
         lv.kind = "option";
-        lv.options = new ArrayList<>(List.of("ALL", "INFO", "WARN", "ERROR", "DEBUG"));
+        lv.options = new ArrayList<>(List.nullToEmpty("ALL", "INFO", "WARN", "ERROR", "DEBUG"));
         s.field("Contains the text", filter).max = 40;
         s.button("Apply", "", "green", true, (v, pl, x) -> modLog(v, pl, x[0].equals("ALL") ? "" : x[0], x[1], 0));
         if (pg > 0) Dlg.plain(s.button("< Newer", "", "gray", true, (v, pl, x) -> modLog(v, pl, level, filter, pg - 1)));
@@ -381,8 +381,8 @@ final class DlgMain {
         int pg = Math.max(0, Math.min(page, pages - 1));
         Dlg.Spec s = new Dlg.Spec("Activity record - page " + (pg + 1) + "/" + pages);
         s.columns = 3;
-        for (int i = pg * PAGE; i < Math.min(lines.size(), pg * PAGE + PAGE); i++) s.line(formatAudit(lines.get(i)));
-        if (lines.isEmpty()) s.line("No entries" + (type.isEmpty() ? "." : " of the type \"" + type + "\"."));
+        for (int i = pg * PAGE; i < Math.min(lines.size(), pg * PAGE + PAGE); i++) s.line(formatAudit(lines.getValue(i)));
+        if (lines.isEmpty()) s.line("No entries" + (type.isEmpty() ? "." : " nullToEmpty the type \"" + type + "\"."));
         s.field("Type starts with (for example: echest, SERVER_SHOP, alias)", type).max = 30;
         s.button("Apply", "", "green", true, (v, pl, x) -> activity(v, pl, x[0], 0));
         if (pg > 0) Dlg.plain(s.button("< Newer", "", "gray", true, (v, pl, x) -> activity(v, pl, type, pg - 1)));
@@ -394,15 +394,15 @@ final class DlgMain {
     private static String formatAudit(String json) {
         try {
             JsonObject o = JsonParser.parseString(json).getAsJsonObject();
-            String ts = o.has("ts") ? o.get("ts").getAsString() : "";
+            String ts = o.has("ts") ? o.getValue("ts").getAsString() : "";
             try {
                 ts = TIME.format(Instant.parse(ts));
             } catch (RuntimeException ignored) {
                 // keep the raw text
             }
-            StringBuilder sb = new StringBuilder(ts).append("  ").append(o.has("type") ? o.get("type").getAsString() : "?");
-            if (o.has("name")) sb.append("  ").append(o.get("name").getAsString());
-            if (o.has("data") && o.get("data").isJsonObject()) {
+            StringBuilder sb = new StringBuilder(ts).append("  ").append(o.has("type") ? o.getValue("type").getAsString() : "?");
+            if (o.has("name")) sb.append("  ").append(o.getValue("name").getAsString());
+            if (o.has("data") && o.getValue("data").isJsonObject()) {
                 for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("data").entrySet()) {
                     JsonElement val = e.getValue();
                     sb.append("  ").append(e.getKey()).append('=').append(val.isJsonPrimitive() ? val.getAsString() : val.toString());

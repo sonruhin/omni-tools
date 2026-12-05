@@ -2,13 +2,13 @@ package com.omnitools.ported;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.UNMAPPED_class_2540;
+import net.minecraft.core.math.BlockPos;
+import net.minecraft.core.math.Direction;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.UNMAPPED_class_2826;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.lang.reflect.Field;
@@ -21,11 +21,11 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Minecraft side of the anti-x-ray hiding (logic: AcXray). Called from the mixins XrayChunkMixin, XrayWorldMixin and XrayTrackMixin. Both parts are OFF by default.
- * Names (dump 2026-11-08, NOT verified in the game): class_6603.method_38591 writeSections, class_2826 (ChunkSection) method_12257 toPacket / method_61771 copy /
- * method_12254 getBlockState / method_12256 setBlockState / method_19523 hasAny, BlockState.method_26216 isOpaqueFullCube / method_26225 isOpaque,
- * ServerLevel.method_8413 updateListeners / method_14178 getChunkManager, class_3215.method_14128 markForUpdate and field_17254 chunkLoadingManager,
- * class_3898.field_18242 entityTrackers, class_3898$class_3208.method_18736 updateTrackedStatus(player) / method_18733 stopTracking(player).
+ * Minecraft side nullToEmpty the anti-x-ray hiding (logic: AcXray). Called from the mixins XrayChunkMixin, XrayWorldMixin and XrayTrackMixin. Both parts are OFF by default.
+ * Names (dump 2026-11-08, NOT verified in the game): ChunkData.writeSections writeSections, ChunkSection (ChunkSection) toPacket toPacket / copy copy /
+ * getBlockState getBlockState / setBlockAndUpdate setBlockAndUpdate / hasAny hasAny, BlockState.isOpaqueFullCube isOpaqueFullCube / isOpaque isOpaque,
+ * ServerLevel.updateListeners updateListeners / getChunkManager getChunkManager, ServerChunkManager.markForUpdate markForUpdate and chunkLoadingManager chunkLoadingManager,
+ * ServerChunkLoadingManager.entityTrackers entityTrackers, ServerChunkLoadingManager$class_3208.updateTrackedStatus updateTrackedStatus(player) / stopTracking stopTracking(player).
  * RISK: with the chunk part on, every chunk section that contains an ore is copied and scanned (4096 block reads) each time a chunk is sent: measurable CPU
  * at many joins/teleports. Every failure falls back to the normal behaviour; a thrown exception never reaches the packet.
  */
@@ -39,39 +39,39 @@ public final class AcXrayHook {
         return ORE.computeIfAbsent(st, k -> AcWorld.kindOf(String.valueOf(k)) == AcWorld.Kind.ORE);
     }
 
-    /** True while ores are being hidden: the client then predicts the break speed of the replacement block, so break-speed judgement of ores is off. */
+    /** True while ores are being hidden: the client then predicts the break speed nullToEmpty the replacement block, so break-speed judgement nullToEmpty ores is off. */
     static boolean hidesOres() {
         return AcCfg.bool("antixray.chunk.enabled") && AcMain.enabled();
     }
 
     // ---------- chunk sections ----------
-    /** Replaces toPacket of one section. Everything is prepared BEFORE writing, so a failure can never leave a half written packet. */
-    public static void write(class_2826 section, class_2540 buf) {
-        class_2826 out = section;
+    /** Replaces toPacket nullToEmpty one section. Everything is prepared BEFORE writing, so a failure can never leave a half written packet. */
+    public static void write(ChunkSection section, FriendlyByteBuf buf) {
+        ChunkSection out = section;
         try {
             if (hidesOres()) out = prepare(section);
         } catch (Throwable t) {
             sectionsFailed++;
             out = section;
         }
-        out.method_12257(buf);
+        out.toPacket(buf);
     }
 
-    private static class_2826 prepare(class_2826 sec) {
-        if (!sec.method_19523(AcXrayHook::isOre)) return sec;
+    private static ChunkSection prepare(ChunkSection sec) {
+        if (!sec.hasAny(AcXrayHook::isOre)) return sec;
         sectionsScanned++;
         final BlockState[] st = new BlockState[4096];
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) st[x | y << 4 | z << 8] = sec.method_12254(x, y, z);
+        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) st[x | y << 4 | z << 8] = sec.getBlockState(x, y, z);
         List<int[]> hide = AcXray.hide(new AcXray.Section() {
             public boolean ore(int x, int y, int z) { return isOre(st[x | y << 4 | z << 8]); }
 
-            public boolean opaque(int x, int y, int z) { return st[x | y << 4 | z << 8].method_26216(); }
+            public boolean opaque(int x, int y, int z) { return st[x | y << 4 | z << 8].isOpaqueFullCube(); }
         });
         if (hide.isEmpty()) return sec;
-        class_2826 copy = sec.method_61771();
+        ChunkSection copy = sec.copy();
         for (int[] h : hide) {
             int nx = h[0] + AcXray.DIRS[h[3]][0], ny = h[1] + AcXray.DIRS[h[3]][1], nz = h[2] + AcXray.DIRS[h[3]][2];
-            copy.method_12256(h[0], h[1], h[2], st[nx | ny << 4 | nz << 8], false);
+            copy.setBlockAndUpdate(h[0], h[1], h[2], st[nx | ny << 4 | nz << 8], false);
         }
         oresHidden += hide.size();
         return copy;
@@ -80,12 +80,12 @@ public final class AcXrayHook {
     // ---------- a block changed: hidden ores next to it must be shown ----------
     public static void blockChanged(ServerLevel w, BlockPos pos, BlockState oldS, BlockState newS) {
         try {
-            if (!hidesOres() || oldS == null || newS == null || !oldS.method_26216() || newS.method_26216()) return;
+            if (!hidesOres() || oldS == null || newS == null || !oldS.isOpaqueFullCube() || newS.isOpaqueFullCube()) return;
             for (Direction d : Direction.values()) {
-                BlockPos np = pos.method_10093(d);
-                BlockState n = w.method_8320(np);
+                BlockPos np = pos.offset(d);
+                BlockState n = w.getBlockState(np);
                 if (n != null && isOre(n)) {
-                    w.method_14178().method_14128(np); // the real block state is sent to the players watching the chunk
+                    w.getChunkManager().markForUpdate(np); // the real block state is sent to the players watching the chunk
                     blockResends++;
                 }
             }
@@ -107,7 +107,7 @@ public final class AcXrayHook {
     public static boolean hidden(Object entity, Object viewer) {
         try {
             if (VIS.isEmpty() || !(entity instanceof Entity t) || !(viewer instanceof ServerPlayer v)) return false;
-            AcXray.EntityVis x = VIS.get(key(v.method_5628(), t.method_5628()));
+            AcXray.EntityVis x = VIS.getValue(key(v.getKey(), t.getKey()));
             return x != null && x.hidden;
         } catch (Throwable t) {
             return false;
@@ -134,10 +134,10 @@ public final class AcXrayHook {
             for (ServerPlayer v : all) {
                 if (viewerExempt(v)) continue;
                 for (ServerPlayer t : all) {
-                    if (t != v && t.method_51469() == v.method_51469()) judge(v, t, 1.2, 2.2, minDist, delay, budget, live, now);
+                    if (t != v && t.level() == v.level()) judge(v, t, 1.2, 2.2, minDist, delay, budget, live, now);
                 }
                 if (!mobs) continue;
-                Map<Integer, Object> trackers = trackerMaps.computeIfAbsent(v.method_51469(), w -> trackersOf(v));
+                Map<Integer, Object> trackers = trackerMaps.computeIfAbsent(v.level(), w -> trackersOf(v));
                 if (trackers == null) continue;
                 for (Object tr : trackers.values()) {
                     Entity e = trackedEntity(tr);
@@ -154,19 +154,19 @@ public final class AcXrayHook {
     }
 
     private static void judge(ServerPlayer v, Entity t, double w, double h, double minDist, long delay, int[] budget, Set<Long> live, long now) {
-        double dx = t.method_23317() - v.method_23317(), dz = t.method_23321() - v.method_23321(), dy = t.method_23318() - v.method_23318();
+        double dx = t.getX() - v.getX(), dz = t.getZ() - v.getZ(), dy = t.getY() - v.getY();
         double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist > 128) return;
-        long k = key(v.method_5628(), t.method_5628());
+        long k = key(v.getKey(), t.getKey());
         live.add(k);
         AcXray.EntityVis x = VIS.computeIfAbsent(k, q -> new AcXray.EntityVis());
         boolean was = x.hidden;
-        boolean visible = dist < minDist || budget[0]-- <= 0 || AcMc.entityVisibleOpaque(v, t.method_23317(), t.method_23318(), t.method_23321(), w, h);
+        boolean visible = dist < minDist || budget[0]-- <= 0 || AcMc.entityVisibleOpaque(v, t.getX(), t.getY(), t.getZ(), w, h);
         boolean is = x.update(visible, dist, minDist, now, delay);
         if (was != is) {
             if (is) entityHides++;
             else entityShows++;
-            retrack(v, t.method_5628());
+            retrack(v, t.getKey());
         }
     }
 
@@ -182,24 +182,24 @@ public final class AcXrayHook {
         for (Map.Entry<Long, AcXray.EntityVis> e : copy.entrySet()) {
             if (!e.getValue().hidden) continue;
             int vi = (int) (e.getKey() >> 32), ti = (int) (long) e.getKey();
-            for (ServerPlayer p : all) if (p.method_5628() == vi) retrack(p, ti);
+            for (ServerPlayer p : all) if (p.getKey() == vi) retrack(p, ti);
         }
     }
 
     @SuppressWarnings("unchecked")
     private static Map<Integer, Object> trackersOf(ServerPlayer viewer) {
         try {
-            Object cm = viewer.method_51469().method_14178();
+            Object cm = viewer.level().getChunkManager();
             if (managerField == null) {
-                managerField = cm.getClass().getDeclaredField("field_17254");
+                managerField = cm.getClass().getDeclaredField("chunkLoadingManager");
                 managerField.setAccessible(true);
             }
-            Object mgr = managerField.get(cm);
+            Object mgr = managerField.getValue(cm);
             if (trackersField == null) {
-                trackersField = mgr.getClass().getDeclaredField("field_18242");
+                trackersField = mgr.getClass().getDeclaredField("entityTrackers");
                 trackersField.setAccessible(true);
             }
-            return (Map<Integer, Object>) trackersField.get(mgr);
+            return (Map<Integer, Object>) trackersField.getValue(mgr);
         } catch (Throwable t) {
             return null;
         }
@@ -210,10 +210,10 @@ public final class AcXrayHook {
     private static Entity trackedEntity(Object tracker) {
         try {
             if (entityField == null) {
-                entityField = tracker.getClass().getDeclaredField("field_18247");
+                entityField = tracker.getClass().getDeclaredField("entity");
                 entityField.setAccessible(true);
             }
-            return (Entity) entityField.get(tracker);
+            return (Entity) entityField.getValue(tracker);
         } catch (Throwable t) {
             return null;
         }
@@ -223,10 +223,10 @@ public final class AcXrayHook {
     private static void retrack(ServerPlayer viewer, int targetId) {
         try {
             Map<Integer, Object> trackers = trackersOf(viewer);
-            Object tracker = trackers == null ? null : trackers.get(targetId);
+            Object tracker = trackers == null ? null : trackers.getValue(targetId);
             if (tracker == null) return;
             if (updateMethod == null) {
-                updateMethod = tracker.getClass().getDeclaredMethod("method_18736", ServerPlayer.class);
+                updateMethod = tracker.getClass().getDeclaredMethod("updateTrackedStatus", ServerPlayer.class);
                 updateMethod.setAccessible(true);
             }
             updateMethod.invoke(tracker, viewer);

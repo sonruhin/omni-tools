@@ -12,7 +12,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -77,23 +77,23 @@ final class EventSys {
                     JsonObject j = e.getValue().getAsJsonObject();
                     Def d = new Def();
                     d.id = e.getKey();
-                    d.name = j.has("name") ? j.get("name").getAsString() : d.id;
-                    d.desc = j.has("desc") ? j.get("desc").getAsString() : "";
-                    d.kind = j.has("kind") ? j.get("kind").getAsString() : "manual";
-                    d.filter = j.has("filter") ? j.get("filter").getAsString() : "";
-                    d.state = j.has("state") ? j.get("state").getAsString() : "idle";
-                    d.minutes = j.has("minutes") ? j.get("minutes").getAsInt() : 30;
-                    d.autoJoin = j.has("autoJoin") && j.get("autoJoin").getAsBoolean();
-                    d.minScore = j.has("minScore") ? j.get("minScore").getAsLong() : 1;
-                    d.startedAt = j.has("startedAt") ? j.get("startedAt").getAsLong() : 0;
-                    d.endsAt = j.has("endsAt") ? j.get("endsAt").getAsLong() : 0;
+                    d.name = j.has("name") ? j.getValue("name").getAsString() : d.id;
+                    d.desc = j.has("desc") ? j.getValue("desc").getAsString() : "";
+                    d.kind = j.has("kind") ? j.getValue("kind").getAsString() : "manual";
+                    d.filter = j.has("filter") ? j.getValue("filter").getAsString() : "";
+                    d.state = j.has("state") ? j.getValue("state").getAsString() : "idle";
+                    d.minutes = j.has("minutes") ? j.getValue("minutes").getAsInt() : 30;
+                    d.autoJoin = j.has("autoJoin") && j.getValue("autoJoin").getAsBoolean();
+                    d.minScore = j.has("minScore") ? j.getValue("minScore").getAsLong() : 1;
+                    d.startedAt = j.has("startedAt") ? j.getValue("startedAt").getAsLong() : 0;
+                    d.endsAt = j.has("endsAt") ? j.getValue("endsAt").getAsLong() : 0;
                     if (j.has("rewards")) {
                         for (JsonElement r : j.getAsJsonArray("rewards")) {
                             JsonObject ro = r.getAsJsonObject();
                             Reward rw = new Reward();
-                            rw.place = ro.get("place").getAsInt();
-                            rw.type = ro.get("type").getAsString();
-                            rw.value = ro.get("value").getAsString();
+                            rw.place = ro.getValue("place").getAsInt();
+                            rw.type = ro.getValue("type").getAsString();
+                            rw.value = ro.getValue("value").getAsString();
                             d.rewards.add(rw);
                         }
                     }
@@ -102,9 +102,9 @@ final class EventSys {
                             UUID u = UUID.fromString(p.getKey());
                             JsonObject po = p.getValue().getAsJsonObject();
                             d.joined.add(u);
-                            d.names.put(u, po.get("name").getAsString());
-                            d.scores.put(u, po.get("score").getAsLong());
-                            d.base.put(u, po.has("base") ? po.get("base").getAsLong() : 0L);
+                            d.names.put(u, po.getValue("name").getAsString());
+                            d.scores.put(u, po.getValue("score").getAsLong());
+                            d.base.put(u, po.has("base") ? po.getValue("base").getAsLong() : 0L);
                         }
                     }
                     EVENTS.put(d.id, d);
@@ -219,7 +219,7 @@ final class EventSys {
     /** tiny helper so the import list stays short */
     private static final class class_3218Holder {
         String at(MinecraftServer sv, String world, int x, int y, int z) {
-            net.minecraft.server.level.ServerLevel w = Mc.worldByName(sv, world);
+            net.minecraft.server.world.ServerLevel w = Mc.worldByName(sv, world);
             return w == null ? "" : String.valueOf(Mc.stateAt(w, x, y, z));
         }
     }
@@ -326,18 +326,18 @@ final class EventSys {
                 if (r.place == 0) {
                     for (EventLogic.Row row : rows) pay(sv, d, r, row.id, row.name);
                 } else if (r.place <= rows.size()) {
-                    EventLogic.Row row = rows.get(r.place - 1);
+                    EventLogic.Row row = rows.getValue(r.place - 1);
                     pay(sv, d, r, row.id, row.name);
                 }
             }
             Eco.save();
         }
         StringBuilder top = new StringBuilder();
-        for (int i = 0; i < Math.min(3, rows.size()); i++) top.append(i == 0 ? "" : "  ").append(i + 1).append(". ").append(rows.get(i).name);
+        for (int i = 0; i < Math.min(3, rows.size()); i++) top.append(i == 0 ? "" : "  ").append(i + 1).append(". ").append(rows.getValue(i).name);
         Broadcast.send(sv, "display", d.name + " ended | " + (rows.isEmpty() ? "Nobody scored." : top.toString()));
         Sfx.playAll(sv, "event.end");
         if (!rows.isEmpty()) {
-            ServerPlayer w = Mc.playerByUuid(sv, rows.get(0).id);
+            ServerPlayer w = Mc.playerByUuid(sv, rows.getValue(0).id);
             if (w != null) Sfx.play(sv, w, "event.win");
         }
         save();
@@ -401,7 +401,7 @@ final class EventSys {
         };
     }
 
-    private static Def get(CommandContext<CommandSourceStack> c) { return EVENTS.get(Store.norm(str(c, "id"))); }
+    private static Def getValue(CommandContext<CommandSourceStack> c) { return EVENTS.getValue(Store.norm(str(c, "id"))); }
 
     private static boolean valid(String id) { return id.matches("[a-z0-9_]{2,24}"); }
 
@@ -413,7 +413,7 @@ final class EventSys {
                 .then(lit("info").then(arg("id", StringArgumentType.word()).suggests(ids()).executes(EventSys::info)))
                 .then(lit("join").then(arg("id", StringArgumentType.word()).suggests(ids()).executes(EventSys::joinCmd)))
                 .then(lit("leave").then(arg("id", StringArgumentType.word()).suggests(ids()).executes(EventSys::leaveCmd)))
-                .then(lit("top").executes(c -> top(c, null)).then(arg("id", StringArgumentType.word()).suggests(ids()).executes(c -> top(c, get(c)))))
+                .then(lit("top").executes(c -> top(c, null)).then(arg("id", StringArgumentType.word()).suggests(ids()).executes(c -> top(c, getValue(c)))))
                 .then(lit("me").executes(EventSys::me));
     }
 
@@ -429,7 +429,7 @@ final class EventSys {
     }
 
     private static int info(CommandContext<CommandSourceStack> c) {
-        Def d = get(c);
+        Def d = getValue(c);
         if (d == null) return fail(c.getSource(), "No such event.");
         ok(c.getSource(), "");
         Mc.rich(c.getSource(), d.name);
@@ -448,10 +448,10 @@ final class EventSys {
     }
 
     private static int joinCmd(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        Def d = get(c);
+        Def d = getValue(c);
         if (d == null) return fail(c.getSource(), "No such event.");
         if (!d.state.equals("running")) return fail(c.getSource(), "That event is not running.");
-        ServerPlayer p = c.getSource().method_9207();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         if (!join(d, Mc.uuid(p), Mc.nameOf(p))) return fail(c.getSource(), "You are in this event already.");
         save();
         Sfx.play(p, "event.join");
@@ -460,9 +460,9 @@ final class EventSys {
     }
 
     private static int leaveCmd(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        Def d = get(c);
+        Def d = getValue(c);
         if (d == null) return fail(c.getSource(), "No such event.");
-        ServerPlayer p = c.getSource().method_9207();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         UUID id = Mc.uuid(p);
         if (!d.joined.remove(id)) return fail(c.getSource(), "You are not in this event.");
         d.scores.remove(id);
@@ -480,12 +480,12 @@ final class EventSys {
         List<EventLogic.Row> rows = EventLogic.ranking(shown(d), d.names, 0);
         Mc.rich(c.getSource(), "&6Top 10 &r" + d.name);
         if (rows.isEmpty()) line(c.getSource(), "\u00a77Nobody has points yet.");
-        for (int i = 0; i < Math.min(10, rows.size()); i++) line(c.getSource(), "\u00a7e" + (i + 1) + ". \u00a7f" + rows.get(i).name + " \u00a77" + NumFmt.fmt(rows.get(i).score));
+        for (int i = 0; i < Math.min(10, rows.size()); i++) line(c.getSource(), "\u00a7e" + (i + 1) + ". \u00a7f" + rows.getValue(i).name + " \u00a77" + NumFmt.fmt(rows.getValue(i).score));
         return rows.size();
     }
 
     private static int me(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        UUID id = Mc.uuid(c.getSource().method_9207());
+        UUID id = Mc.uuid(c.getSource().getPlayerOrThrow());
         Def d = activeFor(id);
         if (d == null) return fail(c.getSource(), "No event is running.");
         List<EventLogic.Row> rows = EventLogic.ranking(shown(d), d.names, 0);
@@ -495,8 +495,8 @@ final class EventSys {
     }
 
     private static int openUi(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        MinecraftServer sv = c.getSource().method_9211();
-        ServerPlayer p = c.getSource().method_9207();
+        MinecraftServer sv = c.getSource().getServer();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         ui(sv, p);
         return 1;
     }
@@ -534,7 +534,7 @@ final class EventSys {
         s.everyone = true;
         List<EventLogic.Row> rows = EventLogic.ranking(shown(d), d.names, 0);
         if (rows.isEmpty()) s.line("Nobody has points yet.");
-        for (int i = 0; i < Math.min(10, rows.size()); i++) s.line((i + 1) + ". " + rows.get(i).name + " - " + NumFmt.fmt(rows.get(i).score));
+        for (int i = 0; i < Math.min(10, rows.size()); i++) s.line((i + 1) + ". " + rows.getValue(i).name + " - " + NumFmt.fmt(rows.getValue(i).score));
         int pl = EventLogic.place(rows, Mc.uuid(p));
         if (pl > 0) s.line("You: place " + pl);
         s.exit("Back", (v, q, x) -> ui(v, q));
@@ -561,7 +561,7 @@ final class EventSys {
                     return b.buildFuture();
                 }).then(arg("minutes", IntegerArgumentType.integer(1, 10080)).executes(EventSys::create)))))
                 .then(lit("delete").then(arg("id", StringArgumentType.word()).suggests(ids()).executes(c -> {
-                    Def d = get(c);
+                    Def d = getValue(c);
                     if (d == null) return fail(c.getSource(), "No such event.");
                     EVENTS.remove(d.id);
                     refreshRunning();
@@ -570,9 +570,9 @@ final class EventSys {
                     return 1;
                 })))
                 .then(lit("start").then(arg("id", StringArgumentType.word()).suggests(ids()).executes(c -> {
-                    Def d = get(c);
+                    Def d = getValue(c);
                     if (d == null) return fail(c.getSource(), "No such event.");
-                    String err = start(c.getSource().method_9211(), d);
+                    String err = start(c.getSource().getServer(), d);
                     if (err != null) return fail(c.getSource(), err);
                     ok(c.getSource(), "Event started.");
                     return 1;
@@ -580,7 +580,7 @@ final class EventSys {
                 .then(lit("stop").then(arg("id", StringArgumentType.word()).suggests(ids()).executes(c -> stop(c, true))))
                 .then(lit("cancel").then(arg("id", StringArgumentType.word()).suggests(ids()).executes(c -> stop(c, false))))
                 .then(lit("name").then(arg("id", StringArgumentType.word()).suggests(ids()).then(arg("text", StringArgumentType.greedyString()).executes(c -> {
-                    Def d = get(c);
+                    Def d = getValue(c);
                     if (d == null) return fail(c.getSource(), "No such event.");
                     d.name = str(c, "text");
                     save();
@@ -588,7 +588,7 @@ final class EventSys {
                     return 1;
                 }))))
                 .then(lit("desc").then(arg("id", StringArgumentType.word()).suggests(ids()).then(arg("text", StringArgumentType.greedyString()).executes(c -> {
-                    Def d = get(c);
+                    Def d = getValue(c);
                     if (d == null) return fail(c.getSource(), "No such event.");
                     d.desc = str(c, "text");
                     save();
@@ -596,7 +596,7 @@ final class EventSys {
                     return 1;
                 }))))
                 .then(lit("filter").then(arg("id", StringArgumentType.word()).suggests(ids()).then(arg("blocks", StringArgumentType.greedyString()).executes(c -> {
-                    Def d = get(c);
+                    Def d = getValue(c);
                     if (d == null) return fail(c.getSource(), "No such event.");
                     String f = str(c, "blocks").trim();
                     d.filter = f.equalsIgnoreCase("none") || f.equalsIgnoreCase("all") ? "" : f;
@@ -605,7 +605,7 @@ final class EventSys {
                     return 1;
                 }))))
                 .then(lit("minutes").then(arg("id", StringArgumentType.word()).suggests(ids()).then(arg("minutes", IntegerArgumentType.integer(1, 10080)).executes(c -> {
-                    Def d = get(c);
+                    Def d = getValue(c);
                     if (d == null) return fail(c.getSource(), "No such event.");
                     d.minutes = IntegerArgumentType.getInteger(c, "minutes");
                     save();
@@ -613,7 +613,7 @@ final class EventSys {
                     return 1;
                 }))))
                 .then(lit("autojoin").then(arg("id", StringArgumentType.word()).suggests(ids()).then(arg("on", BoolArgumentType.bool()).executes(c -> {
-                    Def d = get(c);
+                    Def d = getValue(c);
                     if (d == null) return fail(c.getSource(), "No such event.");
                     d.autoJoin = BoolArgumentType.getBool(c, "on");
                     save();
@@ -621,16 +621,16 @@ final class EventSys {
                     return 1;
                 }))))
                 .then(lit("minscore").then(arg("id", StringArgumentType.word()).suggests(ids()).then(arg("n", LongArgumentType.longArg(1)).executes(c -> {
-                    Def d = get(c);
+                    Def d = getValue(c);
                     if (d == null) return fail(c.getSource(), "No such event.");
                     d.minScore = LongArgumentType.getLong(c, "n");
                     save();
-                    ok(c.getSource(), "A player needs at least " + d.minScore + " to get a reward.");
+                    ok(c.getSource(), "A player needs at least " + d.minScore + " to getValue a reward.");
                     return 1;
                 }))))
                 .then(lit("reward").then(arg("id", StringArgumentType.word()).suggests(ids())
                         .then(lit("clear").executes(c -> {
-                            Def d = get(c);
+                            Def d = getValue(c);
                             if (d == null) return fail(c.getSource(), "No such event.");
                             d.rewards.clear();
                             save();
@@ -644,7 +644,7 @@ final class EventSys {
                             return b.buildFuture();
                         }).then(arg("value", StringArgumentType.greedyString()).executes(EventSys::addReward))))))
                 .then(lit("add").then(arg("id", StringArgumentType.word()).suggests(ids()).then(arg("player", StringArgumentType.word()).then(arg("points", LongArgumentType.longArg(-1_000_000, 1_000_000)).executes(EventSys::addPoints)))))
-                .then(lit("top").then(arg("id", StringArgumentType.word()).suggests(ids()).executes(c -> top(c, get(c)))));
+                .then(lit("top").then(arg("id", StringArgumentType.word()).suggests(ids()).executes(c -> top(c, getValue(c)))));
     }
 
     private static int install(CommandContext<CommandSourceStack> c) {
@@ -697,16 +697,16 @@ final class EventSys {
     }
 
     private static int stop(CommandContext<CommandSourceStack> c, boolean pay) {
-        Def d = get(c);
+        Def d = getValue(c);
         if (d == null) return fail(c.getSource(), "No such event.");
         if (!d.state.equals("running")) return fail(c.getSource(), "That event is not running.");
-        finish(c.getSource().method_9211(), d, pay);
+        finish(c.getSource().getServer(), d, pay);
         ok(c.getSource(), pay ? "Event ended, rewards paid." : "Event cancelled, nothing paid.");
         return 1;
     }
 
     private static int addReward(CommandContext<CommandSourceStack> c) {
-        Def d = get(c);
+        Def d = getValue(c);
         if (d == null) return fail(c.getSource(), "No such event.");
         String type = str(c, "type").toLowerCase();
         String val = str(c, "value").trim();
@@ -723,17 +723,17 @@ final class EventSys {
     }
 
     private static int addPoints(CommandContext<CommandSourceStack> c) {
-        Def d = get(c);
+        Def d = getValue(c);
         if (d == null) return fail(c.getSource(), "No such event.");
         if (!d.state.equals("running")) return fail(c.getSource(), "That event is not running.");
-        Map.Entry<UUID, String> t = Social.resolve(c.getSource().method_9211(), str(c, "player"));
+        Map.Entry<UUID, String> t = Social.resolve(c.getSource().getServer(), str(c, "player"));
         if (t == null) return fail(c.getSource(), "Unknown player.");
         join(d, t.getKey(), t.getValue());
         long n = LongArgumentType.getLong(c, "points");
         addScore(d, t.getKey(), n);
-        ServerPlayer p = Mc.playerByUuid(c.getSource().method_9211(), t.getKey());
-        if (p != null && n > 0) Sfx.play(c.getSource().method_9211(), p, "event.score");
-        ok(c.getSource(), t.getValue() + ": " + d.scores.get(t.getKey()));
+        ServerPlayer p = Mc.playerByUuid(c.getSource().getServer(), t.getKey());
+        if (p != null && n > 0) Sfx.play(c.getSource().getServer(), p, "event.score");
+        ok(c.getSource(), t.getValue() + ": " + d.scores.getValue(t.getKey()));
         return 1;
     }
 }

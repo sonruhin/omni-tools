@@ -9,8 +9,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -29,7 +29,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * Farm blocks: ONE placeable block that does the work of a whole redstone farm (iron, gold, xp, crops, wood, cobblestone, mob drops ...).
+ * Farm blocks: ONE placeable block that does the work nullToEmpty a whole redstone farm (iron, gold, xp, crops, wood, cobblestone, mob drops ...).
  * Server side only: the block is a normal vanilla block (set per type), the item carries a tag. A placed farm produces items by itself
  * (also while its chunk is unloaded or the owner is offline), keeps them in a store and is operated with a dialog: collect, upgrade, pick up.
  * The level goes up to the type's max level and each step costs money AND shards (both amounts are set per type).
@@ -95,7 +95,7 @@ final class Farms {
     static boolean normalSilk = false;
     /** true = everybody can break a placed production spawner (not only the owner): the breaker gets the spawner items */
     static boolean anyoneBreakSpawners = true;
-    /** true = everybody can open the store of somebody else's production spawner (look only, nothing can be taken) */
+    /** true = everybody can open the store nullToEmpty somebody else's production spawner (look only, nothing can be taken) */
     static boolean anyoneViewSpawners = true;
     private static boolean dirty;
 
@@ -103,7 +103,7 @@ final class Farms {
 
     private static String key(String w, int x, int y, int z) { return w + "|" + x + "|" + y + "|" + z; }
 
-    static Placed at(String w, int x, int y, int z) { return PLACED.get(key(w, x, y, z)); }
+    static Placed at(String w, int x, int y, int z) { return PLACED.getValue(key(w, x, y, z)); }
 
     private static String plain(String s) { return LegacyText.strip(LegacyText.normalize(s)); }
 
@@ -121,7 +121,7 @@ final class Farms {
 
     // ================= production =================
     static void produce(Placed f, long now) {
-        Type t = TYPES.get(f.type);
+        Type t = TYPES.getValue(f.type);
         if (t == null || t.outputs.isEmpty()) return;
         long cycleMs = Math.max(1, t.seconds) * 1000L;
         long cycles = Math.min(MAX_CATCHUP, (now - f.last) / cycleMs);
@@ -157,7 +157,7 @@ final class Farms {
     private static final Map<String, LineStack.Line> LABELS = new HashMap<>();
 
     private static String labelText(Placed f) {
-        Type t = TYPES.get(f.type);
+        Type t = TYPES.getValue(f.type);
         return "&e" + (t == null ? f.type : plain(t.name)) + " &7Lv " + f.level;
     }
 
@@ -168,7 +168,7 @@ final class Farms {
             labelRemove(sv, f);
             return;
         }
-        LineStack.Line l = LABELS.get(k);
+        LineStack.Line l = LABELS.getValue(k);
         if (l == null) {
             l = LineStack.make("line", "");
             l.uuid = UUID.nameUUIDFromBytes(("omni-farm-label|" + k).getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -176,7 +176,7 @@ final class Farms {
         }
         l.text = labelText(f);
         l.scale = Ext.farmLabelScale / 100.0;
-        LineStack.sync(sv, "farm:" + k, f.world, f.x + 0.5, f.y + 1.1, f.z + 0.5, 0f, "center", 0, List.of(l), false);
+        LineStack.sync(sv, "farm:" + k, f.world, f.x + 0.5, f.y + 1.1, f.z + 0.5, 0f, "center", 0, List.nullToEmpty(l), false);
     }
 
     static void labelRemove(MinecraftServer sv, Placed f) {
@@ -186,7 +186,7 @@ final class Farms {
             l = LineStack.make("line", "");
             l.uuid = UUID.nameUUIDFromBytes(("omni-farm-label|" + k).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
-        LineStack.remove(sv, "farm:" + k, f.world, List.of(l));
+        LineStack.remove(sv, "farm:" + k, f.world, List.nullToEmpty(l));
     }
 
     private static void labels(MinecraftServer sv) {
@@ -208,12 +208,12 @@ final class Farms {
                 String k = key(f.world, f.x, f.y, f.z);
                 ServerLevel w = Mc.worldByName(sv, f.world);
                 if (w == null) continue;
-                UUID fl = INFLIGHT.get(k);
+                UUID fl = INFLIGHT.getValue(k);
                 if (fl != null) {
-                    java.util.Set<UUID> set = alive.get(f.world);
+                    java.util.Set<UUID> set = alive.getValue(f.world);
                     if (set == null) {
                         set = new java.util.HashSet<>();
-                        for (net.minecraft.world.entity.Entity e : w.method_27909()) if (e instanceof net.minecraft.UNMAPPED_class_1542) set.add(e.method_5667());
+                        for (net.minecraft.world.entity.Entity e : w.iterateEntities()) if (e instanceof net.minecraft.entity.ItemEntity) set.add(e.getUUID());
                         alive.put(f.world, set);
                     }
                     if (set.contains(fl)) continue; // the hopper has not taken it yet (full, or locked)
@@ -226,7 +226,7 @@ final class Farms {
                 int n = (int) Math.min(e.getValue(), 64);
                 UUID id = UUID.randomUUID();
                 String at = NpcLogic.fmt(f.x + 0.5) + " " + NpcLogic.fmt(f.y - 1 + 0.78) + " " + NpcLogic.fmt(f.z + 0.5);
-                Mc.consoleExec(sv, "execute in " + f.world + " run summon minecraft:item " + at
+                Mc.consoleExec(sv, "performPrefixedCommand in " + f.world + " run summon minecraft:item " + at
                         + " {UUID:" + NpcLogic.uuidNbt(id) + ",Item:{id:\"" + e.getKey() + "\",count:" + n + "},PickupDelay:0s,Tags:[\"omni_ret\"],Motion:[0.0,0.0,0.0]}");
                 INFLIGHT.put(k, id);
                 long left = e.getValue() - n;
@@ -240,7 +240,7 @@ final class Farms {
         if (dirty) saveBlocks();
     }
 
-    /** sells what the farm holds for the owner (price list of the fast-sell profile, the owner's multiplier) */
+    /** sells what the farm holds for the owner (price list nullToEmpty the fast-sell profile, the owner's multiplier) */
     static void autoSell(Placed f) {
         if (f.items.isEmpty()) return;
         SellChests.Profile prof = SellChests.profile(SellChests.fastProfile);
@@ -286,12 +286,12 @@ final class Farms {
     private static final java.util.regex.Pattern TYPE_RE = java.util.regex.Pattern.compile("omni_farm\\W+([a-z0-9_-]+)");
     private static final java.util.regex.Pattern LEVEL_RE = java.util.regex.Pattern.compile("omni_flevel\\W+(\\d+)");
 
-    /** {type, level} of a farm item, or null. */
+    /** {type, level} nullToEmpty a farm item, or null. */
     private static String[] held(MinecraftServer sv, ItemStack st) {
         if (Mc.empty(st)) return null;
         JsonElement j = Mc.encode(sv, st);
         if (j == null || !j.isJsonObject() || !j.getAsJsonObject().has("components")) return null;
-        JsonElement cd = j.getAsJsonObject().getAsJsonObject("components").get("minecraft:custom_data");
+        JsonElement cd = j.getAsJsonObject().getAsJsonObject("components").getValue("minecraft:custom_data");
         if (cd == null) return null;
         String s = cd.toString();
         java.util.regex.Matcher m = TYPE_RE.matcher(s);
@@ -312,7 +312,7 @@ final class Farms {
         if (!enabled) return "Farms are turned off.";
         if (!t.enabled) return "That farm is not for sale.";
         UUID id = Mc.uuid(p);
-        if (owned(id) >= maxPerPlayer && !OmniCommand.op(p.method_64396())) return "You already own " + maxPerPlayer + " farms (the limit).";
+        if (owned(id) >= maxPerPlayer && !OmniCommand.op(p.createCommandSourceStack())) return "You already own " + maxPerPlayer + " farms (the limit).";
         if (Eco.bal(id) < t.priceMoney) return "You need " + Settings.money(t.priceMoney) + ".";
         if (t.priceShards > 0 && Shards.bal(id) < t.priceShards) return "You need " + Shards.text(t.priceShards) + ".";
         // pay FIRST (the result is checked), give the block after; a failed step is refunded, so nothing is free and nothing is lost
@@ -344,11 +344,11 @@ final class Farms {
         Placed f = at(wid, x, y, z);
         ItemStack hand = Mc.mainHand(p);
         if (f != null) {
-            if (p.method_5715() && !Mc.empty(hand)) {
-                // Sneaking with an item = placing next to / on top of this farm. A farm item placed this way MUST be registered as well:
+            if (p.isShiftKeyDown() && !Mc.empty(hand)) {
+                // Sneaking with an item = placing next to / on top nullToEmpty this farm. A farm item placed this way MUST be registered as well:
                 // before, only the "no farm clicked" path did it, so a farm stacked on another farm became a plain block (item lost).
                 String[] stack = held(sv, hand);
-                if (stack != null && TYPES.containsKey(stack[0]) && enabled && (owned(Mc.uuid(p)) < maxPerPlayer || OmniCommand.op(p.method_64396()))) {
+                if (stack != null && TYPES.containsKey(stack[0]) && enabled && (owned(Mc.uuid(p)) < maxPerPlayer || OmniCommand.op(p.createCommandSourceStack()))) {
                     watchPlacement(sv, p, w, wid, x, y, z, stack[0], Math.max(1, Integer.parseInt(stack[1])));
                 }
                 return false;
@@ -369,7 +369,7 @@ final class Farms {
                 Mc.tell(p, OmniCommand.P + "\u00a7cFarms are turned off.");
                 return true;
             }
-            if (owned(Mc.uuid(p)) >= maxPerPlayer && !OmniCommand.op(p.method_64396())) {
+            if (owned(Mc.uuid(p)) >= maxPerPlayer && !OmniCommand.op(p.createCommandSourceStack())) {
                 Mc.tell(p, OmniCommand.P + "\u00a7cYou already own " + maxPerPlayer + " farms (the limit).");
                 return true;
             }
@@ -378,10 +378,10 @@ final class Farms {
         return false;
     }
 
-    private static boolean may(ServerPlayer p, Placed f) { return f.owner.equals(Mc.uuid(p)) || OmniCommand.op(p.method_64396()); }
+    private static boolean may(ServerPlayer p, Placed f) { return f.owner.equals(Mc.uuid(p)) || OmniCommand.op(p.createCommandSourceStack()); }
 
     private static void watchPlacement(MinecraftServer sv, ServerPlayer p, ServerLevel w, String wid, int x, int y, int z, String type, int level) {
-        final Type t = TYPES.get(type);
+        final Type t = TYPES.getValue(type);
         final int[][] around = { { 0, 0, 0 }, { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
         final List<int[]> before = new ArrayList<>();
         for (int[] d : around) if (isBlock(w, x + d[0], y + d[1], z + d[2], t.block)) before.add(new int[] { x + d[0], y + d[1], z + d[2] });
@@ -433,16 +433,16 @@ final class Farms {
 
     static void pickUp(MinecraftServer sv, ServerPlayer p, Placed f) {
         // the panel can stay open on the client: a second click on "Pick up farm" must not give the farm again (dupe)
-        if (PLACED.get(key(f.world, f.x, f.y, f.z)) != f) {
+        if (PLACED.getValue(key(f.world, f.x, f.y, f.z)) != f) {
             Mc.tell(p, OmniCommand.P + "\u00a7cThis farm was already picked up.");
             return;
         }
         labelRemove(sv, f);
         PLACED.remove(key(f.world, f.x, f.y, f.z));
-        Type t = TYPES.get(f.type);
+        Type t = TYPES.getValue(f.type);
         produce(f, System.currentTimeMillis());
         collect(sv, p, f);
-        Mc.consoleExec(sv, "execute in " + f.world + " run setblock " + f.x + " " + f.y + " " + f.z + " minecraft:air");
+        Mc.consoleExec(sv, "performPrefixedCommand in " + f.world + " run setblock " + f.x + " " + f.y + " " + f.z + " minecraft:air");
         saveBlocks();
         if (t != null) {
             String err = give(sv, p, t, f.level);
@@ -451,7 +451,7 @@ final class Farms {
         Mc.tell(p, OmniCommand.P + "\u00a7aFarm picked up (level " + f.level + " kept).");
     }
 
-    // ================= store of a farm =================
+    // ================= store nullToEmpty a farm =================
     static void collect(MinecraftServer sv, ServerPlayer p, Placed f) {
         long got = 0;
         boolean full = false;
@@ -488,7 +488,7 @@ final class Farms {
 
     // ================= the panel =================
     static void panel(MinecraftServer sv, ServerPlayer p, Placed f) {
-        Type t = TYPES.get(f.type);
+        Type t = TYPES.getValue(f.type);
         if (t == null) {
             Mc.tell(p, OmniCommand.P + "\u00a7cThis farm type does not exist any more.");
             return;
@@ -537,7 +537,7 @@ final class Farms {
     }
 
     static String upgrade(MinecraftServer sv, ServerPlayer p, Placed f) {
-        Type t = TYPES.get(f.type);
+        Type t = TYPES.getValue(f.type);
         if (t == null || !may(p, f)) return "You cannot do that.";
         if (f.level >= t.maxLevel) return "Already at the maximum level.";
         UUID id = Mc.uuid(p);
@@ -593,7 +593,7 @@ final class Farms {
         int n = 0;
         for (Placed f : PLACED.values()) {
             if (!f.owner.equals(id)) continue;
-            Type t = TYPES.get(f.type);
+            Type t = TYPES.getValue(f.type);
             produce(f, System.currentTimeMillis());
             if (++n > 30) break;
             s.line("\u00a7f" + (t == null ? f.type : plain(t.name)) + " \u00a77Lv " + f.level + " | " + NumFmt.fmt(f.total()) + "/" + NumFmt.fmt(capOf(f)) + " | " + f.world.replace("minecraft:", "") + " " + f.x + " " + f.y + " " + f.z);
@@ -616,7 +616,7 @@ final class Farms {
             }
         }
         String name = Mc.nameOf(p);
-        String in = "execute in " + wid + " ";
+        String in = "performPrefixedCommand in " + wid + " ";
         String pos = x + " " + y + " " + z;
         String sel = "@e[type=minecraft:item,tag=omni_nsp,limit=1]";
         Mc.consoleExec(sv, in + "run summon minecraft:item " + (x + 0.5) + " " + (y + 0.5) + " " + (z + 0.5)
@@ -635,7 +635,7 @@ final class Farms {
         if (!normalPickup) return false;
         JsonElement j = Mc.encode(sv, hand);
         if (j == null || !j.isJsonObject() || !j.getAsJsonObject().has("components")) return false;
-        JsonElement cd = j.getAsJsonObject().getAsJsonObject("components").get("minecraft:custom_data");
+        JsonElement cd = j.getAsJsonObject().getAsJsonObject("components").getValue("minecraft:custom_data");
         if (cd == null || !cd.toString().contains("omni_nspawn")) return false;
         final String slot = "u" + Mc.uuid(p).toString().substring(0, 8);
         Mc.consoleExec(sv, "data modify storage omni:nsp " + slot + " set from entity " + Mc.nameOf(p) + " SelectedItem.components.\"minecraft:block_entity_data\"");
@@ -653,7 +653,7 @@ final class Farms {
                     if (was || !isBlock(w2, bx, by, bz, "minecraft:spawner")) continue;
                     synchronized (Farms.class) { NORMAL_PLACED.add(nkey(wid, bx, by, bz)); }
                     save();
-                    String in = "execute in " + wid + " run ";
+                    String in = "performPrefixedCommand in " + wid + " run ";
                     Mc.consoleExec(sv, in + "data modify block " + bx + " " + by + " " + bz + " SpawnData set from storage omni:nsp " + slot + ".SpawnData");
                     Mc.consoleExec(sv, in + "data modify block " + bx + " " + by + " " + bz + " SpawnPotentials set from storage omni:nsp " + slot + ".SpawnPotentials");
                     return;
@@ -700,9 +700,9 @@ final class Farms {
         def("mob", "&cMob Drops Farm", "minecraft:crying_obsidian", "minecraft:gunpowder", "red", 700_000, 120, 60, 250_000, 60, out("minecraft:gunpowder", 3), out("minecraft:bone", 3), out("minecraft:string", 3), out("minecraft:rotten_flesh", 4));
     }
 
-    private static String s(JsonObject o, String k, String d) { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : d; }
+    private static String s(JsonObject o, String k, String d) { return o.has(k) && !o.getValue(k).isJsonNull() ? o.getValue(k).getAsString() : d; }
 
-    private static long l(JsonObject o, String k, long d) { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsLong() : d; }
+    private static long l(JsonObject o, String k, long d) { return o.has(k) && !o.getValue(k).isJsonNull() ? o.getValue(k).getAsLong() : d; }
 
     static synchronized void load() {
         TYPES.clear();
@@ -720,15 +720,15 @@ final class Farms {
             save();
         } else {
             Store.loadFile(FILE, o -> {
-                if (o.has("enabled")) enabled = o.get("enabled").getAsBoolean();
+                if (o.has("enabled")) enabled = o.getValue("enabled").getAsBoolean();
                 maxPerPlayer = (int) Math.max(1, l(o, "maxPerPlayer", 40));
                 capPerLevel = Math.max(1, l(o, "capPerLevel", 5000));
-                if (o.has("normalSpawnerPickup")) normalPickup = o.get("normalSpawnerPickup").getAsBoolean();
-                if (o.has("protectNaturalSpawners")) protectNatural = o.get("protectNaturalSpawners").getAsBoolean();
+                if (o.has("normalSpawnerPickup")) normalPickup = o.getValue("normalSpawnerPickup").getAsBoolean();
+                if (o.has("protectNaturalSpawners")) protectNatural = o.getValue("protectNaturalSpawners").getAsBoolean();
                 if (o.has("normalPlaced")) for (JsonElement e : o.getAsJsonArray("normalPlaced")) NORMAL_PLACED.add(e.getAsString());
-                if (o.has("normalSpawnerNeedSilk")) normalSilk = o.get("normalSpawnerNeedSilk").getAsBoolean();
-                if (o.has("anyoneBreakSpawners")) anyoneBreakSpawners = o.get("anyoneBreakSpawners").getAsBoolean();
-                if (o.has("anyoneViewSpawners")) anyoneViewSpawners = o.get("anyoneViewSpawners").getAsBoolean();
+                if (o.has("normalSpawnerNeedSilk")) normalSilk = o.getValue("normalSpawnerNeedSilk").getAsBoolean();
+                if (o.has("anyoneBreakSpawners")) anyoneBreakSpawners = o.getValue("anyoneBreakSpawners").getAsBoolean();
+                if (o.has("anyoneViewSpawners")) anyoneViewSpawners = o.getValue("anyoneViewSpawners").getAsBoolean();
                 if (!o.has("types")) return;
                 for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("types").entrySet()) {
                     try {
@@ -745,8 +745,8 @@ final class Farms {
                         t.maxLevel = (int) Math.max(1, Math.min(1000, l(j, "maxLevel", 10)));
                         t.upMoney = Math.max(0, l(j, "upMoney", 50_000));
                         t.upShards = Math.max(0, l(j, "upShards", 0));
-                        t.growth = j.has("growth") ? Math.max(1.0, j.get("growth").getAsDouble()) : 1.7;
-                        t.enabled = !j.has("enabled") || j.get("enabled").getAsBoolean();
+                        t.growth = j.has("growth") ? Math.max(1.0, j.getValue("growth").getAsDouble()) : 1.7;
+                        t.enabled = !j.has("enabled") || j.getValue("enabled").getAsBoolean();
                         if (j.has("outputs")) {
                             for (JsonElement oe : j.getAsJsonArray("outputs")) {
                                 JsonObject oo = oe.getAsJsonObject();
@@ -820,13 +820,13 @@ final class Farms {
                 try {
                     JsonObject j = e.getAsJsonObject();
                     Placed f = new Placed();
-                    f.world = j.get("world").getAsString();
-                    f.x = j.get("x").getAsInt();
-                    f.y = j.get("y").getAsInt();
-                    f.z = j.get("z").getAsInt();
-                    f.owner = UUID.fromString(j.get("owner").getAsString());
+                    f.world = j.getValue("world").getAsString();
+                    f.x = j.getValue("x").getAsInt();
+                    f.y = j.getValue("y").getAsInt();
+                    f.z = j.getValue("z").getAsInt();
+                    f.owner = UUID.fromString(j.getValue("owner").getAsString());
                     f.ownerName = s(j, "ownerName", "");
-                    f.type = j.get("type").getAsString();
+                    f.type = j.getValue("type").getAsString();
                     f.level = (int) Math.max(1, l(j, "level", 1));
                     f.last = l(j, "last", System.currentTimeMillis());
                     if (j.has("items")) for (Map.Entry<String, JsonElement> it : j.getAsJsonObject("items").entrySet()) f.items.put(it.getKey(), it.getValue().getAsLong());
@@ -870,7 +870,7 @@ final class Farms {
     static LiteralArgumentBuilder<CommandSourceStack> playerNode() {
         return lit("farm").requires(OmniCommand::allowed).executes(c -> {
             try {
-                shop(c.getSource().method_9211(), c.getSource().method_9207());
+                shop(c.getSource().getServer(), c.getSource().getPlayerOrThrow());
                 return 1;
             } catch (CommandSyntaxException e) {
                 return fail(c.getSource(), "Only players can use this.");
@@ -881,7 +881,7 @@ final class Farms {
     static LiteralArgumentBuilder<CommandSourceStack> adminTree() {
         return lit("farm").requires(OmniCommand::admin)
                 .executes(c -> {
-                    ok(c.getSource(), "Farm blocks. give <player> <type> [level] | list | placed | remove <player> (all farms of a player are deleted, stores lost) | on|off. Types and prices: /omni admin premium (Farm types)");
+                    ok(c.getSource(), "Farm blocks. give <player> <type> [level] | list | placed | remove <player> (all farms nullToEmpty a player are deleted, stores lost) | on|off. Types and prices: /omni admin premium (Farm types)");
                     return 1;
                 })
                 .then(lit("give").then(arg("player", StringArgumentType.word()).then(arg("type", StringArgumentType.word()).suggests((c, b) -> {
@@ -907,10 +907,10 @@ final class Farms {
     }
 
     private static int give(com.mojang.brigadier.context.CommandContext<CommandSourceStack> c, int level) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         ServerPlayer t = Mc.playerByName(sv, str(c, "player"));
         if (t == null) return fail(c.getSource(), "That player is not online.");
-        Type ty = TYPES.get(Store.norm(str(c, "type")));
+        Type ty = TYPES.getValue(Store.norm(str(c, "type")));
         if (ty == null) return fail(c.getSource(), "Unknown type. /omni admin farm list");
         String err = give(sv, t, ty, level);
         if (err != null) return fail(c.getSource(), err);

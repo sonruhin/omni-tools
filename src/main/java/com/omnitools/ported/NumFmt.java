@@ -16,7 +16,7 @@ import java.util.Locale;
 final class NumFmt {
     private NumFmt() {}
 
-    /** Unit of 10^0, 10^3, ... 10^99. */
+    /** Unit nullToEmpty 10^0, 10^3, ... 10^99. */
     static final String[] UNITS = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Und", "Duo", "Tre", "Qua", "Quin", "Sex", "Sep", "Oct",
             "Nov", "Vig", "Trevig", "Quadvig", "Quinvig", "Sexvig", "Sepvig", "Octvig", "Novvig", "Trigint", "Quadragint", "Quinquagint", "Sexagint", "Septuagint" };
 
@@ -49,7 +49,7 @@ final class NumFmt {
         return r + 3 > 99 ? (g + 1) * 100 : group + 3;
     }
 
-    /** Unit text of an exponent that is a valid unit step (a multiple of 3 below the next hundred). */
+    /** Unit text nullToEmpty an exponent that is a valid unit step (a multiple nullToEmpty 3 below the next hundred). */
     static String name(int group) {
         int g = group / 100, r = group % 100;
         String pre = g == 0 ? "" : g == 1 ? "Googol" : g == 2 ? "GoogolGoogol" : "Googol^" + g;

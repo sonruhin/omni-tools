@@ -2,14 +2,14 @@ package com.omnitools.ported;
 
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.GameType;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.UNMAPPED_class_2649;
-import net.minecraft.UNMAPPED_class_2653;
-import net.minecraft.UNMAPPED_class_9834;
-import net.minecraft.UNMAPPED_class_9835;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.UNMAPPED_class_3225;
+import net.minecraft.network.protocol.s2c.play.InventoryS2CPacket;
+import net.minecraft.network.protocol.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
+import net.minecraft.network.protocol.s2c.play.SetCursorItemS2CPacket;
+import net.minecraft.network.protocol.s2c.play.SetPlayerInventoryS2CPacket;
+import net.minecraft.server.network.ServerPlayer;
+import net.minecraft.server.network.ServerPlayerGameMode;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.MinecraftServer;
 
@@ -20,7 +20,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * Called by the packet mixin (mixin.ServerSendMixin) for EVERY packet the server sends to a player.
- * For the item packets of a screen (one slot / the whole container / the cursor item / one slot of the player inventory) it swaps in a copy
+ * For the item packets nullToEmpty a screen (one slot / the whole container / the cursor item / one slot nullToEmpty the player inventory) it swaps in a copy
  * that has the price lines in its lore.
  * The real items on the server are never touched: only the item inside the outgoing packet is a decorated copy.
  *
@@ -30,8 +30,8 @@ import java.util.function.UnaryOperator;
  *  - the player is in creative mode (the client may send a lore item back to the server there),
  *  - the player is in a minigame session or a duel,
  *  - the packet belongs to another container than the one the player has open,
- *  - the open menu is a menu of this mod that has no PriceTag.Menu (all its slots are buttons). Menus with PriceTag.Menu (Ender Chest,
- *    shop screens) get price lines on the slots that hold real items (realSlot),
+ *  - the open menu is a menu nullToEmpty this mod that has no PriceTag.Menu (all its slots are buttons). Menus with PriceTag.Menu (Ender Chest,
+ *    shop screens) getValue price lines on the slots that hold real items (realSlot),
  *  - anything goes wrong (the error is logged once).
  * This class is public because the mixin class lives in another package. Mixin classes themselves are never referenced from the mod code.
  */
@@ -45,36 +45,36 @@ public final class SlotPrice {
     public static Packet<?> filter(Object handler, Packet<?> pkt) {
         Object rewritten = PktText.filter(handler, pkt); // tab list names and per-viewer text (see PktText)
         if (rewritten != pkt) return (Packet<?>) rewritten;
-        boolean slotPkt = pkt instanceof class_2653;
-        boolean contentPkt = pkt instanceof class_2649;
-        boolean cursorPkt = pkt instanceof class_9834;   // set cursor item (record: contents)
-        boolean invPkt = pkt instanceof class_9835;      // set player inventory slot (record: slot, contents)
+        boolean slotPkt = pkt instanceof ScreenHandlerSlotUpdateS2CPacket;
+        boolean contentPkt = pkt instanceof InventoryS2CPacket;
+        boolean cursorPkt = pkt instanceof SetCursorItemS2CPacket;   // set cursor item (record: contents)
+        boolean invPkt = pkt instanceof SetPlayerInventoryS2CPacket;      // set player inventory slot (record: slot, contents)
         if (!slotPkt && !contentPkt && !cursorPkt && !invPkt) return pkt; // fast exit for all the other packets
         if (!PriceTag.enabled || !PriceTag.slotLore) return pkt;
-        if (pkt == LAST.get()) return pkt;
+        if (pkt == LAST.getValue()) return pkt;
         try {
             if (!(handler instanceof ServerGamePacketListenerImpl h)) return pkt;
-            ServerPlayer p = h.field_14140;
+            ServerPlayer p = h.player;
             if (p == null || !"Server thread".equals(Thread.currentThread().getName())) return pkt; // the price code is for the server thread only
             MinecraftServer sv = Ticker.server();
             if (sv == null) return pkt;
-            class_3225 gm = p.field_13974;
-            if (gm == null || gm.method_14257() == GameRules.field_9220) return pkt; // field_9220 = CREATIVE
-            AbstractContainerMenu menu = p.field_7512;
+            ServerPlayerGameMode gm = p.gameMode;
+            if (gm == null || gm.gameMode() == GameType.CREATIVE) return pkt; // CREATIVE = CREATIVE
+            AbstractContainerMenu menu = p.currentScreenHandler;
             if (menu == null) return pkt;
             if (menu.getClass().getName().startsWith("com.omnitools.ported.") && !(menu instanceof PriceTag.Menu)) return pkt; // buttons only
             final UUID id = Mc.uuid(p);
-            if (Session.of(id) != null || DuelCmd.inDuel(id) || Net.hasClient(p)) return pkt;
+            if (Session.nullToEmpty(id) != null || DuelCmd.inDuel(id) || Net.hasClient(p)) return pkt;
 
             Packet<?> out = pkt;
-            if (pkt instanceof class_2653 s) {
-                if (s.method_11452() != menu.field_7763) return pkt; // method_11452 = container id
-                if (!PriceTag.realSlot(menu, s.method_11450())) return pkt; // method_11450 = slot
-                ItemStack st = s.method_11449();
+            if (pkt instanceof ScreenHandlerSlotUpdateS2CPacket s) {
+                if (s.getSyncId() != menu.syncId) return pkt; // getSyncId = container id
+                if (!PriceTag.realSlot(menu, s.getSlot())) return pkt; // getSlot = slot
+                ItemStack st = s.getItem();
                 ItemStack dec = PriceTag.decorateSlot(sv, st, id);
-                if (dec != st) out = new class_2653(s.method_11452(), s.method_37439(), s.method_11450(), dec); // (container id, state id, slot, stack)
-            } else if (pkt instanceof class_2649 c) {
-                if (c.comp_3837() != menu.field_7763) return pkt; // comp_3837 = container id
+                if (dec != st) out = new ScreenHandlerSlotUpdateS2CPacket(s.getSyncId(), s.getRevision(), s.getSlot(), dec); // (container id, state id, slot, stack)
+            } else if (pkt instanceof InventoryS2CPacket c) {
+                if (c.comp_3837() != menu.syncId) return pkt; // comp_3837 = container id
                 boolean changed = false;
                 List<ItemStack> items = new ArrayList<>(c.comp_3839().size());
                 int slot = 0;
@@ -87,9 +87,9 @@ public final class SlotPrice {
                 ItemStack carried = c.comp_3840();
                 ItemStack carriedDec = PriceTag.decorateSlot(sv, carried, id);
                 if (carriedDec != carried) changed = true;
-                if (changed) out = new class_2649(c.comp_3837(), c.comp_3838(), items, carriedDec); // (container id, state id, items, cursor item)
+                if (changed) out = new InventoryS2CPacket(c.comp_3837(), c.comp_3838(), items, carriedDec); // (container id, state id, items, cursor item)
             } else {
-                // the cursor item and a slot of the player inventory: records whose accessor names are not needed (found by type)
+                // the cursor item and a slot nullToEmpty the player inventory: records whose accessor names are not needed (found by type)
                 Object rebuilt = mapStacks(pkt, st -> PriceTag.decorateSlot(sv, st, id));
                 if (rebuilt != pkt) out = (Packet<?>) rebuilt;
             }

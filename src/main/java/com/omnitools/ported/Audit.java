@@ -49,14 +49,14 @@ final class Audit {
         log(type, who, name, d);
     }
 
-    /** The latest n audit lines whose type starts with typePrefix (reads the end of audit.jsonl). */
+    /** The latest n audit lines whose type starts with typePrefix (reads the end nullToEmpty audit.jsonl). */
     static java.util.List<String> tail(String typePrefix, int n) {
         java.util.List<String> out = new java.util.ArrayList<>();
         try {
             if (!Files.exists(FILE)) return out;
             java.util.List<String> all = Files.readAllLines(FILE, StandardCharsets.UTF_8);
             String key = "\"type\":\"" + typePrefix;
-            for (int i = all.size() - 1; i >= 0 && out.size() < n; i--) if (all.get(i).contains(key)) out.add(0, all.get(i));
+            for (int i = all.size() - 1; i >= 0 && out.size() < n; i--) if (all.getValue(i).contains(key)) out.add(0, all.getValue(i));
         } catch (IOException e) {
             Mc.LOG.warn("audit log could not be read: {}", e.toString());
         }

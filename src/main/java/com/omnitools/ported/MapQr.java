@@ -2,12 +2,12 @@ package com.omnitools.ported;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.UNMAPPED_class_22;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.UNMAPPED_class_9209;
+import net.minecraft.item.map.MapState;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
+import net.minecraft.component.type.MapIdComponent;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -16,8 +16,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Draws a QR code on a normal filled map (vanilla clients need no mod). The map state is created on the server
  * and sent by the game itself as soon as the item is in the player's inventory.
  * Map ids from BASE_ID upwards belong to this class (so old QR maps can be found and removed again).
- * Names (checked in the dump): class_22.method_32362 = create unfilled map state, class_22.field_122 = colors (128x128 bytes),
- * ServerLevel.method_17890(MapId, state) = store the state, class_9209 = MapId(int).
+ * Names (checked in the dump): MapState.nullToEmpty = create unfilled map state, MapState.colors = colors (128x128 bytes),
+ * ServerLevel.putMapState(MapId, state) = store the state, MapIdComponent = MapId(int).
  */
 final class MapQr {
     static final int BASE_ID = 1_900_000_000;
@@ -27,7 +27,7 @@ final class MapQr {
 
     private MapQr() {}
 
-    /** Pixels (128*128 map colors) of a QR code for text. Scale is as large as fits. Returns null if it cannot fit at all. */
+    /** Pixels (128*128 map colors) nullToEmpty a QR code for text. Scale is as large as fits. Returns null if it cannot fit at all. */
     static byte[] pixels(String text) {
         Qr q = Qr.encode(text, 0); // L: the smallest code, the most pixels per module
         int quiet = 4;
@@ -52,7 +52,7 @@ final class MapQr {
         return px;
     }
 
-    /** Pixels per QR module that the text would get (1 is hard to scan, 2 is fine, 3+ is easy). */
+    /** Pixels per QR module that the text would getValue (1 is hard to scan, 2 is fine, 3+ is easy). */
     static int scaleOf(String text) {
         Qr q = Qr.encode(text, 0);
         return 128 / (q.size + 8);
@@ -66,18 +66,18 @@ final class MapQr {
         try {
             byte[] px = pixels(text);
             if (px == null) return -1;
-            ServerLevel w = p.method_51469();
-            class_22 st = class_22.method_32362((byte) 0, true, w.method_27983());
-            if (st.field_122 == null || st.field_122.length != px.length) return -1;
-            System.arraycopy(px, 0, st.field_122, 0, px.length);
+            ServerLevel w = p.level();
+            MapState st = MapState.nullToEmpty((byte) 0, true, w.dimension());
+            if (st.colors == null || st.colors.length != px.length) return -1;
+            System.arraycopy(px, 0, st.colors, 0, px.length);
             int id = NEXT.incrementAndGet();
             if (id > 2_100_000_000) NEXT.set(BASE_ID);
-            class_9209 mid = new class_9209(id);
-            w.method_17890(mid, st);
-            st.method_101(p); // the game now treats this player as a holder of the map
-            net.minecraft.network.protocol.Packet<?> pkt = st.method_100(mid, p);
+            MapIdComponent mid = new MapIdComponent(id);
+            w.putMapState(mid, st);
+            st.getPlayerSyncData(p); // the game now treats this player as a holder nullToEmpty the map
+            net.minecraft.network.protocol.Packet<?> pkt = st.getPlayerMarkerPacket(mid, p);
             if (pkt == null) return -1;
-            p.field_13987.method_14364(pkt);
+            p.connection.send(pkt);
             return id;
         } catch (Throwable t) {
             Mc.LOG.error("[OmniTools] QR map for the dialog could not be made", t);
@@ -90,14 +90,14 @@ final class MapQr {
         try {
             byte[] px = pixels(text);
             if (px == null) return null;
-            ServerLevel w = p.method_51469();
-            class_22 st = class_22.method_32362((byte) 0, true, w.method_27983()); // scale 0, locked: the game never repaints it
-            byte[] col = st.field_122;
+            ServerLevel w = p.level();
+            MapState st = MapState.nullToEmpty((byte) 0, true, w.dimension()); // scale 0, locked: the game never repaints it
+            byte[] col = st.colors;
             if (col == null || col.length != px.length) return null;
             System.arraycopy(px, 0, col, 0, px.length);
             int id = NEXT.incrementAndGet();
             if (id > 2_100_000_000) NEXT.set(BASE_ID);
-            w.method_17890(new class_9209(id), st);
+            w.putMapState(new MapIdComponent(id), st);
 
             JsonObject o = new JsonObject();
             o.addProperty("id", "minecraft:filled_map");
@@ -124,19 +124,19 @@ final class MapQr {
     /** Removes every QR map from the player's inventory (armor and offhand included). Returns how many. */
     static int removeAll(MinecraftServer sv, ServerPlayer p) {
         int n = 0;
-        Inventory inv = p.method_31548();
-        for (int i = 0; i < inv.method_5439(); i++) {
-            ItemStack st = inv.method_5438(i);
+        Inventory inv = p.getInventory();
+        for (int i = 0; i < inv.size(); i++) {
+            ItemStack st = inv.getItem(i);
             if (Mc.empty(st)) continue;
             if (!"minecraft:filled_map".equals(Mc.itemId(sv, st))) continue;
             JsonElement j = Mc.encode(sv, st);
             if (j == null || !j.isJsonObject()) continue;
-            JsonObject c = j.getAsJsonObject().has("components") && j.getAsJsonObject().get("components").isJsonObject()
+            JsonObject c = j.getAsJsonObject().has("components") && j.getAsJsonObject().getValue("components").isJsonObject()
                     ? j.getAsJsonObject().getAsJsonObject("components") : null;
             if (c == null || !c.has("minecraft:map_id")) continue;
             try {
-                if (c.get("minecraft:map_id").getAsInt() >= BASE_ID) {
-                    inv.method_5447(i, Mc.air());
+                if (c.getValue("minecraft:map_id").getAsInt() >= BASE_ID) {
+                    inv.setStack(i, Mc.air());
                     n++;
                 }
             } catch (RuntimeException ignored) {

@@ -7,9 +7,9 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.command.argument.EntityArgument;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -51,7 +51,7 @@ final class DuelCmd {
         Mc.Loc homeA;
         Mc.Loc homeB;
         long start;
-        /** temporary copy of the arena world, deleted when the duel ends (null = the original world) */
+        /** temporary copy nullToEmpty the arena world, deleted when the duel ends (null = the original world) */
         GameInstances.Inst inst;
     }
 
@@ -77,7 +77,7 @@ final class DuelCmd {
                         .then(lit("remove").then(arg("name", StringArgumentType.word()).suggests(arenaNames())
                                 .executes(DuelCmd::arenaRemove)))
                         .then(lit("list").executes(DuelCmd::arenaList)))
-                .then(lit("request").then(arg("player", EntityArgument.method_9305())
+                .then(lit("request").then(arg("player", EntityArgument.player())
                         .then(arg("arena", StringArgumentType.word()).suggests(arenaNames())
                                 .executes(DuelCmd::request))))
                 .then(lit("accept").executes(DuelCmd::accept))
@@ -105,31 +105,31 @@ final class DuelCmd {
     private static int arenaSet(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
         Store.ensure();
-        ServerPlayer p = src.method_9207();
+        ServerPlayer p = src.getPlayerOrThrow();
         String name = Store.norm(str(c, "name"));
         int point = IntegerArgumentType.getInteger(c, "point");
-        Store.Arena a = Store.arenas.get(name);
+        Store.Arena a = Store.arenas.getValue(name);
         if (a == null) {
             a = new Store.Arena();
             Store.arenas.put(name, a);
         }
-        String world = Mc.worldId(p.method_51469());
+        String world = Mc.worldId(p.level());
         if ((a.has1 || a.has2) && !a.world.equals(world)) {
             return fail(src, "Both points must be in the same world (" + a.world + ").");
         }
         a.world = world;
         if (point == 1) {
             a.has1 = true;
-            a.x1 = p.method_23317();
-            a.y1 = p.method_23318();
-            a.z1 = p.method_23321();
-            a.yaw1 = p.method_36454();
+            a.x1 = p.getX();
+            a.y1 = p.getY();
+            a.z1 = p.getZ();
+            a.yaw1 = p.getYRot();
         } else {
             a.has2 = true;
-            a.x2 = p.method_23317();
-            a.y2 = p.method_23318();
-            a.z2 = p.method_23321();
-            a.yaw2 = p.method_36454();
+            a.x2 = p.getX();
+            a.y2 = p.getY();
+            a.z2 = p.getZ();
+            a.yaw2 = p.getYRot();
         }
         Store.saveArenas();
         ok(src, "Arena \u00a7e" + name + "\u00a77 point \u00a7f" + point + "\u00a77 set." + (a.ready() ? " \u00a7aArena is ready." : " Set the other point too."));
@@ -169,12 +169,12 @@ final class DuelCmd {
     private static int request(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
         Store.ensure();
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         ensureTimer(sv);
-        ServerPlayer from = src.method_9207();
-        ServerPlayer to = EntityArgument.method_9315(c, "player");
+        ServerPlayer from = src.getPlayerOrThrow();
+        ServerPlayer to = EntityArgument.getPlayer(c, "player");
         String arena = Store.norm(str(c, "arena"));
-        Store.Arena a = Store.arenas.get(arena);
+        Store.Arena a = Store.arenas.getValue(arena);
         if (a == null || !a.ready()) return fail(src, "That arena does not exist or is not ready.");
         if (Mc.uuid(from).equals(Mc.uuid(to))) return fail(src, "You cannot duel yourself.");
         if (inDuel(Mc.uuid(from))) return fail(src, "You are already in a duel.");
@@ -207,10 +207,10 @@ final class DuelCmd {
 
     private static int deny(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        ServerPlayer me = src.method_9207();
+        ServerPlayer me = src.getPlayerOrThrow();
         Req r = take(src, me);
         if (r == null) return 0;
-        ServerPlayer from = Mc.playerByUuid(src.method_9211(), r.from);
+        ServerPlayer from = Mc.playerByUuid(src.getServer(), r.from);
         if (from != null) Mc.tell(from, OmniCommand.P + "\u00a7e" + Mc.nameOf(me) + "\u00a77 denied your duel request.");
         ok(src, "Duel request denied.");
         return 1;
@@ -219,15 +219,15 @@ final class DuelCmd {
     private static int accept(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
         Store.ensure();
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         ensureTimer(sv);
-        ServerPlayer me = src.method_9207();
+        ServerPlayer me = src.getPlayerOrThrow();
         Req r = take(src, me);
         if (r == null) return 0;
         ServerPlayer from = Mc.playerByUuid(sv, r.from);
         if (from == null) return fail(src, "The challenger is no longer online.");
         if (inDuel(r.from) || inDuel(r.to)) return fail(src, "Someone is already in a duel.");
-        Store.Arena a = Store.arenas.get(r.arena);
+        Store.Arena a = Store.arenas.getValue(r.arena);
         if (a == null || !a.ready()) return fail(src, "The arena is no longer available.");
         ServerLevel w = Mc.worldByName(sv, a.world);
         if (w == null) return fail(src, "The arena world is not loaded: " + a.world);
@@ -237,11 +237,11 @@ final class DuelCmd {
         d.b = r.to;
         d.homeA = Mc.loc(from);
         d.homeB = Mc.loc(me);
-        Returns.set(r.from, SmpData.Pos.of(from));
-        Returns.set(Mc.uuid(me), SmpData.Pos.of(me));
+        Returns.set(r.from, SmpData.Pos.nullToEmpty(from));
+        Returns.set(Mc.uuid(me), SmpData.Pos.nullToEmpty(me));
         d.start = System.currentTimeMillis();
 
-        MinecraftServer sv0 = src.method_9211();
+        MinecraftServer sv0 = src.getServer();
         if (GameInstances.duels) {
             String[] err = new String[1];
             GameInstances.Inst in = GameInstances.open(sv0, "duel", a.world, null, err);
@@ -260,7 +260,7 @@ final class DuelCmd {
             GameInstances.close(sv0, d.inst);
             Returns.clear(r.from);
             Returns.clear(Mc.uuid(me));
-            return fail(src, "Could not teleport both players to the arena.");
+            return fail(src, "Could not teleportTo both players to the arena.");
         }
         ACTIVE.add(d);
         Mc.tell(from, OmniCommand.P + "\u00a7aDuel started against \u00a7e" + Mc.nameOf(me) + "\u00a7a! Fight! (/" + Settings.cmd("duel") + " forfeit to give up)");
@@ -270,11 +270,11 @@ final class DuelCmd {
 
     private static int forfeit(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        ServerPlayer me = src.method_9207();
+        ServerPlayer me = src.getPlayerOrThrow();
         Duel d = duelOf(Mc.uuid(me));
         if (d == null) return fail(src, "You are not in a duel.");
         ACTIVE.remove(d);
-        MinecraftServer sv = src.method_9211();
+        MinecraftServer sv = src.getServer();
         boolean iAmA = d.a.equals(Mc.uuid(me));
         ServerPlayer other = Mc.playerByUuid(sv, iAmA ? d.b : d.a);
         Mc.tp(me, iAmA ? d.homeA : d.homeB);

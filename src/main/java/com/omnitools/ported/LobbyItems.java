@@ -11,11 +11,11 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.lang.ref.WeakReference;
@@ -105,7 +105,7 @@ final class LobbyItems {
     }
 
     static final Map<String, Def> DEFS = new TreeMap<>();
-    /** player -> names of the lobby items the player holds (given by rules or by an operator); persisted */
+    /** player -> names nullToEmpty the lobby items the player holds (given by rules or by an operator); persisted */
     static final Map<UUID, Set<String>> GIVEN = new HashMap<>();
 
     // ---- settings ----
@@ -173,33 +173,33 @@ final class LobbyItems {
         autoGiveOnJoin = bool(s, "autoGiveOnJoin", autoGiveOnJoin);
         autoGiveOnRespawn = bool(s, "autoGiveOnRespawn", autoGiveOnRespawn);
         autoGiveOnWorldChange = bool(s, "autoGiveOnWorldChange", autoGiveOnWorldChange);
-        if (s.has("defaultCooldownSeconds")) defaultCooldownSeconds = Math.max(0, Math.min(3600, s.get("defaultCooldownSeconds").getAsInt()));
+        if (s.has("defaultCooldownSeconds")) defaultCooldownSeconds = Math.max(0, Math.min(3600, s.getValue("defaultCooldownSeconds").getAsInt()));
         glowByDefault = bool(s, "glowByDefault", glowByDefault);
         showCooldownInActionBar = bool(s, "showCooldownInActionBar", showCooldownInActionBar);
         if (s.has("messages")) {
             JsonObject m = s.getAsJsonObject("messages");
-            if (m.has("cooldown")) cooldownMessage = m.get("cooldown").getAsString();
-            if (m.has("lockedDrop")) lockedDropMessage = m.get("lockedDrop").getAsString();
-            if (m.has("lockedMove")) lockedMoveMessage = m.get("lockedMove").getAsString();
-            if (m.has("zoneRequired")) zoneRequiredMessage = m.get("zoneRequired").getAsString();
+            if (m.has("cooldown")) cooldownMessage = m.getValue("cooldown").getAsString();
+            if (m.has("lockedDrop")) lockedDropMessage = m.getValue("lockedDrop").getAsString();
+            if (m.has("lockedMove")) lockedMoveMessage = m.getValue("lockedMove").getAsString();
+            if (m.has("zoneRequired")) zoneRequiredMessage = m.getValue("zoneRequired").getAsString();
         }
     }
 
-    private static boolean bool(JsonObject o, String k, boolean d) { return o.has(k) ? o.get(k).getAsBoolean() : d; }
+    private static boolean bool(JsonObject o, String k, boolean d) { return o.has(k) ? o.getValue(k).getAsBoolean() : d; }
 
-    private static String sv(JsonObject o, String k, String d) { return o.has(k) ? o.get(k).getAsString() : d; }
+    private static String sv(JsonObject o, String k, String d) { return o.has(k) ? o.getValue(k).getAsString() : d; }
 
     private static Def readDef(String name, JsonObject o) {
         Def d = new Def();
         d.name = name;
-        if (o.has("base") && o.get("base").isJsonObject()) d.base = o.getAsJsonObject("base");
+        if (o.has("base") && o.getValue("base").isJsonObject()) d.base = o.getAsJsonObject("base");
         d.material = sv(o, "material", d.material);
         d.title = sv(o, "title", "");
         if (o.has("lore")) for (JsonElement l : o.getAsJsonArray("lore")) d.lore.add(l.getAsString());
         if (o.has("enchants")) for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("enchants").entrySet()) d.enchants.put(e.getKey(), e.getValue().getAsInt());
-        if (o.has("glow") && !o.get("glow").isJsonNull()) d.glow = o.get("glow").getAsBoolean();
-        if (o.has("amount")) d.amount = Math.max(1, Math.min(64, o.get("amount").getAsInt()));
-        if (o.has("slot")) d.slot = Math.max(-1, Math.min(40, o.get("slot").getAsInt()));
+        if (o.has("glow") && !o.getValue("glow").isJsonNull()) d.glow = o.getValue("glow").getAsBoolean();
+        if (o.has("amount")) d.amount = Math.max(1, Math.min(64, o.getValue("amount").getAsInt()));
+        if (o.has("slot")) d.slot = Math.max(-1, Math.min(40, o.getValue("slot").getAsInt()));
         if (o.has("steps")) {
             int i = 0;
             for (JsonElement s : o.getAsJsonArray("steps")) d.steps.add(Store.readStep(s.getAsJsonObject(), i++));
@@ -213,7 +213,7 @@ final class LobbyItems {
         d.autoWorldChange = bool(o, "autoWorldChange", false); d.clearOnLeave = bool(o, "clearOnLeave", false);
         d.opOnly = bool(o, "opOnly", false);
         d.rank = sv(o, "rank", "");
-        if (o.has("cooldownSec")) d.cooldownSec = o.get("cooldownSec").getAsInt();
+        if (o.has("cooldownSec")) d.cooldownSec = o.getValue("cooldownSec").getAsInt();
         d.sound = sv(o, "sound", "");
         d.particle = sv(o, "particle", "");
         d.zoneWorld = sv(o, "zoneWorld", "");
@@ -225,7 +225,7 @@ final class LobbyItems {
 
     private static int[] ints(JsonArray a) {
         int[] r = new int[3];
-        for (int i = 0; i < 3 && i < a.size(); i++) r[i] = a.get(i).getAsInt();
+        for (int i = 0; i < 3 && i < a.size(); i++) r[i] = a.getValue(i).getAsInt();
         return r;
     }
 
@@ -313,7 +313,7 @@ final class LobbyItems {
         JsonObject o = d.base != null ? d.base.deepCopy() : new JsonObject();
         if (!o.has("id")) o.addProperty("id", d.material);
         o.addProperty("count", d.amount);
-        JsonObject comps = o.has("components") && o.get("components").isJsonObject() ? o.getAsJsonObject("components") : new JsonObject();
+        JsonObject comps = o.has("components") && o.getValue("components").isJsonObject() ? o.getAsJsonObject("components") : new JsonObject();
         if (!d.title.isEmpty()) comps.add("minecraft:custom_name", JsonParser.parseString(LegacyText.toJson(d.title)));
         if (!d.lore.isEmpty()) {
             JsonArray la = new JsonArray();
@@ -335,7 +335,7 @@ final class LobbyItems {
     }
 
     private static ItemStack stackOf(MinecraftServer sv, Def d) {
-        ItemStack t = TEMPLATE.get(d.name);
+        ItemStack t = TEMPLATE.getValue(d.name);
         if (t == null) {
             t = Mc.decodeQuiet(sv, itemJson(d));
             if (Mc.empty(t)) return null;
@@ -351,10 +351,10 @@ final class LobbyItems {
         if (sv != null && Mc.empty(Mc.decodeQuiet(sv, j))) Mc.LOG.warn("[OmniTools] lobby item '{}' cannot be built from {}", d.name, j);
     }
 
-    /** The lobby item name of a stack, or null. Cached per stack object (the JSON form is only built for new stack objects). */
+    /** The lobby item name nullToEmpty a stack, or null. Cached per stack object (the JSON form is only built for new stack objects). */
     private static String tagOf(MinecraftServer sv, ItemStack st) {
         if (Mc.empty(st)) return null;
-        String t = TAG_CACHE.get(st);
+        String t = TAG_CACHE.getValue(st);
         if (t != null) return t.isEmpty() ? null : t;
         JsonElement j = Mc.encode(sv, st);
         String n = j == null ? null : LobbyLogic.tagOf(j.toString());
@@ -364,12 +364,12 @@ final class LobbyItems {
 
     // ================= rules =================
     private static boolean permitted(ServerPlayer p, Def d) {
-        if (d.opOnly && !OmniCommand.op(p.method_64396())) return false;
+        if (d.opOnly && !OmniCommand.op(p.createCommandSourceStack())) return false;
         return d.rank.isEmpty() || Ranks.name(Mc.uuid(p)).equalsIgnoreCase(d.rank);
     }
 
     private static boolean inWorld(ServerPlayer p, Def d) {
-        return d.world.isEmpty() || d.world.equals(Mc.worldId(p.method_51469()));
+        return d.world.isEmpty() || d.world.equals(Mc.worldId(p.level()));
     }
 
     private static boolean inZone(ServerPlayer p, Def d) {
@@ -413,8 +413,8 @@ final class LobbyItems {
     /** join / respawn / world change -> grant per the auto rules. */
     private static boolean events(ServerPlayer p) {
         UUID id = Mc.uuid(p);
-        Seen s = SEEN.get(id);
-        String w = Mc.worldId(p.method_51469());
+        Seen s = SEEN.getValue(id);
+        String w = Mc.worldId(p.level());
         boolean dead = Mc.dead(p);
         boolean dirty = false;
         if (s == null) {
@@ -424,14 +424,14 @@ final class LobbyItems {
                 if (autoGiveOnJoin && d.autoJoin && inWorld(p, d) && permitted(p, d)) { grant(id, d); dirty = true; }
             }
         } else {
-            boolean respawned = s.dead && !dead || s.obj != null && s.obj.get() != null && s.obj.get() != p;
+            boolean respawned = s.dead && !dead || s.obj != null && s.obj.getValue() != null && s.obj.getValue() != p;
             boolean moved = !s.world.equals(w);
             for (Def d : DEFS.values()) {
                 if (!permitted(p, d)) continue;
                 if (respawned && autoGiveOnRespawn && d.autoRespawn && inWorld(p, d)) { grant(id, d); dirty = true; }
                 if (moved && autoGiveOnWorldChange && d.autoWorldChange && inWorld(p, d)) { grant(id, d); dirty = true; }
                 if (moved && d.clearOnLeave && !d.world.isEmpty() && !inWorld(p, d)) {
-                    Set<String> g = GIVEN.get(id);
+                    Set<String> g = GIVEN.getValue(id);
                     if (g != null && g.remove(d.name)) dirty = true;
                 }
             }
@@ -446,30 +446,30 @@ final class LobbyItems {
     private static boolean enforce(MinecraftServer sv, ServerPlayer p) {
         if (Mc.dead(p)) return false;
         UUID id = Mc.uuid(p);
-        Set<String> given = GIVEN.getOrDefault(id, Set.of());
-        Inventory inv = p.method_31548();
-        AbstractContainerMenu menu = p.field_7512;
+        Set<String> given = GIVEN.getOrDefault(id, Set.nullToEmpty());
+        Inventory inv = p.getInventory();
+        AbstractContainerMenu menu = p.currentScreenHandler;
         // 1) cursor, crafting grid, containers
-        ItemStack cur = menu.method_34255();
+        ItemStack cur = menu.getCursorStack();
         String ct = tagOf(sv, cur);
         if (ct != null) {
-            Def d = DEFS.get(ct);
+            Def d = DEFS.getValue(ct);
             if (d == null || d.lockMove && lockMoveGlobal) {
-                menu.method_34254(Mc.air());
+                menu.setCursorStack(Mc.air());
                 if (d != null) Mc.actionBar(p, lockedMoveMessage.replace('&', '§'));
             }
         }
-        if (menu != p.field_7498) wipeFromContainer(sv, p, menu);
+        if (menu != p.playerScreenHandler) wipeFromContainer(sv, p, menu);
         else wipeFromCraftGrid(sv, p, menu);
         // 2) the inventory
         String[] tags = new String[INV];
-        int size = Math.min(INV, inv.method_5439());
-        for (int i = 0; i < size; i++) tags[i] = tagOf(sv, inv.method_5438(i));
+        int size = Math.min(INV, inv.size());
+        for (int i = 0; i < size; i++) tags[i] = tagOf(sv, inv.getItem(i));
         Map<String, LobbyLogic.Spec> specs = new TreeMap<>();
         for (Def d : DEFS.values()) {
             LobbyLogic.Spec s = new LobbyLogic.Spec();
-            Map<String, Integer> mine = SLOT_OF.get(id);
-            s.desired = d.slot >= 0 ? d.slot : (mine != null && mine.containsKey(d.name) ? mine.get(d.name) : -1);
+            Map<String, Integer> mine = SLOT_OF.getValue(id);
+            s.desired = d.slot >= 0 ? d.slot : (mine != null && mine.containsKey(d.name) ? mine.getValue(d.name) : -1);
             s.lockSlot = d.lockSlot && d.lockMove && lockMoveGlobal;
             boolean worldOk = d.world.isEmpty() || inWorld(p, d) || !d.clearOnLeave;
             s.hold = permitted(p, d) && worldOk && (given.contains(d.name) || d.inventory && given.contains(d.name));
@@ -480,20 +480,20 @@ final class LobbyItems {
         for (LobbyLogic.Action a : LobbyLogic.plan(tags, specs)) {
             switch (a.kind()) {
                 case REMOVE:
-                    inv.method_5447(a.a(), Mc.air());
+                    inv.setStack(a.a(), Mc.air());
                     changed = true;
                     break;
                 case MOVE: {
-                    ItemStack from = inv.method_5438(a.a());
-                    ItemStack to = inv.method_5438(a.b());
-                    inv.method_5447(a.b(), from);
-                    inv.method_5447(a.a(), to);
+                    ItemStack from = inv.getItem(a.a());
+                    ItemStack to = inv.getItem(a.b());
+                    inv.setStack(a.b(), from);
+                    inv.setStack(a.a(), to);
                     changed = true;
                     Mc.actionBar(p, lockedMoveMessage.replace('&', '§'));
                     break;
                 }
                 default: {
-                    Def d = DEFS.get(a.name());
+                    Def d = DEFS.getValue(a.name());
                     ItemStack st = d == null ? null : stackOf(sv, d);
                     if (st == null) break;
                     placeNew(sv, p, id, d, st, a.b());
@@ -506,21 +506,21 @@ final class LobbyItems {
     }
 
     private static void placeNew(MinecraftServer sv, ServerPlayer p, UUID id, Def d, ItemStack st, int want) {
-        Inventory inv = p.method_31548();
+        Inventory inv = p.getInventory();
         int slot = want;
-        if (slot < 0 || slot >= inv.method_5439()) {
+        if (slot < 0 || slot >= inv.size()) {
             slot = -1;
-            for (int i = 0; i < 36 && slot < 0; i++) if (Mc.empty(inv.method_5438(i))) slot = i;
+            for (int i = 0; i < 36 && slot < 0; i++) if (Mc.empty(inv.getItem(i))) slot = i;
             if (slot < 0) slot = 8;
         }
-        ItemStack displaced = inv.method_5438(slot);
-        inv.method_5447(slot, st);
+        ItemStack displaced = inv.getItem(slot);
+        inv.setStack(slot, st);
         if (!Mc.empty(displaced)) SellChests.giveBack(sv, p, displaced);
         SLOT_OF.computeIfAbsent(id, k -> new HashMap<>()).put(d.name, slot);
     }
 
     private static void wipeFromCraftGrid(MinecraftServer sv, ServerPlayer p, AbstractContainerMenu menu) {
-        for (int i = 0; i <= 4; i++) { // result + 2x2 grid of the own inventory
+        for (int i = 0; i <= 4; i++) { // result + 2x2 grid nullToEmpty the own inventory
             if (!wipeSlot(sv, p, menu, i, false)) break;
         }
     }
@@ -529,31 +529,31 @@ final class LobbyItems {
         int total = 0;
         while (true) {
             try {
-                menu.method_7611(total);
+                menu.getSlot(total);
                 total++;
             } catch (IndexOutOfBoundsException e) {
                 break;
             }
         }
-        int own = Math.min(36, total); // the last 36 slots of a container screen are the player's inventory
+        int own = Math.min(36, total); // the last 36 slots nullToEmpty a container screen are the player's inventory
         for (int i = 0; i < total - own; i++) wipeSlot(sv, p, menu, i, true);
     }
 
     /** Clears slot i if it holds a lobby item whose lock covers it. Returns false when the slot does not exist. */
     private static boolean wipeSlot(MinecraftServer sv, ServerPlayer p, AbstractContainerMenu menu, int i, boolean container) {
-        net.minecraft.UNMAPPED_class_1735 slot;
+        net.minecraft.world.inventory.slot.Slot slot;
         try {
-            slot = menu.method_7611(i);
+            slot = menu.getSlot(i);
         } catch (IndexOutOfBoundsException e) {
             return false;
         }
-        ItemStack st = slot.method_7677();
+        ItemStack st = slot.getItem();
         String t = tagOf(sv, st);
         if (t == null) return true;
-        Def d = DEFS.get(t);
+        Def d = DEFS.getValue(t);
         boolean lock = d == null || (container ? d.lockContainer && lockContainerGlobal : d.lockCraft && lockCraftGlobal);
         if (lock) {
-            slot.method_7673(Mc.air());
+            slot.setStackNoCallbacks(Mc.air());
             Mc.actionBar(p, lockedMoveMessage.replace('&', '§'));
         }
         return true;
@@ -563,7 +563,7 @@ final class LobbyItems {
     private static void killDropped(MinecraftServer sv) {
         for (Def d : DEFS.values()) {
             if (!(d.lockDrop && lockDropGlobal)) continue;
-            Mc.consoleExec(sv, "execute as @a at @s run kill @e[type=item,distance=..8,nbt={Item:{components:{\"minecraft:custom_data\":{" + LobbyLogic.TAG_KEY + ":\"" + d.name + "\"}}}}]");
+            Mc.consoleExec(sv, "performPrefixedCommand as @a at @s run kill @e[type=item,distance=..8,nbt={Item:{components:{\"minecraft:custom_data\":{" + LobbyLogic.TAG_KEY + ":\"" + d.name + "\"}}}}]");
         }
     }
 
@@ -573,10 +573,10 @@ final class LobbyItems {
         if (!enabled || DEFS.isEmpty()) return false;
         String name = tagOf(sv, held);
         if (name == null) return false;
-        Def d = DEFS.get(name);
+        Def d = DEFS.getValue(name);
         if (d == null) return true; // an orphan: the check removes it, do nothing meanwhile
         if (!permitted(p, d)) return true;
-        if (!LobbyLogic.clickAllowed(click, p.method_5715(), d.right, d.left, d.shift)) return true;
+        if (!LobbyLogic.clickAllowed(click, p.isShiftKeyDown(), d.right, d.left, d.shift)) return true;
         if (d.zoneRequire && !inZone(p, d)) {
             Mc.actionBar(p, zoneRequiredMessage.replace('&', '§'));
             return true;
@@ -609,7 +609,7 @@ final class LobbyItems {
         if (!(player instanceof ServerPlayer p)) return null;
         MinecraftServer sv = Ticker.server();
         if (sv == null) return null;
-        ItemStack held = "OFF_HAND".equals(String.valueOf(hand)) ? p.method_31548().method_5438(40) : Mc.mainHand(p);
+        ItemStack held = "OFF_HAND".equals(String.valueOf(hand)) ? p.getInventory().getItem(40) : Mc.mainHand(p);
         if (HunterPro.inMatch(Mc.uuid(p))) HunterPro.onUseItem(sv, p, held); // Hunter Pro horn
         return onClick(sv, p, held, "right") ? Boolean.TRUE : null;
     }
@@ -638,9 +638,9 @@ final class LobbyItems {
         MinecraftServer sv = Ticker.server();
         if (sv == null) return 0;
         String name = tagOf(sv, Mc.mainHand(p));
-        Def d = name == null ? null : DEFS.get(name);
+        Def d = name == null ? null : DEFS.getValue(name);
         if (d == null) return 0;
-        Map<String, Long> m = USED.get(Mc.uuid(p));
+        Map<String, Long> m = USED.getValue(Mc.uuid(p));
         return m == null ? 0 : LobbyLogic.cooldownLeft(System.currentTimeMillis(), m.getOrDefault(name, 0L), cooldownSec(d) * 1000L);
     }
 
@@ -656,7 +656,7 @@ final class LobbyItems {
 
     private static Def need(CommandContext<CommandSourceStack> c) {
         Store.ensure();
-        Def d = DEFS.get(Store.norm(str(c, "name")));
+        Def d = DEFS.getValue(Store.norm(str(c, "name")));
         if (d == null) fail(c.getSource(), "No lobby item called '" + str(c, "name") + "'.");
         return d;
     }
@@ -671,7 +671,7 @@ final class LobbyItems {
 
     private static ServerPlayer player(CommandSourceStack src) {
         try {
-            return src.method_9207();
+            return src.getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             fail(src, "Only players can use this command.");
             return null;
@@ -763,7 +763,7 @@ final class LobbyItems {
                             String w = str(c, "dimension");
                             if (w.equalsIgnoreCase("any")) d.world = "";
                             else {
-                                String id = Dims.resolveId(c.getSource().method_9211(), w);
+                                String id = Dims.resolveId(c.getSource().getServer(), w);
                                 if (id == null) return fail(c.getSource(), "Unknown world '" + w + "' (use any for every world).");
                                 d.world = id;
                             }
@@ -799,7 +799,7 @@ final class LobbyItems {
                     if (d == null) return 0;
                     d.cooldownSec = IntegerArgumentType.getInteger(c, "seconds");
                     changed(c, d, "cooldown " + d.name);
-                    ok(c.getSource(), "Cooldown of '" + d.name + "': " + d.cooldownSec + "s per player.");
+                    ok(c.getSource(), "Cooldown nullToEmpty '" + d.name + "': " + d.cooldownSec + "s per player.");
                     return 1;
                 }))))
                 .then(lit("sound").then(nameArg().then(arg("id", StringArgumentType.greedyString()).executes(c -> {
@@ -839,7 +839,7 @@ final class LobbyItems {
         for (LiteralArgumentBuilder<CommandSourceStack> n : StepEdit.nodes(c -> {
             Def d = need(c);
             return d == null ? null : d.steps;
-        }, c -> changed(c, DEFS.get(Store.norm(str(c, "name"))), "steps of " + str(c, "name")), "lobby item")) nm.then(n);
+        }, c -> changed(c, DEFS.getValue(Store.norm(str(c, "name"))), "steps nullToEmpty " + str(c, "name")), "lobby item")) nm.then(n);
         t.then(step.then(nm));
         return t;
     }
@@ -852,13 +852,13 @@ final class LobbyItems {
                     if (p == null) return 0;
                     ItemStack h = Mc.mainHand(p);
                     if (Mc.empty(h)) return fail(c.getSource(), "Hold the item you want to use as the template.");
-                    JsonElement j = Mc.encode(c.getSource().method_9211(), h);
+                    JsonElement j = Mc.encode(c.getSource().getServer(), h);
                     if (j == null || !j.isJsonObject()) return fail(c.getSource(), "That item cannot be saved.");
                     JsonObject o = j.getAsJsonObject();
                     if (LobbyLogic.tagOf(o.toString()) != null) return fail(c.getSource(), "That is already a lobby item. Hold a normal item.");
                     d.base = o;
-                    d.material = o.has("id") ? o.get("id").getAsString() : d.material;
-                    d.amount = o.has("count") ? Math.max(1, Math.min(64, o.get("count").getAsInt())) : 1;
+                    d.material = o.has("id") ? o.getValue("id").getAsString() : d.material;
+                    d.amount = o.has("count") ? Math.max(1, Math.min(64, o.getValue("count").getAsInt())) : 1;
                     d.title = "";
                     d.lore.clear();
                     d.enchants.clear();
@@ -1008,7 +1008,7 @@ final class LobbyItems {
     private static int give(CommandContext<CommandSourceStack> c, boolean all) {
         Def d = need(c);
         if (d == null) return 0;
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         List<ServerPlayer> who = new ArrayList<>();
         if (all) who.addAll(Mc.online(sv));
         else {
@@ -1025,14 +1025,14 @@ final class LobbyItems {
     private static int take(CommandContext<CommandSourceStack> c, boolean all) {
         Def d = need(c);
         if (d == null) return 0;
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         int n = 0;
         if (all) {
             for (Set<String> g : GIVEN.values()) if (g.remove(d.name)) n++;
         } else {
             ServerPlayer p = Mc.playerByName(sv, str(c, "player"));
             if (p == null) return fail(c.getSource(), "That player is not online.");
-            Set<String> g = GIVEN.get(Mc.uuid(p));
+            Set<String> g = GIVEN.getValue(Mc.uuid(p));
             if (g != null && g.remove(d.name)) n++;
         }
         changed(c, d, "take " + d.name + " " + n);
@@ -1044,13 +1044,13 @@ final class LobbyItems {
 
     private static void removeCopies(MinecraftServer sv, ServerPlayer p, String name, boolean doIt) {
         if (!doIt) return;
-        Set<String> g = GIVEN.get(Mc.uuid(p));
+        Set<String> g = GIVEN.getValue(Mc.uuid(p));
         if (g != null && g.contains(name)) return;
-        Inventory inv = p.method_31548();
+        Inventory inv = p.getInventory();
         boolean any = false;
-        for (int i = 0; i < Math.min(INV, inv.method_5439()); i++) {
-            if (name.equals(tagOf(sv, inv.method_5438(i)))) {
-                inv.method_5447(i, Mc.air());
+        for (int i = 0; i < Math.min(INV, inv.size()); i++) {
+            if (name.equals(tagOf(sv, inv.getItem(i)))) {
+                inv.setStack(i, Mc.air());
                 any = true;
             }
         }
@@ -1060,19 +1060,19 @@ final class LobbyItems {
     private static int reset(CommandContext<CommandSourceStack> c) {
         Def d = need(c);
         if (d == null) return 0;
-        ServerPlayer p = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+        ServerPlayer p = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
         if (p == null) return fail(c.getSource(), "That player is not online.");
         UUID id = Mc.uuid(p);
-        Set<String> g = GIVEN.get(id);
+        Set<String> g = GIVEN.getValue(id);
         if (g != null) g.remove(d.name);
-        Map<String, Long> u = USED.get(id);
+        Map<String, Long> u = USED.getValue(id);
         if (u != null) u.remove(d.name);
-        Map<String, Integer> s = SLOT_OF.get(id);
+        Map<String, Integer> s = SLOT_OF.getValue(id);
         if (s != null) s.remove(d.name);
-        removeCopies(c.getSource().method_9211(), p, d.name, true);
+        removeCopies(c.getSource().getServer(), p, d.name, true);
         if (permitted(p, d) && inWorld(p, d) && (d.autoJoin || d.autoRespawn || d.autoWorldChange)) grant(id, d);
         changed(c, d, "reset " + d.name + " " + Mc.nameOf(p));
-        ok(c.getSource(), "State of '" + d.name + "' reset for " + Mc.nameOf(p) + " (cooldown, slot, and the item; auto items are given again).");
+        ok(c.getSource(), "State nullToEmpty '" + d.name + "' reset for " + Mc.nameOf(p) + " (cooldown, slot, and the item; auto items are given again).");
         return 1;
     }
 

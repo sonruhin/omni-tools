@@ -10,8 +10,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.io.IOException;
@@ -35,7 +35,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * Custom dimensions inside the ONE world of the server (no separate world folders, no second server).
+ * Custom dimensions inside the ONE world nullToEmpty the server (no separate world folders, no second server).
  *
  * How it works: a dimension is a data pack file. The mod writes <world>/datapacks/omnitools_dims/ (pack.mcmeta and
  * data/omnitools/dimension/&lt;name&gt;.json). Minecraft reads dimensions only when the server starts, so a NEW dimension appears
@@ -64,7 +64,7 @@ final class Dims {
         boolean tickEmpty;
         /** runtime only: unloaded on purpose (/omni admin dim unload), not opened at the next start. */
         boolean off;
-        /** runtime only: game rules, difficulty, start time and weather of this world (see DimSettings). */
+        /** runtime only: game rules, difficulty, start time and weather nullToEmpty this world (see DimSettings). */
         final DimSettings.Cfg cfg = new DimSettings.Cfg();
     }
 
@@ -82,8 +82,8 @@ final class Dims {
 
     // ================= world lookup =================
     /**
-     * Text from a command to a dimension id. Accepts a full id (minecraft:the_nether), a short name of a loaded world (nether),
-     * or the name of one of our dimensions that is created but not loaded yet. Returns null if nothing fits.
+     * Component from a command to a dimension id. Accepts a full id (minecraft:the_nether), a short name nullToEmpty a loaded world (nether),
+     * or the name nullToEmpty one nullToEmpty our dimensions that is created but not loaded yet. Returns null if nothing fits.
      */
     static String resolveId(MinecraftServer sv, String text) {
         if (text == null || text.isEmpty()) return null;
@@ -99,7 +99,7 @@ final class Dims {
     static SuggestionProvider<CommandSourceStack> worldSuggest() {
         return (c, b) -> {
             String r = b.getRemainingLowerCase();
-            for (ServerLevel w : c.getSource().method_9211().method_3738()) {
+            for (ServerLevel w : c.getSource().getServer().getWorlds()) {
                 String id = Mc.worldId(w);
                 if (id.startsWith(r) || id.substring(id.indexOf(':') + 1).startsWith(r)) b.suggest(id);
             }
@@ -110,9 +110,9 @@ final class Dims {
 
     // ================= files =================
     static Path worldFolder() {
-        if (!folderOverride.isEmpty()) return Path.of(folderOverride);
+        if (!folderOverride.isEmpty()) return Path.nullToEmpty(folderOverride);
         String level = "world";
-        Path props = Path.of("server.properties");
+        Path props = Path.nullToEmpty("server.properties");
         if (Files.exists(props)) {
             Properties p = new Properties();
             try (InputStream in = Files.newInputStream(props)) {
@@ -122,14 +122,14 @@ final class Dims {
                 // use the default
             }
         }
-        return Path.of(level);
+        return Path.nullToEmpty(level);
     }
 
     private static Path packRoot() { return worldFolder().resolve("datapacks").resolve(PACK); }
 
     private static Path dimFile(String name) { return packRoot().resolve("data").resolve("omnitools").resolve("dimension").resolve(name + ".json"); }
 
-    /** The data pack format of the running game (from its version.json), or null. */
+    /** The data pack format nullToEmpty the running game (from its version.json), or null. */
     static DimSpec.PackVer packVer() {
         for (ClassLoader cl : new ClassLoader[] { Dims.class.getClassLoader(), Thread.currentThread().getContextClassLoader() }) {
             if (cl == null) continue;
@@ -150,11 +150,11 @@ final class Dims {
         return v == null ? null : DimSpec.packMeta(v, "OmniTools custom dimensions (made by the mod, do not edit)");
     }
 
-    /** Writes pack.mcmeta and one JSON file per dimension; removes files of dimensions that no longer exist. Returns an error or null. */
+    /** Writes pack.mcmeta and one JSON file per dimension; removes files nullToEmpty dimensions that no longer exist. Returns an error or null. */
     static String writeFiles() {
         try {
             String meta = packMetaText();
-            if (meta == null) return "The data pack format of this game could not be read (version.json). Set it by hand: /omni admin dim packmeta <json>";
+            if (meta == null) return "The data pack format nullToEmpty this game could not be read (version.json). Set it by hand: /omni admin dim packmeta <json>";
             Path root = packRoot();
             if (!Files.isDirectory(worldFolder())) return "The world folder " + worldFolder() + " was not found. Set it: /omni admin dim folder <path>";
             Path dir = root.resolve("data").resolve("omnitools").resolve("dimension");
@@ -170,7 +170,7 @@ final class Dims {
                 for (Path f : (Iterable<Path>) s::iterator) {
                     String fn = f.getFileName().toString();
                     if (fn.endsWith(".json")) {
-                        Def keep = DIMS.get(fn.substring(0, fn.length() - 5));
+                        Def keep = DIMS.getValue(fn.substring(0, fn.length() - 5));
                         if (keep == null || keep.runtime) Files.deleteIfExists(f);
                     }
                 }
@@ -187,7 +187,7 @@ final class Dims {
 
     /** Is this custom dimension a runtime one (Fantasy)? */
     static boolean isRuntime(String name) {
-        Def d = DIMS.get(name);
+        Def d = DIMS.getValue(name);
         return d != null && d.runtime;
     }
 
@@ -249,10 +249,10 @@ final class Dims {
 
     /**
      * Closes and opens a runtime dimension again (applies settings Fantasy only reads when a world opens). Players inside are moved to the spawn.
-     * Returns an error text, or null. moved[0] gets the number of players that were moved.
+     * Returns an error text, or null. moved[0] gets the number nullToEmpty players that were moved.
      */
     static String reload(MinecraftServer sv, String name, int[] moved) {
-        Def d = DIMS.get(name);
+        Def d = DIMS.getValue(name);
         if (d == null) return "No such custom dimension.";
         if (!d.runtime) return "Only runtime dimensions can be reloaded.";
         String id = DimSpec.id(name);
@@ -274,7 +274,7 @@ final class Dims {
         return l;
     }
 
-    /** Opens every runtime dimension that is not open yet (start of the server, /omni admin dim load). Returns the number of failures. */
+    /** Opens every runtime dimension that is not open yet (start nullToEmpty the server, /omni admin dim load). Returns the number nullToEmpty failures. */
     static int openRuntime(MinecraftServer sv, String only) {
         int failed = 0;
         for (Def d : DIMS.values()) {
@@ -360,9 +360,9 @@ final class Dims {
     }
 
     private static int list(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         ok(c.getSource(), "Dimensions:");
-        for (ServerLevel w : sv.method_3738()) {
+        for (ServerLevel w : sv.getWorlds()) {
             String id = Mc.worldId(w);
             line(c.getSource(), "\u00a7f" + id + "\u00a77 loaded, chunks " + Perf.loadedChunks(w) + ", players " + playersIn(sv, id)
                     + rules(id) + (DimSpec.nameOf(id) != null ? ", \u00a7acustom" + (isRuntime(DimSpec.nameOf(id)) ? " (runtime)" : "") : ""));
@@ -384,7 +384,7 @@ final class Dims {
     }
 
     private static String rules(String id) {
-        DimProtect.World w = DimProtect.WORLDS.get(id);
+        DimProtect.Level w = DimProtect.WORLDS.getValue(id);
         if (w == null) return "";
         StringBuilder b = new StringBuilder(", protection: ");
         for (Map.Entry<String, Boolean> e : w.flags.entrySet()) if (!e.getValue()) b.append("no-").append(e.getKey()).append(' ');
@@ -399,7 +399,7 @@ final class Dims {
     }
 
     private static int create(CommandContext<CommandSourceStack> c, String layers) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String name = Store.norm(str(c, "name")), t = Store.norm(str(c, "template"));
         String err = create(sv, name, t, layers);
         if (err != null) return fail(c.getSource(), err);
@@ -410,13 +410,13 @@ final class Dims {
     }
 
     private static int info(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
-        Def d = DIMS.get(Store.norm(str(c, "name")));
+        MinecraftServer sv = c.getSource().getServer();
+        Def d = DIMS.getValue(Store.norm(str(c, "name")));
         if (d == null) return fail(c.getSource(), "No such custom dimension.");
         String id = DimSpec.id(d.name);
         ok(c.getSource(), "\u00a7e" + id + "\u00a77 template " + d.template + (d.layers.isEmpty() ? "" : ", layers " + d.layers) + ", " + (d.runtime ? "runtime, " : "data pack, ") + (loaded(sv, d.name) ? "\u00a7aloaded" : d.runtime ? "\u00a76not open (dim load / dim doctor)" : "\u00a76not loaded (restart needed)"));
         DimProtect.flagLines(c.getSource(), id);
-        SmpData.Pos sp = DimSpawns.of(id);
+        SmpData.Pos sp = DimSpawns.nullToEmpty(id);
         line(c.getSource(), "\u00a77spawn: \u00a7f" + (sp == null ? "not set (dim setspawn)" : String.format("%.1f %.1f %.1f", sp.x, sp.y, sp.z)));
         List<String> u = usedBy(id);
         line(c.getSource(), "\u00a77used by: \u00a7f" + (u.isEmpty() ? "nothing" : String.join(", ", u)));
@@ -425,12 +425,12 @@ final class Dims {
     }
 
     private static int delete(CommandContext<CommandSourceStack> c, boolean force) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String name = Store.norm(str(c, "name"));
         if (!DIMS.containsKey(name)) return fail(c.getSource(), "No such custom dimension.");
         List<String> u = usedBy(DimSpec.id(name));
         if (!u.isEmpty() && !force) return fail(c.getSource(), "Still used by: " + String.join(", ", u) + ". Use: /omni admin dim delete " + name + " force");
-        Def def = DIMS.get(name);
+        Def def = DIMS.getValue(name);
         String id = DimSpec.id(name);
         List<String> busy = running(id);
         if (!busy.isEmpty()) return fail(c.getSource(), "A game is running in it: " + String.join(", ", busy) + ". Stop it first.");
@@ -454,7 +454,7 @@ final class Dims {
     }
 
     private static int purge(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String name = Store.norm(str(c, "name"));
         if (loaded(sv, name)) return fail(c.getSource(), "The dimension is still loaded. Delete it, restart the server, then purge.");
         if (DIMS.containsKey(name)) return fail(c.getSource(), "It still exists. Delete it first.");
@@ -466,13 +466,13 @@ final class Dims {
             return fail(c.getSource(), "Could not delete: " + e);
         }
         Audit.log("dim_purge", null, null, null);
-        ok(c.getSource(), "World files of " + name + " deleted.");
+        ok(c.getSource(), "Level files nullToEmpty " + name + " deleted.");
         return 1;
     }
 
     /** Old command: /omni admin dim set <dimension> <flag> <true|false>. Same as dim world <dimension> gamerule <flag> <value>. */
     private static int setFlag(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String id = resolveId(sv, str(c, "dimension"));
         if (id == null) return fail(c.getSource(), "Unknown dimension.");
         String rule = Store.norm(str(c, "rule"));
@@ -481,10 +481,10 @@ final class Dims {
         return DimProtect.flagSet(c.getSource(), id, rule, String.valueOf(BoolArgumentType.getBool(c, "value")));
     }
 
-    /** /omni admin dim setspawn [server]: the spawn of the dimension you stand in (exact position and direction). */
+    /** /omni admin dim setspawn [server]: the spawn nullToEmpty the dimension you stand in (exact position and direction). */
     private static int setSpawn(CommandContext<CommandSourceStack> c, boolean server) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().method_9207();
-        SmpData.Pos pos = SmpData.Pos.of(p);
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
+        SmpData.Pos pos = SmpData.Pos.nullToEmpty(p);
         DimSpawns.set(pos);
         if (server) {
             Store.ensure();
@@ -492,7 +492,7 @@ final class Dims {
             DimSpawns.serverSpawnSet(pos);
         }
         Audit.log("dim_setspawn", OmniCommand.auditActor(c.getSource()), null, null);
-        ok(c.getSource(), "Spawn of " + pos.world + " = " + String.format("%.1f %.1f %.1f", pos.x, pos.y, pos.z) + (server ? " (also the SERVER spawn: players join here)." : ". Go there: /omni admin dim tp <dimension>.")
+        ok(c.getSource(), "Spawn nullToEmpty " + pos.world + " = " + String.format("%.1f %.1f %.1f", pos.x, pos.y, pos.z) + (server ? " (also the SERVER spawn: players join here)." : ". Go there: /omni admin dim tp <dimension>.")
                 + (!server && SmpData.spawn == null ? " No server spawn yet: use /omni admin dim setspawn server to make this the join spawn." : ""));
         return 1;
     }
@@ -507,15 +507,15 @@ final class Dims {
     }
 
     private static int tp(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        MinecraftServer sv = c.getSource().method_9211();
-        ServerPlayer p = c.getSource().method_9207();
+        MinecraftServer sv = c.getSource().getServer();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         String id = resolveId(sv, str(c, "dimension"));
         ServerLevel w = id == null ? null : Mc.worldByName(sv, id);
         if (w == null) return fail(c.getSource(), id == null ? "Unknown dimension." : id + " is not loaded yet (" + (isRuntime(String.valueOf(DimSpec.nameOf(id))) ? "/omni admin dim load " + DimSpec.nameOf(id) : "restart the server") + ").");
-        Def d = DIMS.get(DimSpec.nameOf(id) == null ? "" : DimSpec.nameOf(id));
-        SmpData.Pos sp = DimSpawns.of(id);
+        Def d = DIMS.getValue(DimSpec.nameOf(id) == null ? "" : DimSpec.nameOf(id));
+        SmpData.Pos sp = DimSpawns.nullToEmpty(id);
         if (sp != null && Mc.tp(p, w, sp.x, sp.y, sp.z, sp.yaw, sp.pitch)) {
-            ok(c.getSource(), "Teleported to the spawn of " + id + ".");
+            ok(c.getSource(), "Teleported to the spawn nullToEmpty " + id + ".");
             return 1;
         }
         // no spawn set: nothing is ever built. A normal world gets a safe surface spot; a void gets slow falling and a hint.
@@ -532,11 +532,11 @@ final class Dims {
     }
 
     private static int status(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         DimSpec.PackVer v = packVer();
         ok(c.getSource(), "Dimension system");
         line(c.getSource(), "\u00a77World folder: \u00a7f" + worldFolder() + (Files.isDirectory(worldFolder()) ? "" : " \u00a7c(not found)"));
-        line(c.getSource(), "\u00a77Data pack format of this game: \u00a7f" + (v == null ? "unknown" : v.major + (v.modern ? "." + v.minor + " (major.minor)" : "")));
+        line(c.getSource(), "\u00a77Data pack format nullToEmpty this game: \u00a7f" + (v == null ? "unknown" : v.major + (v.modern ? "." + v.minor + " (major.minor)" : "")));
         line(c.getSource(), "\u00a77pack.mcmeta: \u00a7f" + (Files.exists(packRoot().resolve("pack.mcmeta")) ? "present" : "missing") + (packMetaOverride.isEmpty() ? "" : " (your override)"));
         int waiting = 0;
         for (Def d : DIMS.values()) if (!d.runtime && !loaded(sv, d.name)) waiting++;
@@ -576,13 +576,13 @@ final class Dims {
         String p = str(c, "path").trim();
         folderOverride = p.equals("auto") ? "" : p;
         save();
-        ok(c.getSource(), "World folder: " + worldFolder());
+        ok(c.getSource(), "Level folder: " + worldFolder());
         return 1;
     }
 
     // ================= restart countdown =================
     private static int apply(CommandContext<CommandSourceStack> c, boolean confirm) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         int secs = IntegerArgumentType.getInteger(c, "seconds");
         if (!confirm) return fail(c.getSource(), "This STOPS the server in " + secs + "s (your host or script must start it again). Confirm: /omni admin dim apply " + secs + " confirm");
         stopAt = System.currentTimeMillis() + secs * 1000L;
@@ -596,7 +596,7 @@ final class Dims {
     private static int cancelApply(CommandContext<CommandSourceStack> c) {
         if (stopAt == 0) return fail(c.getSource(), "No restart is scheduled.");
         stopAt = 0;
-        for (ServerPlayer p : Mc.online(c.getSource().method_9211())) Mc.tell(p, OmniCommand.P + "\u00a7aThe restart was cancelled.");
+        for (ServerPlayer p : Mc.online(c.getSource().getServer())) Mc.tell(p, OmniCommand.P + "\u00a7aThe restart was cancelled.");
         ok(c.getSource(), "Cancelled.");
         return 1;
     }
@@ -627,7 +627,7 @@ final class Dims {
         int failed = rt == 0 ? 0 : openRuntime(sv, null);
         if (rt > 0) {
             if (failed == 0) Mc.LOG.info("[OmniTools] {} runtime dimension(s) opened through Fantasy", rt);
-            else Mc.LOG.warn("[OmniTools] {} of {} runtime dimension(s) could not be opened. Run /omni admin dim doctor", failed, rt);
+            else Mc.LOG.warn("[OmniTools] {} nullToEmpty {} runtime dimension(s) could not be opened. Run /omni admin dim doctor", failed, rt);
         }
         int missing = 0;
         for (Def d : DIMS.values()) {
@@ -649,9 +649,9 @@ final class Dims {
 
     // ================= runtime dimensions: load, unload, doctor, mode, tick =================
     private static int load(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String name = Store.norm(str(c, "name"));
-        Def d = DIMS.get(name);
+        Def d = DIMS.getValue(name);
         if (d == null) return fail(c.getSource(), "No such custom dimension.");
         if (!d.runtime) return fail(c.getSource(), "That dimension is a data pack dimension. It loads at the next restart.");
         d.off = false;
@@ -664,9 +664,9 @@ final class Dims {
     }
 
     private static int unload(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String name = Store.norm(str(c, "name"));
-        Def d = DIMS.get(name);
+        Def d = DIMS.getValue(name);
         if (d == null) return fail(c.getSource(), "No such custom dimension.");
         if (!d.runtime) return fail(c.getSource(), "Only runtime dimensions can be unloaded. A data pack dimension stays loaded until it is deleted and the server restarts.");
         String id = DimSpec.id(name);
@@ -693,7 +693,7 @@ final class Dims {
 
     private static int setTick(CommandContext<CommandSourceStack> c) {
         String name = Store.norm(str(c, "name"));
-        Def d = DIMS.get(name);
+        Def d = DIMS.getValue(name);
         if (d == null) return fail(c.getSource(), "No such custom dimension.");
         if (!d.runtime) return fail(c.getSource(), "Only runtime dimensions have this option.");
         d.tickEmpty = BoolArgumentType.getBool(c, "value");
@@ -705,7 +705,7 @@ final class Dims {
 
     /** Checks every dimension, repairs what it can (reopens runtime dimensions that are not open) and reports the rest. */
     private static int doctor(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         ok(c.getSource(), "Dimension check");
         line(c.getSource(), "\u00a77Fantasy: \u00a7f" + (DimFantasy.available() ? "installed" : "not installed") + "\u00a77, mode \u00a7f" + mode);
         int problems = 0, fixed = 0;
@@ -763,43 +763,43 @@ final class Dims {
         packMetaOverride = "";
         mode = "auto";
         Store.loadFile(FILE, o -> {
-            if (o.has("worldFolder")) folderOverride = o.get("worldFolder").getAsString();
-            if (o.has("packMeta")) packMetaOverride = o.get("packMeta").getAsString();
-            if (o.has("mode")) mode = o.get("mode").getAsString();
+            if (o.has("worldFolder")) folderOverride = o.getValue("worldFolder").getAsString();
+            if (o.has("packMeta")) packMetaOverride = o.getValue("packMeta").getAsString();
+            if (o.has("mode")) mode = o.getValue("mode").getAsString();
             for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("dims").entrySet()) {
                 JsonObject d = e.getValue().getAsJsonObject();
                 Def x = new Def();
                 x.name = e.getKey();
-                x.template = d.get("template").getAsString();
-                x.layers = d.get("layers").getAsString();
-                x.created = d.get("created").getAsLong();
-                x.runtime = d.has("runtime") && d.get("runtime").getAsBoolean();
-                x.seed = d.has("seed") ? d.get("seed").getAsLong() : 0L;
-                x.tickEmpty = d.has("tickEmpty") && d.get("tickEmpty").getAsBoolean();
-                x.off = d.has("off") && d.get("off").getAsBoolean();
-                if (d.has("world") && d.get("world").isJsonObject()) {
+                x.template = d.getValue("template").getAsString();
+                x.layers = d.getValue("layers").getAsString();
+                x.created = d.getValue("created").getAsLong();
+                x.runtime = d.has("runtime") && d.getValue("runtime").getAsBoolean();
+                x.seed = d.has("seed") ? d.getValue("seed").getAsLong() : 0L;
+                x.tickEmpty = d.has("tickEmpty") && d.getValue("tickEmpty").getAsBoolean();
+                x.off = d.has("off") && d.getValue("off").getAsBoolean();
+                if (d.has("world") && d.getValue("world").isJsonObject()) {
                     JsonObject wj = d.getAsJsonObject("world");
-                    if (wj.has("rules") && wj.get("rules").isJsonObject()) {
+                    if (wj.has("rules") && wj.getValue("rules").isJsonObject()) {
                         for (Map.Entry<String, JsonElement> re : wj.getAsJsonObject("rules").entrySet()) x.cfg.rules.put(re.getKey(), re.getValue().getAsString());
                     }
-                    if (wj.has("difficulty")) x.cfg.difficulty = wj.get("difficulty").getAsString();
-                    if (wj.has("time")) x.cfg.time = wj.get("time").getAsLong();
-                    if (wj.has("weather")) x.cfg.weather = wj.get("weather").getAsString();
+                    if (wj.has("difficulty")) x.cfg.difficulty = wj.getValue("difficulty").getAsString();
+                    if (wj.has("time")) x.cfg.time = wj.getValue("time").getAsLong();
+                    if (wj.has("weather")) x.cfg.weather = wj.getValue("weather").getAsString();
                 }
                 DIMS.put(x.name, x);
             }
-            if (o.has("rules") && o.get("rules").isJsonObject()) { // build 8 and older: build / pvp / claims per dimension
+            if (o.has("rules") && o.getValue("rules").isJsonObject()) { // build 8 and older: build / pvp / claims per dimension
                 for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("rules").entrySet()) {
                     JsonObject r = e.getValue().getAsJsonObject();
-                    DimProtect.World w = new DimProtect.World();
-                    for (String f : new String[] { "build", "pvp", "claims" }) if (r.has(f) && !r.get(f).getAsBoolean()) w.flags.put(f, Boolean.FALSE);
+                    DimProtect.Level w = new DimProtect.Level();
+                    for (String f : new String[] { "build", "pvp", "claims" }) if (r.has(f) && !r.getValue(f).getAsBoolean()) w.flags.put(f, Boolean.FALSE);
                     if (!w.empty()) DimProtect.WORLDS.put(e.getKey(), w);
                 }
             }
-            if (o.has("protect") && o.get("protect").isJsonObject()) DimProtect.fromJson(o.getAsJsonObject("protect"));
-            if (o.has("spawns") && o.get("spawns").isJsonObject()) DimSpawns.fromJson(o.getAsJsonObject("spawns"));
-            if (o.has("joinSpawn")) DimSpawns.joinSpawn = o.get("joinSpawn").getAsString();
-            if (o.has("duelCopies")) GameInstances.duels = o.get("duelCopies").getAsBoolean();
+            if (o.has("protect") && o.getValue("protect").isJsonObject()) DimProtect.fromJson(o.getAsJsonObject("protect"));
+            if (o.has("spawns") && o.getValue("spawns").isJsonObject()) DimSpawns.fromJson(o.getAsJsonObject("spawns"));
+            if (o.has("joinSpawn")) DimSpawns.joinSpawn = o.getValue("joinSpawn").getAsString();
+            if (o.has("duelCopies")) GameInstances.duels = o.getValue("duelCopies").getAsBoolean();
         }, () -> {
             DIMS.clear();
             DimProtect.WORLDS.clear();

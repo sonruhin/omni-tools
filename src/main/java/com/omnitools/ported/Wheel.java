@@ -8,7 +8,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -73,7 +73,7 @@ final class Wheel {
 
     static final List<Prize> PRIZES = new ArrayList<>();
     static boolean enabled = true;
-    static boolean broadcast = true;
+    static boolean broadcastSystemMessage = true;
     static long cost = 1;
     static int cooldown = 0;
     static int speed = 100; // percent
@@ -111,7 +111,7 @@ final class Wheel {
 
     static Prize drawPrize() { return draw(); }
 
-    static Long lastSpin(UUID id) { return LAST.get(id); }
+    static Long lastSpin(UUID id) { return LAST.getValue(id); }
 
     static void markSpin(UUID id, long t) { LAST.put(id, t); }
 
@@ -125,7 +125,7 @@ final class Wheel {
             r -= p.weight;
             if (r < 0) return p;
         }
-        return a.get(a.size() - 1);
+        return a.getValue(a.size() - 1);
     }
 
     private static ItemStack icon(MinecraftServer sv, Prize p, boolean glow, String pct) {
@@ -158,7 +158,7 @@ final class Wheel {
             Mc.tell(p, OmniCommand.P + "\u00a7cThe wheel has no prizes yet.");
             return;
         }
-        Spin running = SPINS.get(Mc.uuid(p));
+        Spin running = SPINS.getValue(Mc.uuid(p));
         if (running != null) {
             watch(sv, p, running);
             return;
@@ -168,7 +168,7 @@ final class Wheel {
         final long fsum = sum;
         Gui.open(sv, p, "\u00a76\u00a7lLucky Wheel", 3, g -> {
             for (int i = 0; i < RING.length; i++) {
-                Prize pr = a.get(i % a.size());
+                Prize pr = a.getValue(i % a.size());
                 g.btns.put(RING[i], new Gui.Btn(icon(sv, pr, false, pct(pr, fsum)), null));
             }
             for (int s = 10; s <= 16; s++) g.btns.put(s, new Gui.Btn(glass(sv, "black", " "), null));
@@ -207,7 +207,7 @@ final class Wheel {
         UUID id = Mc.uuid(p);
         if (!enabled) { Mc.tell(p, OmniCommand.P + "\u00a7cThe wheel is closed."); return; }
         if (SPINS.containsKey(id)) return;
-        Long last = LAST.get(id);
+        Long last = LAST.getValue(id);
         long now = System.currentTimeMillis();
         if (cooldown > 0 && last != null && now - last < cooldown * 1000L) {
             Mc.tell(p, OmniCommand.P + "\u00a7cWait " + RankKits.dur(cooldown * 1000L - (now - last)) + " before the next spin.");
@@ -226,13 +226,13 @@ final class Wheel {
         Spin s = new Spin(id, Mc.nameOf(p), win, "omni_wheel_" + (++tagSeq));
         for (int i = 0; i < RING.length; i++) s.cellPrize[i] = i % a.size();
         List<Integer> hits = new ArrayList<>();
-        for (int i = 0; i < RING.length; i++) if (a.get(s.cellPrize[i]) == win) hits.add(i);
-        int target = hits.get(RND.nextInt(hits.size()));
+        for (int i = 0; i < RING.length; i++) if (a.getValue(s.cellPrize[i]) == win) hits.add(i);
+        int target = hits.getValue(RND.nextInt(hits.size()));
         int start = RND.nextInt(RING.length);
         int loops = 3 + RND.nextInt(2);
         s.pos = start;
         s.total = loops * RING.length + ((target - start) + RING.length) % RING.length;
-        if (p.field_7512 instanceof Gui g) s.views.add(new View(p, g));
+        if (p.currentScreenHandler instanceof Gui g) s.views.add(new View(p, g));
         else {
             Gui g = Gui.open(sv, p, "\u00a76\u00a7lLucky Wheel", 3, gg -> { });
             if (g != null) s.views.add(new View(p, g));
@@ -245,7 +245,7 @@ final class Wheel {
         Audit.log("wheel_spin", id, s.name, ad);
         Mc.consoleExec(sv, Mc.asAt(p, "summon minecraft:text_display ~ ~2.7 ~ {Tags:[\"omni_wheel\",\"" + s.tag + "\"],billboard:\"center\",background:1073741824,text:" + Holo.component("&e" + s.name + " &7is spinning the &6Lucky Wheel&7...") + "}"));
         Sfx.play(sv, p, "wheel.spin");
-        if (broadcast) {
+        if (broadcastSystemMessage) {
             for (ServerPlayer o : Mc.online(sv)) {
                 if (o != p) Mc.tell(o, OmniCommand.P + "\u00a7e" + s.name + " \u00a77spins the Lucky Wheel! \u00a78(/wheel watch " + s.name + ")");
             }
@@ -270,12 +270,12 @@ final class Wheel {
     private static void frame(MinecraftServer sv, Spin s) {
         List<Prize> a = active();
         if (a.isEmpty()) return;
-        s.views.removeIf(v -> v.p.field_7512 != v.g);
-        Prize cur = a.get(s.cellPrize[s.pos] % a.size());
+        s.views.removeIf(v -> v.p.currentScreenHandler != v.g);
+        Prize cur = a.getValue(s.cellPrize[s.pos] % a.size());
         for (View v : s.views) {
             Gui g = v.g;
             for (int i = 0; i < RING.length; i++) {
-                Prize pr = a.get(s.cellPrize[i] % a.size());
+                Prize pr = a.getValue(s.cellPrize[i] % a.size());
                 if (i == s.pos) g.btns.put(RING[i], new Gui.Btn(icon(sv, pr, true, null), null));
                 else g.btns.put(RING[i], new Gui.Btn(glass(sv, GLASS[(i + s.step) % GLASS.length], LegacyText.strip(title(pr))), null));
             }
@@ -283,7 +283,7 @@ final class Wheel {
             g.btns.put(13, new Gui.Btn(icon(sv, cur, true, null), null));
             g.render();
         }
-        Mc.consoleExec(sv, "execute as @e[type=minecraft:text_display,tag=" + s.tag + ",limit=1] run data merge entity @s {text:" + Holo.component("&e" + s.name + " &8| &f" + title(cur)) + "}");
+        Mc.consoleExec(sv, "performPrefixedCommand as @e[type=minecraft:text_display,tag=" + s.tag + ",limit=1] run data merge entity @s {text:" + Holo.component("&e" + s.name + " &8| &f" + title(cur)) + "}");
         ServerPlayer p = Mc.playerByUuid(sv, s.id);
         if (p != null && s.step < s.total) Sfx.play(sv, p, "wheel.spin");
     }
@@ -292,23 +292,23 @@ final class Wheel {
         SPINS.remove(s.id);
         ServerPlayer p = Mc.playerByUuid(sv, s.id);
         String res = grant(sv, s.id, s.name, p, s.prize);
-        Mc.consoleExec(sv, "execute as @e[type=minecraft:text_display,tag=" + s.tag + ",limit=1] run data merge entity @s {text:" + Holo.component("&6" + s.name + " &ewon: &f" + title(s.prize)) + "}");
+        Mc.consoleExec(sv, "performPrefixedCommand as @e[type=minecraft:text_display,tag=" + s.tag + ",limit=1] run data merge entity @s {text:" + Holo.component("&6" + s.name + " &ewon: &f" + title(s.prize)) + "}");
         Scheduler.later(4000, "Wheel delayed work", () -> Mc.consoleExec(sv, "kill @e[type=minecraft:text_display,tag=" + s.tag + "]"));
         if (p != null) {
             Sfx.play(sv, p, "wheel.win");
             Mc.tell(p, OmniCommand.P + "\u00a7aYou won: \u00a76" + res);
         }
-        if (broadcast) {
+        if (broadcastSystemMessage) {
             for (ServerPlayer o : Mc.online(sv)) if (o != p) Mc.tell(o, OmniCommand.P + "\u00a76" + s.name + " \u00a77won \u00a7f" + res + "\u00a77 on the Lucky Wheel!");
         }
         for (View v : s.views) {
-            if (v.p.field_7512 == v.g && v.p == p) Scheduler.later(1500, "Wheel delayed work", () -> {
-                if (v.p.field_7512 == v.g) Mc.close(v.p);
+            if (v.p.currentScreenHandler == v.g && v.p == p) Scheduler.later(1500, "Wheel delayed work", () -> {
+                if (v.p.currentScreenHandler == v.g) Mc.close(v.p);
             });
         }
     }
 
-    /** Gives the prize. Returns the text of what was given. */
+    /** Gives the prize. Returns the text nullToEmpty what was given. */
     static String grant(MinecraftServer sv, UUID id, String name, ServerPlayer p, Prize pr) {
         switch (pr.type) {
             case "coins":
@@ -356,7 +356,7 @@ final class Wheel {
     }
 
     // ================= storage =================
-    private static String s(JsonObject o, String k, String d) { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : d; }
+    private static String s(JsonObject o, String k, String d) { return o.has(k) && !o.getValue(k).isJsonNull() ? o.getValue(k).getAsString() : d; }
 
     static void resetDefaults() { defaults(); }
 
@@ -364,7 +364,7 @@ final class Wheel {
         PRIZES.clear();
         // low chances on purpose: the average prize is worth less than one spin. Change everything in /omni admin premium.
         add("no", "nothing", 0, 0, "minecraft:barrier", 520);
-        PRIZES.get(PRIZES.size() - 1).name = "Nothing";
+        PRIZES.getValue(PRIZES.size() - 1).name = "Nothing";
         add("mo", "money", 5000, 0, "minecraft:paper", 160);
         add("c1", "coins", 1, 0, "minecraft:gold_nugget", 150);
         add("sh", "shards", 100, 0, "minecraft:amethyst_shard", 90);
@@ -389,7 +389,7 @@ final class Wheel {
     static synchronized void load() {
         PRIZES.clear();
         enabled = true;
-        broadcast = true;
+        broadcastSystemMessage = true;
         cost = 1;
         cooldown = 0;
         speed = 100;
@@ -400,12 +400,12 @@ final class Wheel {
             return;
         }
         Store.loadFile(FILE, o -> {
-            if (o.has("enabled")) enabled = o.get("enabled").getAsBoolean();
-            if (o.has("broadcast")) broadcast = o.get("broadcast").getAsBoolean();
-            if (o.has("cost")) cost = Math.max(0, o.get("cost").getAsLong());
-            if (o.has("cooldownSeconds")) cooldown = Math.max(0, o.get("cooldownSeconds").getAsInt());
-            if (o.has("speedPercent")) speed = Math.max(25, Math.min(400, o.get("speedPercent").getAsInt()));
-            if (o.has("mode")) mode = o.get("mode").getAsString().equals("chest") ? "chest" : "dialog";
+            if (o.has("enabled")) enabled = o.getValue("enabled").getAsBoolean();
+            if (o.has("broadcastSystemMessage")) broadcastSystemMessage = o.getValue("broadcastSystemMessage").getAsBoolean();
+            if (o.has("cost")) cost = Math.max(0, o.getValue("cost").getAsLong());
+            if (o.has("cooldownSeconds")) cooldown = Math.max(0, o.getValue("cooldownSeconds").getAsInt());
+            if (o.has("speedPercent")) speed = Math.max(25, Math.min(400, o.getValue("speedPercent").getAsInt()));
+            if (o.has("mode")) mode = o.getValue("mode").getAsString().equals("chest") ? "chest" : "dialog";
             if (o.has("prizes")) {
                 for (JsonElement e : o.getAsJsonArray("prizes")) {
                     try {
@@ -417,10 +417,10 @@ final class Wheel {
                         p.item = s(j, "item", p.item);
                         p.command = s(j, "command", "");
                         p.icon = s(j, "icon", p.icon);
-                        p.weight = Math.max(0, j.has("weight") ? j.get("weight").getAsLong() : 10);
-                        p.amount = Math.max(0, j.has("amount") ? j.get("amount").getAsLong() : 1);
-                        p.count = Math.max(1, j.has("count") ? j.get("count").getAsInt() : 1);
-                        p.enabled = !j.has("enabled") || j.get("enabled").getAsBoolean();
+                        p.weight = Math.max(0, j.has("weight") ? j.getValue("weight").getAsLong() : 10);
+                        p.amount = Math.max(0, j.has("amount") ? j.getValue("amount").getAsLong() : 1);
+                        p.count = Math.max(1, j.has("count") ? j.getValue("count").getAsInt() : 1);
+                        p.enabled = !j.has("enabled") || j.getValue("enabled").getAsBoolean();
                         if (!p.id.isEmpty()) PRIZES.add(p);
                     } catch (RuntimeException ex) {
                         Mc.LOG.warn("[OmniTools] wheel.json: a bad prize was skipped");
@@ -434,7 +434,7 @@ final class Wheel {
         try {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", enabled);
-            o.addProperty("broadcast", broadcast);
+            o.addProperty("broadcastSystemMessage", broadcastSystemMessage);
             o.addProperty("cost", cost);
             o.addProperty("cooldownSeconds", cooldown);
             o.addProperty("speedPercent", speed);
@@ -466,7 +466,7 @@ final class Wheel {
         return lit("wheel").requires(OmniCommand::allowed)
                 .executes(c -> {
                     try {
-                        open(c.getSource().method_9211(), c.getSource().method_9207());
+                        open(c.getSource().getServer(), c.getSource().getPlayerOrThrow());
                         return 1;
                     } catch (CommandSyntaxException e) {
                         return fail(c.getSource(), "Only players can use this.");
@@ -474,7 +474,7 @@ final class Wheel {
                 })
                 .then(lit("spin").executes(c -> {
                     try {
-                        spin(c.getSource().method_9211(), c.getSource().method_9207());
+                        spin(c.getSource().getServer(), c.getSource().getPlayerOrThrow());
                         return 1;
                     } catch (CommandSyntaxException e) {
                         return fail(c.getSource(), "Only players can use this.");
@@ -482,7 +482,7 @@ final class Wheel {
                 }))
                 .then(lit("watch").then(arg("player", StringArgumentType.word()).executes(c -> {
                     try {
-                        String err = watchPlayer(c.getSource().method_9211(), c.getSource().method_9207(), str(c, "player"));
+                        String err = watchPlayer(c.getSource().getServer(), c.getSource().getPlayerOrThrow(), str(c, "player"));
                         return err == null ? 1 : fail(c.getSource(), err);
                     } catch (CommandSyntaxException e) {
                         return fail(c.getSource(), "Only players can use this.");

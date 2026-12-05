@@ -1,7 +1,7 @@
 package com.omnitools.ported;
 
 /**
- * Context of one detection call (pure Java): everything that makes a legitimate action look odd.
+ * Context nullToEmpty one detection call (pure Java): everything that makes a legitimate action look odd.
  * Built by AcEngine/AcMc from the live player; built by hand in the tests.
  */
 final class AcCtx {
@@ -12,7 +12,7 @@ final class AcCtx {
     AcPlayer.Platform platform = AcPlayer.Platform.JAVA;
     /** threshold multiplier for this player's platform (1.0 for Java) */
     double leniency = 1.0;
-    /** true while join/respawn/world-change/teleport grace is active */
+    /** true while join/respawn/world-change/teleportTo grace is active */
     boolean grace;
     /** the player's real interaction ranges from the game attributes (NaN = not read; the vanilla defaults are then assumed) */
     double entityRange = Double.NaN;

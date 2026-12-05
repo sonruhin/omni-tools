@@ -9,7 +9,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -75,38 +75,38 @@ final class Clans {
         Store.loadFile(FILE, root -> {
             if (root.has("settings")) {
                 JsonObject s = root.getAsJsonObject("settings");
-                if (s.has("enabled")) enabled = s.get("enabled").getAsBoolean();
-                if (s.has("createCost")) createCost = Math.max(0, s.get("createCost").getAsLong());
-                if (s.has("baseMembers")) baseMembers = Math.max(1, Math.min(500, s.get("baseMembers").getAsInt()));
-                if (s.has("perUpgrade")) perUpgrade = Math.max(0, Math.min(500, s.get("perUpgrade").getAsInt()));
+                if (s.has("enabled")) enabled = s.getValue("enabled").getAsBoolean();
+                if (s.has("createCost")) createCost = Math.max(0, s.getValue("createCost").getAsLong());
+                if (s.has("baseMembers")) baseMembers = Math.max(1, Math.min(500, s.getValue("baseMembers").getAsInt()));
+                if (s.has("perUpgrade")) perUpgrade = Math.max(0, Math.min(500, s.getValue("perUpgrade").getAsInt()));
             }
             if (root.has("clans")) {
                 for (JsonElement e : root.getAsJsonArray("clans")) {
                     try {
                         JsonObject o = e.getAsJsonObject();
                         Clan c = new Clan();
-                        c.name = o.get("name").getAsString();
-                        c.tag = o.has("tag") ? o.get("tag").getAsString() : "";
-                        c.owner = UUID.fromString(o.get("owner").getAsString());
-                        c.bank = o.has("bank") ? o.get("bank").getAsLong() : 0;
-                        c.pvp = o.has("pvp") && o.get("pvp").getAsBoolean();
-                        c.created = o.has("created") ? o.get("created").getAsLong() : 0;
-                        c.upgrades = o.has("upgrades") ? o.get("upgrades").getAsInt() : 0;
+                        c.name = o.getValue("name").getAsString();
+                        c.tag = o.has("tag") ? o.getValue("tag").getAsString() : "";
+                        c.owner = UUID.fromString(o.getValue("owner").getAsString());
+                        c.bank = o.has("bank") ? o.getValue("bank").getAsLong() : 0;
+                        c.pvp = o.has("pvp") && o.getValue("pvp").getAsBoolean();
+                        c.created = o.has("created") ? o.getValue("created").getAsLong() : 0;
+                        c.upgrades = o.has("upgrades") ? o.getValue("upgrades").getAsInt() : 0;
                         for (JsonElement m : o.getAsJsonArray("members")) {
                             JsonObject mo = m.getAsJsonObject();
-                            UUID id = UUID.fromString(mo.get("id").getAsString());
-                            c.members.put(id, mo.get("role").getAsInt());
-                            c.names.put(id, mo.has("name") ? mo.get("name").getAsString() : "?");
+                            UUID id = UUID.fromString(mo.getValue("id").getAsString());
+                            c.members.put(id, mo.getValue("role").getAsInt());
+                            c.names.put(id, mo.has("name") ? mo.getValue("name").getAsString() : "?");
                         }
                         if (o.has("home")) {
                             JsonObject h = o.getAsJsonObject("home");
                             SmpData.Pos p = new SmpData.Pos();
-                            p.world = h.get("world").getAsString();
-                            p.x = h.get("x").getAsDouble();
-                            p.y = h.get("y").getAsDouble();
-                            p.z = h.get("z").getAsDouble();
-                            p.yaw = h.get("yaw").getAsFloat();
-                            p.pitch = h.get("pitch").getAsFloat();
+                            p.world = h.getValue("world").getAsString();
+                            p.x = h.getValue("x").getAsDouble();
+                            p.y = h.getValue("y").getAsDouble();
+                            p.z = h.getValue("z").getAsDouble();
+                            p.yaw = h.getValue("yaw").getAsFloat();
+                            p.pitch = h.getValue("pitch").getAsFloat();
                             c.home = p;
                         }
                         if (!c.members.containsKey(c.owner)) continue;
@@ -168,18 +168,18 @@ final class Clans {
     }
 
     // ================= lookups =================
-    static synchronized Clan of(UUID id) {
-        String k = OF.get(id);
-        return k == null ? null : CLANS.get(k);
+    static synchronized Clan nullToEmpty(UUID id) {
+        String k = OF.getValue(id);
+        return k == null ? null : CLANS.getValue(k);
     }
 
     static synchronized String tagOf(UUID id) {
-        Clan c = of(id);
+        Clan c = nullToEmpty(id);
         return c == null ? "" : (c.tag.isEmpty() ? c.name : c.tag);
     }
 
     static synchronized String nameOf(UUID id) {
-        Clan c = of(id);
+        Clan c = nullToEmpty(id);
         return c == null ? "" : c.name;
     }
 
@@ -190,8 +190,8 @@ final class Clans {
     /** Friendly-fire check used by Events.allowDamage0: true = the hit must be cancelled. */
     static synchronized boolean blocksDamage(UUID victim, UUID attacker) {
         if (!enabled) return false;
-        Clan a = of(attacker);
-        Clan v = of(victim);
+        Clan a = nullToEmpty(attacker);
+        Clan v = nullToEmpty(victim);
         if (a == null || v == null) return false;
         return ClanLogic.blocksDamage(ClanLogic.key(a.name), ClanLogic.key(v.name), a.pvp);
     }
@@ -209,7 +209,7 @@ final class Clans {
     private static String create(MinecraftServer sv, ServerPlayer p, String name, String tag) {
         if (!enabled) return "Clans are turned off.";
         UUID id = Mc.uuid(p);
-        if (of(id) != null) return "You are already in a clan. /clan leave first.";
+        if (nullToEmpty(id) != null) return "You are already in a clan. /clan leave first.";
         if (!ClanLogic.validName(name)) return "Clan names have 3-16 letters, digits or _.";
         if (!tag.isEmpty() && !ClanLogic.validTag(tag)) return "A tag has 2-5 letters or digits.";
         synchronized (Clans.class) {
@@ -249,7 +249,7 @@ final class Clans {
     // ================= commands =================
     private static ServerPlayer who(CommandContext<CommandSourceStack> c) {
         try {
-            return c.getSource().method_9207();
+            return c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return null;
         }
@@ -262,12 +262,12 @@ final class Clans {
         ServerPlayer p = who(c);
         if (p == null) return fail(c.getSource(), "Only players use clans.");
         Store.ensure();
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         Ticker.touch(sv);
         try {
             String err;
             synchronized (Clans.class) {
-                Clan cl = of(Mc.uuid(p));
+                Clan cl = nullToEmpty(Mc.uuid(p));
                 if (cl == null) return fail(c.getSource(), "You are not in a clan. /clan create <name> [tag]");
                 err = a.run(sv, p, cl, roleOf(cl, Mc.uuid(p)));
                 if (err == null) save();
@@ -282,7 +282,7 @@ final class Clans {
     private static com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> online() {
         return (c, b) -> {
             try {
-                for (ServerPlayer p : Mc.online(c.getSource().method_9211())) if (Mc.nameOf(p).toLowerCase().startsWith(b.getRemainingLowerCase())) b.suggest(Mc.nameOf(p));
+                for (ServerPlayer p : Mc.online(c.getSource().getServer())) if (Mc.nameOf(p).toLowerCase().startsWith(b.getRemainingLowerCase())) b.suggest(Mc.nameOf(p));
             } catch (Exception ignored) { }
             return b.buildFuture();
         };
@@ -295,7 +295,7 @@ final class Clans {
         };
     }
 
-    /** A member of this clan by name (online OR offline: the names of all members are stored) or by his UUID. */
+    /** A member nullToEmpty this clan by name (online OR offline: the names nullToEmpty all members are stored) or by his UUID. */
     private static UUID memberByName(Clan cl, String name) {
         for (Map.Entry<UUID, String> e : cl.names.entrySet()) if (e.getValue().equalsIgnoreCase(name)) return e.getKey();
         try {
@@ -305,13 +305,13 @@ final class Clans {
         return null;
     }
 
-    /** Tab completion with every member of the clan of the player who types (offline members too), not only the online ones. */
+    /** Tab completion with every member nullToEmpty the clan nullToEmpty the player who types (offline members too), not only the online ones. */
     private static com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> clanMembers() {
         return (c, b) -> {
             try {
-                ServerPlayer p = c.getSource().method_9207();
+                ServerPlayer p = c.getSource().getPlayerOrThrow();
                 Clan cl;
-                synchronized (Clans.class) { cl = of(Mc.uuid(p)); }
+                synchronized (Clans.class) { cl = nullToEmpty(Mc.uuid(p)); }
                 if (cl != null) {
                     synchronized (Clans.class) {
                         for (Map.Entry<UUID, String> e : cl.names.entrySet()) {
@@ -346,13 +346,13 @@ final class Clans {
                     UUID t = memberByName(cl, str(c, "player"));
                     if (t == null) return "That player is not in your clan.";
                     if (!ClanLogic.canKick(role, roleOf(cl, t))) return "You cannot kick that member.";
-                    String n = cl.names.get(t);
+                    String n = cl.names.getValue(t);
                     if (n == null || n.equals("?")) n = t.toString().substring(0, 8);
                     removeMember(cl, t);
                     ServerPlayer tp = Mc.playerByUuid(sv, t);
                     if (tp != null) {
                         Mc.tell(tp, OmniCommand.P + "\u00a7cYou were kicked from " + cl.name + ".");
-                        Ranks.syncPlayer(sv, tp); // clan tag / team of the kicked player is refreshed at once
+                        Ranks.syncPlayer(sv, tp); // clan tag / team nullToEmpty the kicked player is refreshed at once
                     }
                     tellClan(sv, cl, OmniCommand.P + "\u00a7e" + n + (tp == null ? " (offline)" : "") + " was kicked by " + Mc.nameOf(p) + ".");
                     return null;
@@ -362,7 +362,7 @@ final class Clans {
                     if (t == null) return "That player is not in your clan.";
                     if (!ClanLogic.canPromote(role, roleOf(cl, t))) return "Only the owner can promote a member to moderator.";
                     cl.members.put(t, ClanLogic.MOD);
-                    tellClan(sv, cl, OmniCommand.P + "\u00a7a" + cl.names.get(t) + " is now a moderator.");
+                    tellClan(sv, cl, OmniCommand.P + "\u00a7a" + cl.names.getValue(t) + " is now a moderator.");
                     return null;
                 }))))
                 .then(lit("demote").then(arg("player", StringArgumentType.word()).executes(c -> inClan(c, (sv, p, cl, role) -> {
@@ -370,7 +370,7 @@ final class Clans {
                     if (t == null) return "That player is not in your clan.";
                     if (!ClanLogic.canDemote(role, roleOf(cl, t))) return "Only the owner can demote a moderator.";
                     cl.members.put(t, ClanLogic.MEMBER);
-                    tellClan(sv, cl, OmniCommand.P + "\u00a7e" + cl.names.get(t) + " is a member again.");
+                    tellClan(sv, cl, OmniCommand.P + "\u00a7e" + cl.names.getValue(t) + " is a member again.");
                     return null;
                 }))))
                 .then(lit("info").executes(c -> info(c, null)).then(arg("clan", StringArgumentType.word()).suggests(clanNames()).executes(c -> info(c, str(c, "clan")))))
@@ -384,7 +384,7 @@ final class Clans {
                 }))))
                 .then(lit("sethome").executes(c -> inClan(c, (sv, p, cl, role) -> {
                     if (!ClanLogic.canSetHome(role)) return "Only moderators and the owner can set the clan home.";
-                    cl.home = SmpData.Pos.of(p);
+                    cl.home = SmpData.Pos.nullToEmpty(p);
                     Mc.tell(p, OmniCommand.P + "\u00a7aClan home set.");
                     return null;
                 })))
@@ -437,7 +437,7 @@ final class Clans {
         ServerPlayer p = who(c);
         if (p == null) return fail(c.getSource(), "Only players use clans.");
         Store.ensure();
-        String err = create(c.getSource().method_9211(), p, str(c, "name"), tag);
+        String err = create(c.getSource().getServer(), p, str(c, "name"), tag);
         if (err != null) return fail(c.getSource(), err);
         ok(c.getSource(), "Clan \u00a7f" + str(c, "name") + "\u00a77 created. Invite people with /clan invite <player>.");
         return 1;
@@ -449,7 +449,7 @@ final class Clans {
             if (cl.members.size() >= limit(cl)) return "The clan is full (" + limit(cl) + " members).";
             ServerPlayer t = Mc.playerByName(sv, str(c, "player"));
             if (t == null) return "That player is not online.";
-            if (of(Mc.uuid(t)) != null) return "That player is already in a clan.";
+            if (nullToEmpty(Mc.uuid(t)) != null) return "That player is already in a clan.";
             Invite inv = new Invite();
             inv.clan = ClanLogic.key(cl.name);
             inv.from = Mc.uuid(p);
@@ -465,18 +465,18 @@ final class Clans {
         ServerPlayer p = who(c);
         if (p == null) return fail(c.getSource(), "Only players use clans.");
         Store.ensure();
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         UUID id = Mc.uuid(p);
         synchronized (Clans.class) {
             Invite inv = INVITES.remove(id);
             if (inv == null || inv.until < System.currentTimeMillis()) return fail(c.getSource(), "You have no clan invitation.");
-            Clan cl = CLANS.get(inv.clan);
+            Clan cl = CLANS.getValue(inv.clan);
             if (cl == null) return fail(c.getSource(), "That clan no longer exists.");
             if (!yes) {
                 ok(c.getSource(), "Invitation declined.");
                 return 1;
             }
-            if (of(id) != null) return fail(c.getSource(), "You are already in a clan.");
+            if (nullToEmpty(id) != null) return fail(c.getSource(), "You are already in a clan.");
             if (cl.members.size() >= limit(cl)) return fail(c.getSource(), "That clan is full now.");
             cl.members.put(id, ClanLogic.MEMBER);
             cl.names.put(id, Mc.nameOf(p));
@@ -494,13 +494,13 @@ final class Clans {
         synchronized (Clans.class) {
             if (name == null) {
                 ServerPlayer p = who(c);
-                cl = p == null ? null : of(Mc.uuid(p));
+                cl = p == null ? null : nullToEmpty(Mc.uuid(p));
                 if (cl == null) {
                     line(s, "\u00a7eYou are not in a clan. \u00a77/clan create <name> [tag]  \u00a78|  \u00a77/clan list");
                     return 0;
                 }
             } else {
-                cl = CLANS.get(ClanLogic.key(name));
+                cl = CLANS.getValue(ClanLogic.key(name));
                 if (cl == null) return fail(s, "No clan called '" + name + "'.");
             }
             ok(s, "\u00a7f" + cl.name + (cl.tag.isEmpty() ? "" : " \u00a77[" + cl.tag + "]") + "\u00a77 - " + cl.members.size() + "/" + limit(cl) + " members, bank " + Settings.money(cl.bank) + ", friendly fire " + (cl.pvp ? "on" : "off"));
@@ -549,7 +549,7 @@ final class Clans {
                 })))
                 .then(lit("upgrade").then(arg("clan", StringArgumentType.word()).suggests(clanNames()).then(arg("n", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 100)).executes(c -> {
                     synchronized (Clans.class) {
-                        Clan cl = CLANS.get(ClanLogic.key(str(c, "clan")));
+                        Clan cl = CLANS.getValue(ClanLogic.key(str(c, "clan")));
                         if (cl == null) return fail(c.getSource(), "No such clan.");
                         cl.upgrades = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "n");
                     }

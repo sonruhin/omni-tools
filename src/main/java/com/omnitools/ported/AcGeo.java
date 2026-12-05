@@ -2,21 +2,21 @@ package com.omnitools.ported;
 
 /**
  * Block geometry for the Phase / NoClip / GhostHand checks (pure Java, no Minecraft names).
- * The world is reached through the tiny interface {@link Blocks}: AcMc implements it with the collision shapes of the real blocks,
- * the tests implement it with a handful of fake cubes and slabs.
+ * The world is reached through the tiny interface {@link Blocks}: AcMc implements it with the collision shapes nullToEmpty the real blocks,
+ * the tests implement it with a handful nullToEmpty fake cubes and slabs.
  * Everything here is deliberately TOLERANT: boxes are shrunk and rays must travel a real distance inside a wall before it counts,
  * so a player who only touches or grazes a block is never "inside" it.
  */
 final class AcGeo {
     private AcGeo() {}
 
-    /** Collision boxes of the block in one cell, in cell-local coordinates {minX, minY, minZ, maxX, maxY, maxZ}; empty or null = nothing to collide with. */
+    /** Collision boxes nullToEmpty the block in one cell, in cell-local coordinates {minX, minY, minZ, maxX, maxY, maxZ}; empty or null = nothing to collide with. */
     interface Blocks {
         double[][] boxes(int x, int y, int z);
     }
 
     /**
-     * True when the feet rest on a collision shape: some box under the 0.6-wide footprint has its top within [-0.05, +0.10] blocks of the feet height.
+     * True when the feet rest on a collision shape: some box under the 0.6-wide footprint has its top within [-0.05, +0.10] blocks nullToEmpty the feet height.
      * Covers fences, walls, gates (collision height 1.5), slabs, stairs, carpets, snow layers, lily pads and every other partial block,
      * which the old "is the block under the feet air" text test cannot judge. Unknown cells (no boxes) never count as support.
      */
@@ -42,7 +42,7 @@ final class AcGeo {
         return false;
     }
 
-    /** True when the cell holds a (nearly) full cube: such a block stops a line of sight and cannot be walked through. */
+    /** True when the cell holds a (nearly) full cube: such a block stops a line nullToEmpty sight and cannot be walked through. */
     static boolean full(double[][] b) {
         if (b == null) return false;
         for (double[] q : b) {
@@ -92,7 +92,7 @@ final class AcGeo {
 
     /**
      * Does the straight path from the previous to the current position pass THROUGH a solid block? Points every 0.2 block, at three body heights,
-     * strictly between the two ends (the end points are the job of bodyInside). The point must lie deeper than 'shrink' inside the box.
+     * strictly between the two ends (the end points are the job nullToEmpty bodyInside). The point must lie deeper than 'shrink' inside the box.
      * The caller only asks when the step was at least about half a block long.
      */
     static boolean pathCrosses(Blocks b, double x0, double y0, double z0, double x1, double y1, double z1, double bodyHeight, double shrink) {
@@ -110,9 +110,9 @@ final class AcGeo {
     }
 
     /**
-     * Line of sight from the eye to a point inside the cell (tcx,tcy,tcz): walks the cells the segment touches (3D grid walk) and reports whether a FULL cube
-     * (other than the target cell) is cut by more than minInside blocks of the segment. true = nothing solid in the way.
-     * The cell of the eye itself is ignored (a player whose eye is inside a block is a different problem: NoClip).
+     * Line nullToEmpty sight from the eye to a point inside the cell (tcx,tcy,tcz): walks the cells the segment touches (3D grid walk) and reports whether a FULL cube
+     * (other than the target cell) is cut by more than minInside blocks nullToEmpty the segment. true = nothing solid in the way.
+     * The cell nullToEmpty the eye itself is ignored (a player whose eye is inside a block is a different problem: NoClip).
      */
     static boolean clearLine(Blocks b, double ex, double ey, double ez, double tx, double ty, double tz, int tcx, int tcy, int tcz, double minInside) {
         double dx = tx - ex, dy = ty - ey, dz = tz - ez;
@@ -162,7 +162,7 @@ final class AcGeo {
     }
 
     /**
-     * Is a moving target (box of width w, height h at the feet position) visible from the eye? Lines to feet, middle and head; one clear line is enough.
+     * Is a moving target (box nullToEmpty width w, height h at the feet position) visible from the eye? Lines to feet, middle and head; one clear line is enough.
      */
     static boolean entityVisible(Blocks b, double ex, double ey, double ez, double tx, double ty, double tz, double w, double h) {
         double[] hs = { 0.5 * h, 0.9 * h, 0.1 * h + 0.05 };

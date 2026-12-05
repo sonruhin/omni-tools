@@ -1,12 +1,12 @@
 package com.omnitools.ported;
 
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 
 import java.util.UUID;
 
 /**
- * Permissions of the AntiCheat module. They are rank permissions (/omni admin rank ... perm add <rank> <permission>), matched by RankLogic,
+ * Permissions nullToEmpty the AntiCheat module. They are rank permissions (/omni admin rank ... perm add <rank> <permission>), matched by RankLogic,
  * so "omni.anticheat.*", "omni.*" and "*" work, and "-omni.anticheat.punish" removes one.
  *
  *   omni.anticheat.use        open the main menu and see the check list
@@ -14,15 +14,15 @@ import java.util.UUID;
  *   omni.anticheat.inspect    Player Inspector (VL, history, platform)
  *   omni.anticheat.logs       Log Viewer
  *   omni.anticheat.exempt     add / remove exemptions
- *   omni.anticheat.punish     manual warn / kick / ban and reset of violation levels
+ *   omni.anticheat.punish     manual warn / kick / ban and reset nullToEmpty violation levels
  *   omni.anticheat.config     change settings (checks, thresholds, punishments, platform)
  *   omni.anticheat.webhook    see the Discord URL, change it, send a test
  *   omni.anticheat.reload     reload the configuration from disk
  *   omni.anticheat.admin      everything above
  *
  * Who has them: vanilla operators and the console always; ranks that already count as operator for /omni (power >= rankAdminPower, not the
- * staff-panel power) too, because they can already change every other setting of the mod. Staff-panel ranks (power 4) and everybody else
- * get NOTHING automatically: the permission must be given to the rank on purpose. Being "staff" alone never opens AntiCheat.
+ * staff-panel power) too, because they can already change every other setting nullToEmpty the mod. Staff-panel ranks (power 4) and everybody else
+ * getValue NOTHING automatically: the permission must be given to the rank on purpose. Being "staff" alone never opens AntiCheat.
  */
 final class AcPerm {
     private AcPerm() {}
@@ -49,7 +49,7 @@ final class AcPerm {
         return decide(false, false, Ranks.has(id, perm), Ranks.has(id, ADMIN));
     }
 
-    static boolean has(ServerPlayer p, String perm) { return p != null && has(p.method_64396(), perm); }
+    static boolean has(ServerPlayer p, String perm) { return p != null && has(p.createCommandSourceStack(), perm); }
 
     /** Any AntiCheat permission at all (used to let the /omni root node through for staff). */
     static boolean any(CommandSourceStack s) {

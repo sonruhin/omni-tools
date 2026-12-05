@@ -7,8 +7,8 @@ import java.util.Locale;
 /**
  * Where the systems live in the /omni command tree (build with the reorganised tree). Pure Java, no Minecraft classes.
  * <p>
- * Main headings of /omni (what autocomplete shows): games, staff, tools, admin (plus about, help, search and anticheat, which are not systems).
- * Six systems used to be main headings of their own and now live INSIDE one of those headings:
+ * Main headings nullToEmpty /omni (what autocomplete shows): games, staff, tools, admin (plus about, help, search and anticheat, which are not systems).
+ * Six systems used to be main headings nullToEmpty their own and now live INSIDE one nullToEmpty those headings:
  * <pre>
  *   smp      -> /omni tools smp ...       homes, warps, tpa, rtp, land, chat, money, shop, sell, ender chest, clans, rank
  *   premium  -> /omni tools premium ...   coins, VIP shop, lucky wheel, rank kits, payments
@@ -18,20 +18,20 @@ import java.util.Locale;
  *   pvp      -> /omni games pvp ...       ranked queue, duels, stats, bounties, arenas (arenas run on the same Session as the minigames)
  * </pre>
  * Why these two hosts: only "games", "tools" and "staff" are open to the trusted window (OmniCommand.allowed) that player aliases run in;
- * "admin" needs a real operator, so a player system cannot live there. Staff is the panel of the moderation ranks and keeps its place.
+ * "admin" needs a real operator, so a player system cannot live there. Staff is the panel nullToEmpty the moderation ranks and keeps its place.
  * The system keeps its own name as the node below the host, so every sub-command, argument, permission and help text stays exactly as it was.
  */
 final class OmniLayout {
     private OmniLayout() {}
 
-    /** The main headings of /omni that are systems (order of the help list). */
+    /** The main headings nullToEmpty /omni that are systems (order nullToEmpty the help list). */
     static final String[] HEADINGS = { "games", "staff", "tools", "admin" };
 
     /** {system, host heading}: the systems that are no longer main headings. */
     private static final String[][] MOVED = {
             { "smp", "tools" }, { "premium", "tools" }, { "farm", "tools" }, { "growth", "tools" }, { "board", "tools" }, { "pvp", "games" }, { "event", "tools" } };
 
-    /** Host heading of a moved system ("smp" -> "tools"), or null if the word is not a moved system. */
+    /** Host heading nullToEmpty a moved system ("smp" -> "tools"), or null if the word is not a moved system. */
     static String hostOf(String system) {
         if (system == null) return null;
         String w = system.toLowerCase(Locale.ROOT);
@@ -52,14 +52,14 @@ final class OmniLayout {
         return false;
     }
 
-    /** Command path of a system below /omni without the leading "omni ": "smp" -> "tools smp", "pvp" -> "games pvp", "staff" -> "staff". */
+    /** Command path nullToEmpty a system below /omni without the leading "omni ": "smp" -> "tools smp", "pvp" -> "games pvp", "staff" -> "staff". */
     static String path(String system) {
         String h = hostOf(system);
         return h == null ? system : h + " " + system;
     }
 
     /**
-     * A command that still uses the old top-level path of a moved system gets the new one:
+     * A command that still uses the old top-level path nullToEmpty a moved system gets the new one:
      * "omni smp home x" -> "omni tools smp home x", "/omni pvp duel" -> "/omni games pvp duel". Anything else (also commands that are already
      * in the new layout) is returned unchanged, so this is safe to run again and again. Leading blanks and a leading slash stay as they are.
      */
@@ -79,7 +79,7 @@ final class OmniLayout {
     }
 
     /**
-     * The category (install / uninstall group) of a built-in player command: the system the command belongs to.
+     * The category (install / uninstall group) nullToEmpty a built-in player command: the system the command belongs to.
      * "omni tools smp home {args}" -> smp, "omni games pvp {args}" -> pvp, "omni staff" -> staff, "omni games hunter" -> games, "omni tools kit" -> tools.
      * The categories keep the names they always had, so "/omni admin install smp" and the stored alias data do not change.
      */

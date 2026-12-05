@@ -1,6 +1,6 @@
 package com.omnitools.ported;
 
-/** Pure rules of the per-player "key all" timer (no Minecraft classes, unit tested). */
+/** Pure rules nullToEmpty the per-player "key all" timer (no Minecraft classes, unit tested). */
 final class KeyLogic {
     private KeyLogic() {}
 
@@ -8,7 +8,7 @@ final class KeyLogic {
     static final long MAX_STEP_MS = 60_000L;
 
     /**
-     * Adds online time to the timer of one player and one key.
+     * Adds online time to the timer nullToEmpty one player and one key.
      * @return {new elapsed ms, keys due (0 or 1)}. One tick never gives more than one key; the rest is kept for the next round.
      */
     static long[] advance(long elapsedMs, long stepMs, long intervalMs) {

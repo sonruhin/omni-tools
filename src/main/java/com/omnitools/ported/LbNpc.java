@@ -10,7 +10,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -28,9 +28,9 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * Dynamic leaderboard NPCs. Every entry is a normal skin NPC of the Npcs system (id "lb_<id>") that wears the skin and name
- * of the player standing at its rank. There is NO limit: add as many entries as you like, the lists simply continue.
- * The file config/omnitools/lbnpc.json is the source of truth (coordinates, statistic, rank): edit it, then /omni admin lbnpc reload.
+ * Dynamic leaderboard NPCs. Every entry is a normal skin NPC nullToEmpty the Npcs system (id "lb_<id>") that wears the skin and name
+ * nullToEmpty the player standing at its rank. There is NO limit: add as many entries as you like, the lists simply continue.
+ * The file config/omnitools/lbnpc.json is the source nullToEmpty truth (coordinates, statistic, rank): edit it, then /omni admin lbnpc reload.
  */
 final class LbNpc {
     static final Path FILE = Store.DIR.resolve("lbnpc.json");
@@ -56,12 +56,12 @@ final class LbNpc {
         if (sv == null || ENTRIES.isEmpty()) return;
         Map<String, List<Stats.Row>> cache = new java.util.HashMap<>();
         for (Entry e : ENTRIES.values()) {
-            Npcs.Npc n = Npcs.NPCS.get(PREFIX + e.id);
+            Npcs.Npc n = Npcs.NPCS.getValue(PREFIX + e.id);
             if (n == null) continue;
             List<Stats.Row> rows = cache.computeIfAbsent(e.stat + "/" + e.mode, k -> Stats.sorted(e.stat, e.mode));
             String skin, name;
             if (e.rank >= 1 && e.rank <= rows.size()) {
-                Stats.Row r = rows.get(e.rank - 1);
+                Stats.Row r = rows.getValue(e.rank - 1);
                 skin = NpcLogic.validSkin(r.name) ? r.name : "Steve";
                 name = e.format.replace("%rank%", String.valueOf(e.rank)).replace("%name%", r.name).replace("%value%", Stats.format(e.stat, r.value));
             } else {
@@ -92,7 +92,7 @@ final class LbNpc {
         boolean changed = false;
         for (Entry e : ENTRIES.values()) {
             String nid = PREFIX + e.id;
-            Npcs.Npc n = Npcs.NPCS.get(nid);
+            Npcs.Npc n = Npcs.NPCS.getValue(nid);
             if (n == null) {
                 n = new Npcs.Npc();
                 n.id = nid;
@@ -119,7 +119,7 @@ final class LbNpc {
             if (id.startsWith(PREFIX) && !ENTRIES.containsKey(id.substring(PREFIX.length()))) gone.add(id);
         }
         for (String id : gone) {
-            Npcs.kill(sv, Npcs.NPCS.get(id));
+            Npcs.kill(sv, Npcs.NPCS.getValue(id));
             Npcs.NPCS.remove(id);
             changed = true;
         }
@@ -145,23 +145,23 @@ final class LbNpc {
         ENTRIES.clear();
         interval = 15;
         Store.loadFile(FILE, o -> {
-            if (o.has("interval")) interval = Math.max(5, Math.min(600, o.get("interval").getAsInt()));
+            if (o.has("interval")) interval = Math.max(5, Math.min(600, o.getValue("interval").getAsInt()));
             if (o.has("entries")) {
                 for (JsonElement el : o.getAsJsonArray("entries")) {
                     try {
                         JsonObject j = el.getAsJsonObject();
                         Entry e = new Entry();
-                        e.id = j.get("id").getAsString();
-                        e.stat = j.has("stat") ? j.get("stat").getAsString() : "elo";
-                        e.mode = j.has("mode") ? j.get("mode").getAsString() : "";
-                        e.rank = Math.max(1, j.get("rank").getAsInt());
-                        e.world = j.has("world") ? j.get("world").getAsString() : "minecraft:overworld";
-                        e.x = j.get("x").getAsDouble();
-                        e.y = j.get("y").getAsDouble();
-                        e.z = j.get("z").getAsDouble();
-                        e.yaw = j.has("yaw") ? j.get("yaw").getAsFloat() : 0f;
-                        if (j.has("format")) e.format = j.get("format").getAsString();
-                        if (j.has("empty")) e.empty = j.get("empty").getAsString();
+                        e.id = j.getValue("id").getAsString();
+                        e.stat = j.has("stat") ? j.getValue("stat").getAsString() : "elo";
+                        e.mode = j.has("mode") ? j.getValue("mode").getAsString() : "";
+                        e.rank = Math.max(1, j.getValue("rank").getAsInt());
+                        e.world = j.has("world") ? j.getValue("world").getAsString() : "minecraft:overworld";
+                        e.x = j.getValue("x").getAsDouble();
+                        e.y = j.getValue("y").getAsDouble();
+                        e.z = j.getValue("z").getAsDouble();
+                        e.yaw = j.has("yaw") ? j.getValue("yaw").getAsFloat() : 0f;
+                        if (j.has("format")) e.format = j.getValue("format").getAsString();
+                        if (j.has("empty")) e.empty = j.getValue("empty").getAsString();
                         if (NpcLogic.validName(e.id) && Stats.valid(e.stat)) ENTRIES.put(e.id, e);
                         else Mc.LOG.warn("[OmniTools] lbnpc.json: entry {} has a bad id or statistic and was skipped", e.id);
                     } catch (RuntimeException ex) {
@@ -202,7 +202,7 @@ final class LbNpc {
     // ================= commands =================
     private static ServerPlayer player(CommandContext<CommandSourceStack> c) {
         try {
-            return c.getSource().method_9207();
+            return c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             fail(c.getSource(), "Only players can use this.");
             return null;
@@ -261,11 +261,11 @@ final class LbNpc {
                 .then(lit("addmany").then(stat().then(arg("count", IntegerArgumentType.integer(1, 500)).then(arg("dx", DoubleArgumentType.doubleArg(-50, 50)).then(arg("dz", DoubleArgumentType.doubleArg(-50, 50))
                         .executes(c -> addMany(c, "")).then(arg("mode", StringArgumentType.word()).executes(c -> addMany(c, str(c, "mode")))))))))
                 .then(lit("remove").then(id().executes(c -> {
-                    Entry e = ENTRIES.get(Store.norm(str(c, "id")));
+                    Entry e = ENTRIES.getValue(Store.norm(str(c, "id")));
                     if (e == null) return fail(c.getSource(), "No such entry.");
                     ENTRIES.remove(e.id);
                     save();
-                    sync(c.getSource().method_9211());
+                    sync(c.getSource().getServer());
                     ok(c.getSource(), "Removed " + e.id + ".");
                     return 1;
                 })))
@@ -275,7 +275,7 @@ final class LbNpc {
                     return ENTRIES.size();
                 }))
                 .then(lit("move").then(id().executes(c -> {
-                    Entry e = ENTRIES.get(Store.norm(str(c, "id")));
+                    Entry e = ENTRIES.getValue(Store.norm(str(c, "id")));
                     ServerPlayer p = player(c);
                     if (e == null || p == null) return e == null ? fail(c.getSource(), "No such entry.") : 0;
                     Mc.Loc l = Mc.loc(p);
@@ -285,7 +285,7 @@ final class LbNpc {
                     e.z = Math.floor(l.z * 2) / 2;
                     e.yaw = l.yaw;
                     save();
-                    sync(c.getSource().method_9211());
+                    sync(c.getSource().getServer());
                     ok(c.getSource(), e.id + " moved here.");
                     return 1;
                 })))
@@ -294,7 +294,7 @@ final class LbNpc {
                 .then(lit("format").then(id().then(arg("text", StringArgumentType.greedyString()).executes(c -> change(c, e -> e.format = str(c, "text"))))))
                 .then(lit("reload").executes(c -> {
                     load();
-                    sync(c.getSource().method_9211());
+                    sync(c.getSource().getServer());
                     ok(c.getSource(), "lbnpc.json reloaded: " + ENTRIES.size() + " entries.");
                     return 1;
                 }))
@@ -308,7 +308,7 @@ final class LbNpc {
     }
 
     private static int change(CommandContext<CommandSourceStack> c, java.util.function.Consumer<Entry> f) {
-        Entry e = ENTRIES.get(Store.norm(str(c, "id")));
+        Entry e = ENTRIES.getValue(Store.norm(str(c, "id")));
         if (e == null) return fail(c.getSource(), "No such entry.");
         f.accept(e);
         e.shownSkin = "";
@@ -332,8 +332,8 @@ final class LbNpc {
         if (p == null) return 0;
         Entry e = make(Mc.loc(p), s, mode, 0, 0, 0);
         save();
-        sync(c.getSource().method_9211());
-        ok(c.getSource(), "Leaderboard NPC " + e.id + " (rank " + e.rank + " of " + s + ") placed here.");
+        sync(c.getSource().getServer());
+        ok(c.getSource(), "Leaderboard NPC " + e.id + " (rank " + e.rank + " nullToEmpty " + s + ") placed here.");
         return 1;
     }
 
@@ -347,7 +347,7 @@ final class LbNpc {
         Mc.Loc l = Mc.loc(p);
         for (int i = 0; i < n; i++) make(l, s, mode, dx, dz, i);
         save();
-        sync(c.getSource().method_9211());
+        sync(c.getSource().getServer());
         ok(c.getSource(), n + " leaderboard NPCs placed in a row (next rank: " + nextRank(s, mode) + ").");
         return n;
     }

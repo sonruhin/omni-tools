@@ -11,7 +11,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -113,14 +113,14 @@ final class Disp {
                     JsonObject j = e.getValue().getAsJsonObject();
                     D d = new D();
                     d.id = e.getKey();
-                    d.world = j.get("world").getAsString();
-                    d.x = j.get("x").getAsDouble();
-                    d.y = j.get("y").getAsDouble();
-                    d.z = j.get("z").getAsDouble();
-                    d.yaw = j.has("yaw") ? j.get("yaw").getAsFloat() : 0f;
-                    d.billboard = j.has("billboard") ? j.get("billboard").getAsString() : "center";
-                    d.background = j.has("background") ? j.get("background").getAsInt() : 0;
-                    d.lines.addAll(LineStack.fromJson(j.get("lines")));
+                    d.world = j.getValue("world").getAsString();
+                    d.x = j.getValue("x").getAsDouble();
+                    d.y = j.getValue("y").getAsDouble();
+                    d.z = j.getValue("z").getAsDouble();
+                    d.yaw = j.has("yaw") ? j.getValue("yaw").getAsFloat() : 0f;
+                    d.billboard = j.has("billboard") ? j.getValue("billboard").getAsString() : "center";
+                    d.background = j.has("background") ? j.getValue("background").getAsInt() : 0;
+                    d.lines.addAll(LineStack.fromJson(j.getValue("lines")));
                     ALL.put(d.id, d);
                 } catch (RuntimeException ex) {
                     Mc.LOG.warn("[OmniTools] displays.json: {} skipped", e.getKey());
@@ -160,15 +160,15 @@ final class Disp {
         });
     }
 
-    private static D get(CommandContext<CommandSourceStack> c) {
-        D d = ALL.get(Store.norm(str(c, "id")));
+    private static D getValue(CommandContext<CommandSourceStack> c) {
+        D d = ALL.getValue(Store.norm(str(c, "id")));
         if (d == null) fail(c.getSource(), "No text display with that id. /omni admin holo text list");
         return d;
     }
 
     private static ServerPlayer player(CommandContext<CommandSourceStack> c) {
         try {
-            return c.getSource().method_9207();
+            return c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             fail(c.getSource(), "Only players can use this.");
             return null;
@@ -176,11 +176,11 @@ final class Disp {
     }
 
     private static int edit(CommandContext<CommandSourceStack> c, java.util.function.Consumer<D> f, String msg) {
-        D d = get(c);
+        D d = getValue(c);
         if (d == null) return 0;
         f.accept(d);
         save();
-        sync(c.getSource().method_9211(), d, false);
+        sync(c.getSource().getServer(), d, false);
         ok(c.getSource(), d.id + ": " + msg);
         return 1;
     }
@@ -203,15 +203,15 @@ final class Disp {
         else fill(d, preset);
         ALL.put(id, d);
         save();
-        sync(c.getSource().method_9211(), d, false);
-        ok(c.getSource(), "Text display " + id + " created. Add lines: /omni admin holo text line add " + id + " <title|line|feature> <text>. Placeholders (%deaths% %balance% ...) show every viewer his own value.");
+        sync(c.getSource().getServer(), d, false);
+        ok(c.getSource(), "Component display " + id + " created. Add lines: /omni admin holo text line add " + id + " <title|line|feature> <text>. Placeholders (%deaths% %balance% ...) show every viewer his own value.");
         return 1;
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> tree() {
         return lit("text")
                 .executes(c -> {
-                    ok(c.getSource(), "Text displays: " + ALL.size() + ". create <id> | preset <id> <" + String.join("|", PRESETS) + "> | remove | list | move | tp | billboard | background | " + LineStack.HELP);
+                    ok(c.getSource(), "Component displays: " + ALL.size() + ". create <id> | preset <id> <" + String.join("|", PRESETS) + "> | remove | list | move | tp | billboard | background | " + LineStack.HELP);
                     return 1;
                 })
                 .then(lit("create").then(arg("id", StringArgumentType.word()).executes(c -> create(c, null))))
@@ -220,16 +220,16 @@ final class Disp {
                     return b.buildFuture();
                 }).executes(c -> {
                     String n = Store.norm(str(c, "name"));
-                    if (!java.util.List.of(PRESETS).contains(n)) return fail(c.getSource(), "Presets: " + String.join(", ", PRESETS));
+                    if (!java.util.List.nullToEmpty(PRESETS).contains(n)) return fail(c.getSource(), "Presets: " + String.join(", ", PRESETS));
                     return create(c, n);
                 }))))
                 .then(lit("remove").then(id().executes(c -> {
-                    D d = get(c);
+                    D d = getValue(c);
                     if (d == null) return 0;
-                    LineStack.remove(c.getSource().method_9211(), "disp:" + d.id, d.world, d.lines);
+                    LineStack.remove(c.getSource().getServer(), "disp:" + d.id, d.world, d.lines);
                     ALL.remove(d.id);
                     save();
-                    ok(c.getSource(), "Text display " + d.id + " removed.");
+                    ok(c.getSource(), "Component display " + d.id + " removed.");
                     return 1;
                 })))
                 .then(lit("list").executes(c -> {
@@ -245,9 +245,9 @@ final class Disp {
                 })))
                 .then(lit("tp").then(id().executes(c -> {
                     ServerPlayer p = player(c);
-                    D d = get(c);
+                    D d = getValue(c);
                     if (p == null || d == null) return 0;
-                    net.minecraft.server.level.ServerLevel w = Mc.worldByName(c.getSource().method_9211(), d.world);
+                    net.minecraft.server.world.ServerLevel w = Mc.worldByName(c.getSource().getServer(), d.world);
                     if (w == null) return fail(c.getSource(), d.world + " is not loaded.");
                     Mc.tp(p, w, d.x, d.y, d.z, d.yaw, 0f);
                     return 1;
@@ -257,7 +257,7 @@ final class Disp {
                     return b.buildFuture();
                 }).executes(c -> {
                     String m = str(c, "mode");
-                    if (!java.util.List.of("fixed", "vertical", "horizontal", "center").contains(m)) return fail(c.getSource(), "fixed, vertical, horizontal or center.");
+                    if (!java.util.List.nullToEmpty("fixed", "vertical", "horizontal", "center").contains(m)) return fail(c.getSource(), "fixed, vertical, horizontal or center.");
                     return edit(c, d -> d.billboard = m, "billboard " + m + ".");
                 }))))
                 .then(lit("background").then(id().then(arg("argb", StringArgumentType.word()).executes(c -> {
@@ -278,37 +278,37 @@ final class Disp {
                         }).then(arg("text", StringArgumentType.greedyString()).executes(c -> {
                             String k = Store.norm(str(c, "kind"));
                             if (!LineStack.validKind(k)) return fail(c.getSource(), "Kind: title, line or feature.");
-                            D d = get(c);
+                            D d = getValue(c);
                             if (d == null) return 0;
                             if (d.lines.size() >= 16) return fail(c.getSource(), "At most 16 lines.");
                             String t = str(c, "text");
                             return edit(c, x -> x.lines.add(LineStack.make(k, t)), "line " + (d.lines.size() + 1) + " added (" + k + ").");
                         })))))
                         .then(lit("set").then(id().then(arg("n", IntegerArgumentType.integer(1, 16)).then(arg("text", StringArgumentType.greedyString()).executes(c -> {
-                            D d = get(c);
+                            D d = getValue(c);
                             if (d == null) return 0;
                             int i = IntegerArgumentType.getInteger(c, "n") - 1;
                             if (i >= d.lines.size()) return fail(c.getSource(), "That line does not exist.");
-                            return edit(c, x -> x.lines.get(i).text = str(c, "text"), "line " + (i + 1) + " changed.");
+                            return edit(c, x -> x.lines.getValue(i).text = str(c, "text"), "line " + (i + 1) + " changed.");
                         })))))
                         .then(lit("scale").then(id().then(arg("n", IntegerArgumentType.integer(1, 16)).then(arg("scale", DoubleArgumentType.doubleArg(0.1, 10)).executes(c -> {
-                            D d = get(c);
+                            D d = getValue(c);
                             if (d == null) return 0;
                             int i = IntegerArgumentType.getInteger(c, "n") - 1;
                             if (i >= d.lines.size()) return fail(c.getSource(), "That line does not exist.");
-                            return edit(c, x -> x.lines.get(i).scale = DoubleArgumentType.getDouble(c, "scale"), "line " + (i + 1) + " scale changed.");
+                            return edit(c, x -> x.lines.getValue(i).scale = DoubleArgumentType.getDouble(c, "scale"), "line " + (i + 1) + " scale changed.");
                         })))))
                         .then(lit("remove").then(id().then(arg("n", IntegerArgumentType.integer(1, 16)).executes(c -> {
-                            D d = get(c);
+                            D d = getValue(c);
                             if (d == null) return 0;
                             int i = IntegerArgumentType.getInteger(c, "n") - 1;
                             if (i >= d.lines.size()) return fail(c.getSource(), "That line does not exist.");
                             LineStack.Line l = d.lines.remove(i);
-                            LineStack.remove(c.getSource().method_9211(), "disp:" + d.id, d.world, java.util.List.of(l));
+                            LineStack.remove(c.getSource().getServer(), "disp:" + d.id, d.world, java.util.List.nullToEmpty(l));
                             return edit(c, x -> { }, "line " + (i + 1) + " removed.");
                         }))))
                         .then(lit("list").then(id().executes(c -> {
-                            D d = get(c);
+                            D d = getValue(c);
                             if (d == null) return 0;
                             int i = 1;
                             for (LineStack.Line l : d.lines) line(c.getSource(), "§e" + i++ + " §7" + l.kind + " x" + l.scale + " §f" + l.text);

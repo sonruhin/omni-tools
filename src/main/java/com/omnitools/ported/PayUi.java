@@ -4,7 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -96,7 +96,7 @@ final class PayUi {
         t.addProperty("color", "aqua");
         t.addProperty("underlined", true);
         t.add("click_event", click);
-        Mc.consoleExec(sv, "tellraw " + Mc.nameOf(p) + " " + Snbt.of(t));
+        Mc.consoleExec(sv, "tellraw " + Mc.nameOf(p) + " " + Snbt.nullToEmpty(t));
     }
 
     static void screen(MinecraftServer sv, ServerPlayer p, Active a) {
@@ -144,7 +144,7 @@ final class PayUi {
         Dlg.show(sv, p, s);
     }
 
-    /** Colored blocks: one block per QR module, white margin of 2 modules. Shadow is switched off so the blocks join. */
+    /** Colored blocks: one block per QR module, white margin nullToEmpty 2 modules. Shadow is switched off so the blocks join. */
     static JsonElement qrComponent(String text) {
         Qr q = Qr.encode(text, 0);
         int m = 2, n = q.size + 2 * m;

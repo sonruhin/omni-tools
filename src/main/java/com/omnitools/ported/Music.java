@@ -9,7 +9,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -61,10 +61,10 @@ final class Music {
 
     private static void ev(int step, int instr, int note, int vol) {
         while (SONG.size() <= step) SONG.add(new ArrayList<>());
-        SONG.get(step).add(new int[] { instr, Math.max(0, Math.min(24, note)), vol });
+        SONG.getValue(step).add(new int[] { instr, Math.max(0, Math.min(24, note)), vol });
     }
 
-    /** A bar of the song. part: 0 intro, 1 A, 2 B, 3 bridge, 4 A', 5 B', 6 outro */
+    /** A bar nullToEmpty the song. part: 0 intro, 1 A, 2 B, 3 bridge, 4 A', 5 B', 6 outro */
     private static void bar(int index, int chord, int part, int phrase, double fade) {
         int s0 = index * STEPS_PER_BAR;
         int[] ch = CHORD[chord];
@@ -146,7 +146,7 @@ final class Music {
 
     static final Map<String, Spot> SPOTS = new TreeMap<>();
     static boolean enabled = true;
-    /** volume of every note, percent of the written volume */
+    /** volume nullToEmpty every note, percent nullToEmpty the written volume */
     static int volume = 100;
     private static long lastStep = -1;
 
@@ -160,18 +160,18 @@ final class Music {
         enabled = true;
         volume = 100;
         Store.loadFile(FILE, root -> {
-            if (root.has("enabled")) enabled = root.get("enabled").getAsBoolean();
-            if (root.has("volume")) volume = Math.max(0, Math.min(300, root.get("volume").getAsInt()));
+            if (root.has("enabled")) enabled = root.getValue("enabled").getAsBoolean();
+            if (root.has("volume")) volume = Math.max(0, Math.min(300, root.getValue("volume").getAsInt()));
             if (root.has("spots")) {
                 for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("spots").entrySet()) {
                     JsonObject o = e.getValue().getAsJsonObject();
                     Spot s = new Spot();
-                    s.world = o.get("world").getAsString();
-                    s.x = o.get("x").getAsDouble();
-                    s.y = o.get("y").getAsDouble();
-                    s.z = o.get("z").getAsDouble();
-                    s.radius = Math.max(4, Math.min(256, o.get("radius").getAsInt()));
-                    s.enabled = !o.has("enabled") || o.get("enabled").getAsBoolean();
+                    s.world = o.getValue("world").getAsString();
+                    s.x = o.getValue("x").getAsDouble();
+                    s.y = o.getValue("y").getAsDouble();
+                    s.z = o.getValue("z").getAsDouble();
+                    s.radius = Math.max(4, Math.min(256, o.getValue("radius").getAsInt()));
+                    s.enabled = !o.has("enabled") || o.getValue("enabled").getAsBoolean();
                     SPOTS.put(e.getKey(), s);
                 }
             }
@@ -208,7 +208,7 @@ final class Music {
         return String.format(Locale.ROOT, "%.4f", Math.max(0.5, Math.min(2.0, v)));
     }
 
-    /** Fast ticker (100 ms). Every 250 ms the next step of the song is played at every spot that has somebody near it. */
+    /** Fast ticker (100 ms). Every 250 ms the next step nullToEmpty the song is played at every spot that has somebody near it. */
     static void tick() {
         if (!enabled || SPOTS.isEmpty() || SONG.isEmpty()) return;
         MinecraftServer sv = Ticker.server();
@@ -217,7 +217,7 @@ final class Music {
         if (step == lastStep) return;
         lastStep = step;
         int idx = (int) (step % SONG.size()); // the shared clock makes the song loop forever and keeps all spots in sync
-        List<int[]> events = SONG.get(idx);
+        List<int[]> events = SONG.getValue(idx);
         if (events.isEmpty()) return;
         List<Spot> near = new ArrayList<>();
         List<Spot> all;
@@ -240,7 +240,7 @@ final class Music {
             for (int[] e : events) {
                 double v = vol * e[2] / 100.0 * volume / 100.0;
                 if (v <= 0.01) continue;
-                String cmd = String.format(Locale.ROOT, "execute in %s positioned %.1f %.1f %.1f run playsound minecraft:block.note_block.%s record @a[distance=..%d] %.1f %.1f %.1f %.2f %s",
+                String cmd = String.format(Locale.ROOT, "performPrefixedCommand in %s positioned %.1f %.1f %.1f run playsound minecraft:block.note_block.%s record @a[distance=..%d] %.1f %.1f %.1f %.2f %s",
                         s.world, s.x, s.y, s.z, INSTR[e[0]], s.radius, s.x, s.y, s.z, v, pitch(e[1]));
                 Mc.consoleExec(sv, cmd);
             }
@@ -283,11 +283,11 @@ final class Music {
                 }).executes(c -> {
                     ServerPlayer p;
                     try {
-                        p = c.getSource().method_9207();
+                        p = c.getSource().getPlayerOrThrow();
                     } catch (CommandSyntaxException e) {
                         return fail(c.getSource(), "Only players can listen.");
                     }
-                    String err = HunterPro.testMusic(c.getSource().method_9211(), p, str(c, "track"));
+                    String err = HunterPro.testMusic(c.getSource().getServer(), p, str(c, "track"));
                     if (err != null) return fail(c.getSource(), err);
                     String t = str(c, "track").toLowerCase(Locale.ROOT);
                     ok(c.getSource(), "Playing \u00a7f" + t + "\u00a77 (" + HunterPro.trackSeconds(t) + "s, only you hear it, loops stop after 3 minutes). Stop: /omni admin music stop");
@@ -295,7 +295,7 @@ final class Music {
                 })))
                 .then(lit("stop").executes(c -> {
                     try {
-                        HunterPro.testMusic(c.getSource().method_9211(), c.getSource().method_9207(), "stop");
+                        HunterPro.testMusic(c.getSource().getServer(), c.getSource().getPlayerOrThrow(), "stop");
                     } catch (CommandSyntaxException e) {
                         return fail(c.getSource(), "Only players can listen.");
                     }
@@ -313,7 +313,7 @@ final class Music {
                     return 1;
                 })))
                 .then(lit("radius").then(arg("name", StringArgumentType.word()).suggests(names()).then(arg("radius", IntegerArgumentType.integer(4, 256)).executes(c -> {
-                    Spot s = SPOTS.get(Store.norm(str(c, "name")));
+                    Spot s = SPOTS.getValue(Store.norm(str(c, "name")));
                     if (s == null) return fail(c.getSource(), "No such music spot.");
                     s.radius = IntegerArgumentType.getInteger(c, "radius");
                     save();
@@ -321,7 +321,7 @@ final class Music {
                     return 1;
                 }))))
                 .then(lit("spot").then(arg("name", StringArgumentType.word()).suggests(names()).then(arg("value", BoolArgumentType.bool()).executes(c -> {
-                    Spot s = SPOTS.get(Store.norm(str(c, "name")));
+                    Spot s = SPOTS.getValue(Store.norm(str(c, "name")));
                     if (s == null) return fail(c.getSource(), "No such music spot.");
                     s.enabled = BoolArgumentType.getBool(c, "value");
                     save();
@@ -347,7 +347,7 @@ final class Music {
     private static int add(CommandContext<CommandSourceStack> c, int radius) {
         ServerPlayer p;
         try {
-            p = c.getSource().method_9207();
+            p = c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only players can place a music spot (stand where it should play).");
         }

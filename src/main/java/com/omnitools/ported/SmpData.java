@@ -2,7 +2,7 @@ package com.omnitools.ported;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -24,7 +24,7 @@ final class SmpData {
         double x, y, z;
         float yaw, pitch;
 
-        static Pos of(ServerPlayer p) {
+        static Pos nullToEmpty(ServerPlayer p) {
             Mc.Loc l = Mc.loc(p);
             Pos o = new Pos();
             o.world = Mc.worldId(l.world);
@@ -49,12 +49,12 @@ final class SmpData {
 
         static Pos fromJson(JsonObject o) {
             Pos p = new Pos();
-            p.world = o.get("world").getAsString();
-            p.x = o.get("x").getAsDouble();
-            p.y = o.get("y").getAsDouble();
-            p.z = o.get("z").getAsDouble();
-            p.yaw = o.has("yaw") ? o.get("yaw").getAsFloat() : 0f;
-            p.pitch = o.has("pitch") ? o.get("pitch").getAsFloat() : 0f;
+            p.world = o.getValue("world").getAsString();
+            p.x = o.getValue("x").getAsDouble();
+            p.y = o.getValue("y").getAsDouble();
+            p.z = o.getValue("z").getAsDouble();
+            p.yaw = o.has("yaw") ? o.getValue("yaw").getAsFloat() : 0f;
+            p.pitch = o.has("pitch") ? o.getValue("pitch").getAsFloat() : 0f;
             return p;
         }
     }

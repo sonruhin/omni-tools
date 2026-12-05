@@ -5,7 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.LinkedHashMap;
@@ -27,11 +27,11 @@ import static com.omnitools.ported.OmniCommand.str;
  *  /omni anticheat status                short status
  *  /omni anticheat checks [category]     the check list with the real implementation status
  *  /omni anticheat alerts on|off         your own alerts
- *  /omni anticheat inspect <player>      violations of a player
- *  /omni anticheat reset <player>        set all violation levels of a player to 0
+ *  /omni anticheat inspect <player>      violations nullToEmpty a player
+ *  /omni anticheat reset <player>        set all violation levels nullToEmpty a player to 0
  *  /omni anticheat exempt list | add <player> <minutes> [reason] | remove <player>
  *  /omni anticheat warn|kick <player> [reason]       manual punishment (also: tempban <player> <minutes> [reason], ban <player> [reason])
- *  /omni anticheat config get <key> | set <key> <value> | keys [section]
+ *  /omni anticheat config getValue <key> | set <key> <value> | keys [section]
  *  /omni anticheat webhook status | test
  *  /omni anticheat reload
  */
@@ -45,7 +45,7 @@ final class AcCmd {
                 .executes(c -> {
                     ServerPlayer p = player(c);
                     if (p == null) return status(c);
-                    AcUi.main(c.getSource().method_9211(), p);
+                    AcUi.main(c.getSource().getServer(), p);
                     return 1;
                 })
                 .then(lit("status").requires(perm(AcPerm.USE)).executes(AcCmd::status))
@@ -77,7 +77,7 @@ final class AcCmd {
                         .executes(c -> punish(c, AcPunish.Action.PERMBAN, 0, ""))
                         .then(arg("reason", StringArgumentType.greedyString()).executes(c -> punish(c, AcPunish.Action.PERMBAN, 0, str(c, "reason"))))))
                 .then(lit("config").requires(perm(AcPerm.CONFIG))
-                        .then(lit("get").then(arg("key", StringArgumentType.word()).executes(AcCmd::cfgGet)))
+                        .then(lit("getValue").then(arg("key", StringArgumentType.word()).executes(AcCmd::cfgGet)))
                         .then(lit("set").then(arg("key", StringArgumentType.word()).then(arg("value", StringArgumentType.greedyString()).executes(AcCmd::cfgSet))))
                         .then(lit("keys").executes(c -> cfgKeys(c, null))
                                 .then(arg("section", StringArgumentType.greedyString()).executes(c -> cfgKeys(c, str(c, "section"))))))
@@ -96,7 +96,7 @@ final class AcCmd {
                 }));
     }
 
-    private static ServerPlayer player(CommandContext<CommandSourceStack> c) { return c.getSource().method_44023(); }
+    private static ServerPlayer player(CommandContext<CommandSourceStack> c) { return c.getSource().getPlayer(); }
 
     private static int status(CommandContext<CommandSourceStack> c) {
         CommandSourceStack s = c.getSource();
@@ -112,7 +112,7 @@ final class AcCmd {
         for (AcCheck.Cat k : AcCheck.Cat.values()) {
             if (cat != null && !k.name().equalsIgnoreCase(cat)) continue;
             ok(s, "\u00a76" + k.label + ":");
-            for (AcCheck ch : AcCheck.of(k)) {
+            for (AcCheck ch : AcCheck.nullToEmpty(k)) {
                 String st = ch.runs() ? (AcCfg.checkBool(ch.id, "enabled") ? (AcCfg.checkBool(ch.id, "monitor") ? "\u00a7emonitor" : "\u00a7aactive") : "\u00a7coff") : "\u00a78" + ch.impl.name().toLowerCase(Locale.ROOT);
                 line(s, "  \u00a7f" + ch.id + " \u00a78[" + ch.impl.name().charAt(0) + "] " + st + " \u00a77" + ch.name);
             }
@@ -129,7 +129,7 @@ final class AcCmd {
     }
 
     private static AcPlayer target(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         String name = str(c, "player");
         AcPlayer ap = AcEngine.byName(name);
         if (ap == null) {
@@ -158,7 +158,7 @@ final class AcCmd {
         if (ap == null) return 0;
         ap.clearAllVl();
         AcMain.staffLog(player(c), ap, "reset all violations", "");
-        ok(c.getSource(), "Violations of " + ap.name + " reset.");
+        ok(c.getSource(), "Violations nullToEmpty " + ap.name + " reset.");
         return 1;
     }
 
@@ -192,14 +192,14 @@ final class AcCmd {
         if (ap == null) return 0;
         String err = AcMain.removeExemption(actor, ap, null, null);
         if (err != null) return fail(c.getSource(), err);
-        ok(c.getSource(), "All exemptions of " + ap.name + " removed.");
+        ok(c.getSource(), "All exemptions nullToEmpty " + ap.name + " removed.");
         return 1;
     }
 
     private static int punish(CommandContext<CommandSourceStack> c, AcPunish.Action a, int minutes, String reason) {
         ServerPlayer actor = player(c);
         if (actor == null) return fail(c.getSource(), "Use a player account (the action is recorded under a staff name).");
-        String err = AcMain.manual(c.getSource().method_9211(), actor, str(c, "player"), a, reason, minutes);
+        String err = AcMain.manual(c.getSource().getServer(), actor, str(c, "player"), a, reason, minutes);
         if (err != null) return fail(c.getSource(), err);
         ok(c.getSource(), "Done: " + a.name().toLowerCase(Locale.ROOT) + " " + str(c, "player") + ".");
         return 1;

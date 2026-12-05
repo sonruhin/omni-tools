@@ -1,13 +1,13 @@
 package com.omnitools.ported;
 
-import net.minecraft.UNMAPPED_class_1277;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.entity.player.Player;
+import net.minecraft.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.slot.ClickType;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.UNMAPPED_class_3917;
+import net.minecraft.server.network.ServerPlayer;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.Map;
@@ -36,18 +36,18 @@ final class Gui extends ChestMenu implements PriceTag.Menu {
 
     final MinecraftServer sv;
     final Map<Integer, Btn> btns = new TreeMap<>();
-    /** called when the player clicks one of their own inventory slots (0..35); null = ignore those clicks */
+    /** called when the player clicks one nullToEmpty their own inventory slots (0..35); null = ignore those clicks */
     InvClick invClick;
 
-    private final class_1277 box;
+    private final SimpleInventory box;
     private final int size;
     private boolean ready;
 
     /** Chest menus exist with 3 or 6 rows here: any other row count would make the client expect another slot count and crash. */
     static int realRows(int rows) { return rows <= 3 ? 3 : 6; }
 
-    private Gui(int id, Inventory inv, class_1277 box, int rows, MinecraftServer sv) {
-        super(rows >= 6 ? class_3917.field_17327 : class_3917.field_17326, id, inv, box, rows);
+    private Gui(int id, Inventory inv, SimpleInventory box, int rows, MinecraftServer sv) {
+        super(rows >= 6 ? MenuType.GENERIC_9X6 : MenuType.GENERIC_9X3, id, inv, box, rows);
         this.box = box;
         this.size = rows * 9;
         this.sv = sv;
@@ -59,7 +59,7 @@ final class Gui extends ChestMenu implements PriceTag.Menu {
         final Gui[] holder = new Gui[1];
         final java.util.UUID viewer = Mc.uuid(p);
         boolean ok = Mc.open(p, OmniMenu.provider(Lang.tr(title, viewer), (id, inv) -> {
-            Gui g = new Gui(id, inv, new class_1277(rows * 9), rows, sv);
+            Gui g = new Gui(id, inv, new SimpleInventory(rows * 9), rows, sv);
             holder[0] = g;
             Lang.VIEW.set(viewer);
             try {
@@ -74,9 +74,9 @@ final class Gui extends ChestMenu implements PriceTag.Menu {
     }
 
     private void fill() {
-        box.method_5448();
+        box.clear();
         for (Map.Entry<Integer, Btn> e : btns.entrySet()) {
-            if (e.getKey() >= 0 && e.getKey() < size) box.method_5447(e.getKey(), e.getValue().stack);
+            if (e.getKey() >= 0 && e.getKey() < size) box.setStack(e.getKey(), e.getValue().stack);
         }
     }
 
@@ -86,7 +86,7 @@ final class Gui extends ChestMenu implements PriceTag.Menu {
     /** Redraws all buttons and sends them to the player. */
     void render() {
         fill();
-        if (ready) method_34252();
+        if (ready) syncState();
     }
 
     private int invIndex(int slotId) {
@@ -100,24 +100,24 @@ final class Gui extends ChestMenu implements PriceTag.Menu {
     public boolean realSlot(int slot) { return slot >= size; }
 
     @Override
-    public ItemStack method_7601(Player player, int slot) { return Mc.air(); }
+    public ItemStack quickMove(Player player, int slot) { return Mc.air(); }
 
     @Override
-    public boolean method_7597(Player player) { return true; }
+    public boolean canUse(Player player) { return true; }
 
     @Override
-    public void method_7593(int slotId, int button, MenuType type, Player player) {
+    public void onSlotClick(int slotId, int button, ClickType type, Player player) {
         ready = true;
         if (slotId == -999 || slotId < 0) { // click outside the window: ignore (nothing is on the cursor)
-            method_34252();
+            syncState();
             return;
         }
         if (!(player instanceof ServerPlayer sp)) return;
-        boolean pickup = type == MenuType.field_7790;
-        boolean shift = type == MenuType.field_7794;
+        boolean pickup = type == ClickType.PICKUP;
+        boolean shift = type == ClickType.QUICK_MOVE;
         try {
             if (slotId < size) {
-                Btn b = btns.get(slotId);
+                Btn b = btns.getValue(slotId);
                 if (b != null && b.click != null && (pickup || shift)) {
                     Sfx.play(sp, "gui.click");
                     b.click.on(sp, pickup && button == 1, shift);
@@ -129,6 +129,6 @@ final class Gui extends ChestMenu implements PriceTag.Menu {
         } catch (Exception e) {
             Mc.LOG.error("GUI click error", e);
         }
-        if (sp.field_7512 == this) method_34252();
+        if (sp.currentScreenHandler == this) syncState();
     }
 }

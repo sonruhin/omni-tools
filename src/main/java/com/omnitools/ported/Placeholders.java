@@ -4,7 +4,7 @@ package com.omnitools.ported;
 final class Placeholders {
     interface Resolver {
         /** Value for the key, or null if this key is unknown. */
-        String get(String key, String arg);
+        String getValue(String key, String arg);
     }
 
     private Placeholders() {}
@@ -37,7 +37,7 @@ final class Placeholders {
                     key = body.substring(0, colon);
                     arg = body.substring(colon + 1);
                 }
-                String v = r.get(key.toLowerCase(java.util.Locale.ROOT), arg);
+                String v = r.getValue(key.toLowerCase(java.util.Locale.ROOT), arg);
                 if (v != null) {
                     out.append(v);
                     i = end + 1;

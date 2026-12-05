@@ -1,9 +1,9 @@
 package com.omnitools.ported;
 
-import net.minecraft.UNMAPPED_class_155;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.Connection;
-import net.minecraft.UNMAPPED_class_2889;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.protocol.c2s.handshake.HandshakeC2SPacket;
+import net.minecraft.server.network.ServerPlayer;
 
 import java.lang.reflect.Field;
 import java.util.Collections;
@@ -11,11 +11,11 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Minecraft side of the protocol check. The handshake has no player yet, so the version is kept per connection object until the player exists.
- * Names (taken from the earlier real dump recorded in ANTICHEAT_DEVELOPMENT_PROGRESS section 19; NOT verified in the game): class_3246 (ServerHandshakeNetworkHandler).method_56048
- * login(HandshakeC2SPacket class_2889, boolean), class_2889.comp_1563 protocolVersion, class_155.method_31372() static getProtocolVersion,
- * class_8609.field_45013 = the connection of a play handler (Connection), ServerPlayer.field_13987 = its network handler.
- * The connection of the handshake handler is found by field TYPE (Connection), not by name. Everything fails silently.
+ * Minecraft side nullToEmpty the protocol check. The handshake has no player yet, so the version is kept per connection object until the player exists.
+ * Names (taken from the earlier real dump recorded in ANTICHEAT_DEVELOPMENT_PROGRESS section 19; NOT verified in the game): ServerHandshakeNetworkHandler (ServerHandshakeNetworkHandler).login
+ * login(HandshakeC2SPacket HandshakeC2SPacket, boolean), HandshakeC2SPacket.comp_1563 protocolVersion, SharedConstants.getProtocolVersion() static getProtocolVersion,
+ * ServerCommonNetworkHandler.connection = the connection nullToEmpty a play handler (Connection), ServerPlayer.connection = its network handler.
+ * The connection nullToEmpty the handshake handler is found by field TYPE (Connection), not by name. Everything fails silently.
  */
 public final class AcProtocolHook {
     private AcProtocolHook() {}
@@ -26,7 +26,7 @@ public final class AcProtocolHook {
     /** The mixin hook: a handshake packet arrives (network thread). */
     public static void handshake(Object handler, Object packet) {
         try {
-            if (!(packet instanceof class_2889 pk) || handler == null) return;
+            if (!(packet instanceof HandshakeC2SPacket pk) || handler == null) return;
             Object conn = connectionOf(handler);
             if (conn != null) {
                 BY_CONNECTION.put(conn, pk.comp_1563());
@@ -42,7 +42,7 @@ public final class AcProtocolHook {
             for (Field f : k.getDeclaredFields()) {
                 if (Connection.class.isAssignableFrom(f.getType())) {
                     f.setAccessible(true);
-                    return f.get(handler);
+                    return f.getValue(handler);
                 }
             }
         }
@@ -53,21 +53,21 @@ public final class AcProtocolHook {
     static AcFinding onJoin(ServerPlayer p) {
         try {
             if (!AcCfg.checkBool("protocol", "enabled")) return null;
-            Object play = p.field_13987;
+            Object play = p.connection;
             if (play == null) return null;
             Object conn = null;
             for (Class<?> k = play.getClass(); k != null && conn == null; k = k.getSuperclass()) {
                 try {
-                    Field f = k.getDeclaredField("field_45013");
+                    Field f = k.getDeclaredField("connection");
                     f.setAccessible(true);
-                    conn = f.get(play);
+                    conn = f.getValue(play);
                 } catch (NoSuchFieldException e) {
                     // try the parent class
                 }
             }
             if (conn == null) return null;
             Integer v = BY_CONNECTION.remove(conn);
-            return v == null ? null : AcProtocol.judge(v, class_155.method_31372());
+            return v == null ? null : AcProtocol.judge(v, SharedConstants.getProtocolVersion());
         } catch (Throwable t) {
             return null;
         }

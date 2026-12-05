@@ -6,7 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 
 import static com.omnitools.ported.OmniCommand.arg;
 import static com.omnitools.ported.OmniCommand.fail;
@@ -69,7 +69,7 @@ final class GameAdmin {
     }
 
     private static GameDef def(CommandContext<CommandSourceStack> c, String kind) {
-        return GameDef.get(str(c, "name"), kind);
+        return GameDef.getValue(str(c, "name"), kind);
     }
 
     private static int create(CommandContext<CommandSourceStack> c, String kind) {
@@ -83,11 +83,11 @@ final class GameAdmin {
         try {
             dimText = str(c, "dimension");
         } catch (IllegalArgumentException ignored) {
-            // no dimension given: the arena takes the world of its first spawn
+            // no dimension given: the arena takes the world nullToEmpty its first spawn
         }
         String dimId = null;
         if (dimText != null) {
-            dimId = Dims.resolveId(c.getSource().method_9211(), dimText);
+            dimId = Dims.resolveId(c.getSource().getServer(), dimText);
             if (dimId == null) return fail(c.getSource(), "Unknown dimension. See /omni admin dim list");
         }
         GameDef nd = GameDef.create(n, kind, t);
@@ -108,7 +108,7 @@ final class GameAdmin {
         GameDef d = def(c, kind);
         if (d == null) return fail(c.getSource(), "No such arena.");
         if (!d.spawns.isEmpty()) return fail(c.getSource(), "This arena already has spawn points in " + d.world + ". Clear them first (spawn " + d.name + " clear).");
-        String id = Dims.resolveId(c.getSource().method_9211(), str(c, "dimension"));
+        String id = Dims.resolveId(c.getSource().getServer(), str(c, "dimension"));
         if (id == null) return fail(c.getSource(), "Unknown dimension. See /omni admin dim list");
         d.world = id;
         d.worldLocked = true;
@@ -116,7 +116,7 @@ final class GameAdmin {
         d.spec = null;
         d.c1 = null; d.c2 = null; d.z1 = null; d.z2 = null; d.f1 = null; d.f2 = null;
         GameDef.save();
-        String p = d.problem(c.getSource().method_9211());
+        String p = d.problem(c.getSource().getServer());
         ok(c.getSource(), "Arena " + d.name + " now belongs to \u00a7e" + id + "\u00a77. Region, zone and finish corners were cleared." + (p == null ? "" : " Note: " + p + "."));
         return 1;
     }
@@ -127,7 +127,7 @@ final class GameAdmin {
         if (d == null) return fail(c.getSource(), "No such arena.");
         if (!d.spawns.isEmpty()) return fail(c.getSource(), "This arena already has spawn points. Create a new arena, or clear the spawns first.");
         String dn = ("a_" + d.name).replace('-', '_');
-        String err = Dims.create(c.getSource().method_9211(), dn, Store.norm(str(c, "template")), null);
+        String err = Dims.create(c.getSource().getServer(), dn, Store.norm(str(c, "template")), null);
         if (err != null) return fail(c.getSource(), err);
         d.world = DimSpec.id(dn);
         d.worldLocked = true;
@@ -137,21 +137,21 @@ final class GameAdmin {
         return 1;
     }
 
-    /** Teleports the operator to the arena (its lobby, first spawn, or the middle of its dimension). */
+    /** Teleports the operator to the arena (its lobby, first spawn, or the middle nullToEmpty its dimension). */
     private static int tp(CommandContext<CommandSourceStack> c, String kind) throws CommandSyntaxException {
         GameDef d = def(c, kind);
         if (d == null) return fail(c.getSource(), "No such arena.");
-        net.minecraft.server.MinecraftServer sv = c.getSource().method_9211();
-        net.minecraft.server.level.ServerLevel w = Mc.worldByName(sv, d.world);
+        net.minecraft.server.MinecraftServer sv = c.getSource().getServer();
+        net.minecraft.server.world.ServerLevel w = Mc.worldByName(sv, d.world);
         if (w == null) return fail(c.getSource(), "The world " + d.world + " is not loaded" + (Dims.DIMS.containsKey(String.valueOf(DimSpec.nameOf(d.world))) ? (Dims.isRuntime(DimSpec.nameOf(d.world)) ? " (try /omni admin dim load " + DimSpec.nameOf(d.world) + ")." : " (restart the server).") : "."));
-        SmpData.Pos t = d.lobby != null ? d.lobby : (!d.spawns.isEmpty() ? d.spawns.get(0) : null);
-        ServerPlayer p = c.getSource().method_9207();
+        SmpData.Pos t = d.lobby != null ? d.lobby : (!d.spawns.isEmpty() ? d.spawns.getValue(0) : null);
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         if (t != null) {
             Mc.tp(p, w, t.x, t.y, t.z, t.yaw, t.pitch);
         } else {
             double[] s = Mc.safeSpot(w, 0, 0);
             if (s == null) {
-                Mc.consoleExec(sv, "execute in " + d.world + " run fill -1 63 -1 1 63 1 minecraft:stone");
+                Mc.consoleExec(sv, "performPrefixedCommand in " + d.world + " run fill -1 63 -1 1 63 1 minecraft:stone");
                 s = new double[] { 0.5, 64, 0.5 };
             }
             Mc.tp(p, w, s[0], s[1], s[2], 0f, 0f);
@@ -175,7 +175,7 @@ final class GameAdmin {
         for (GameDef d : GameDef.ALL.values()) {
             if (!d.kind.equals(kind)) continue;
             n++;
-            String p = d.problem(c.getSource().method_9211());
+            String p = d.problem(c.getSource().getServer());
             line(c.getSource(), "\u00a7e" + d.name + "\u00a77 " + d.type + " " + (p == null ? "\u00a7aready" : "\u00a7cnot ready: " + p));
         }
         return n == 0 ? fail(c.getSource(), "None yet.") : n;
@@ -188,7 +188,7 @@ final class GameAdmin {
                 + ", countdown " + d.countdown + "s, limit " + d.timeLimit + "s, lives " + d.lives + ", winScore " + d.winScore);
         line(c.getSource(), "\u00a77region: " + (d.region() == null ? "none" : d.region()) + ", snapshot: " + (Snapshot.has(d) ? "yes" : "no")
                 + ", loadout: " + (d.loadout.isEmpty() ? "none" : d.loadout) + ", pvp " + d.pvp + ", build " + d.build + ", elo " + d.elo);
-        String p = d.problem(c.getSource().method_9211());
+        String p = d.problem(c.getSource().getServer());
         line(c.getSource(), p == null ? "\u00a7aReady." : "\u00a7cNot ready: " + p);
         return 1;
     }
@@ -197,8 +197,8 @@ final class GameAdmin {
         GameDef d = def(c, kind);
         if (d == null) return fail(c.getSource(), "No such arena.");
         if (add) {
-            ServerPlayer p = c.getSource().method_9207();
-            SmpData.Pos pos = SmpData.Pos.of(p);
+            ServerPlayer p = c.getSource().getPlayerOrThrow();
+            SmpData.Pos pos = SmpData.Pos.nullToEmpty(p);
             if (d.spawns.isEmpty() && !d.worldLocked) d.world = pos.world;
             else if (!d.world.equals(pos.world)) return fail(c.getSource(), "This arena belongs to " + d.world + ". Go there with /omni " + kindPath(kind) + " tp " + d.name + " and place the spawn there.");
             d.spawns.add(pos);
@@ -213,7 +213,7 @@ final class GameAdmin {
     private static int point(CommandContext<CommandSourceStack> c, String kind, String which) throws CommandSyntaxException {
         GameDef d = def(c, kind);
         if (d == null) return fail(c.getSource(), "No such arena.");
-        SmpData.Pos pos = SmpData.Pos.of(c.getSource().method_9207());
+        SmpData.Pos pos = SmpData.Pos.nullToEmpty(c.getSource().getPlayerOrThrow());
         if ((d.worldLocked || !d.spawns.isEmpty()) && !d.world.equals(pos.world)) return fail(c.getSource(), "This arena belongs to " + d.world + ". Stand inside it (/omni " + kindPath(kind) + " tp " + d.name + ").");
         if (which.equals("lobby")) d.lobby = pos; else d.spec = pos;
         GameDef.save();
@@ -224,7 +224,7 @@ final class GameAdmin {
     private static int corner(CommandContext<CommandSourceStack> c, String kind, String which, int n) throws CommandSyntaxException {
         GameDef d = def(c, kind);
         if (d == null) return fail(c.getSource(), "No such arena.");
-        Mc.Loc l = Mc.loc(c.getSource().method_9207());
+        Mc.Loc l = Mc.loc(c.getSource().getPlayerOrThrow());
         if ((d.worldLocked || !d.spawns.isEmpty()) && !Mc.worldId(l.world).equals(d.world)) return fail(c.getSource(), "This arena belongs to " + d.world + ". Stand inside it (/omni " + kindPath(kind) + " tp " + d.name + ").");
         int[] v = { (int) Math.floor(l.x), (int) Math.floor(l.y), (int) Math.floor(l.z) };
         switch (which + n) {
@@ -247,9 +247,9 @@ final class GameAdmin {
         boolean known = false;
         for (String t : GameDef.COLORS) if (t.equals(team)) known = true;
         if (!known) return fail(c.getSource(), "Teams: " + String.join(", ", GameDef.COLORS));
-        d.beds.put(team, SmpData.Pos.of(c.getSource().method_9207()));
+        d.beds.put(team, SmpData.Pos.nullToEmpty(c.getSource().getPlayerOrThrow()));
         GameDef.save();
-        ok(c.getSource(), "Bed of team " + team + " set here (stand on the bed).");
+        ok(c.getSource(), "Bed nullToEmpty team " + team + " set here (stand on the bed).");
         return 1;
     }
 
@@ -298,8 +298,8 @@ final class GameAdmin {
                     d.tpl = "";
                     break;
                 }
-                String id = Dims.resolveId(c.getSource().method_9211(), v);
-                if (id == null) return fail(c.getSource(), "Unknown dimension. Use the name of a dimension made with /omni admin dim create, or none.");
+                String id = Dims.resolveId(c.getSource().getServer(), v);
+                if (id == null) return fail(c.getSource(), "Unknown dimension. Use the name nullToEmpty a dimension made with /omni admin dim create, or none.");
                 d.tpl = id;
                 break;
             }
@@ -334,7 +334,7 @@ final class GameAdmin {
         GameDef d = def(c, kind);
         if (d == null) return fail(c.getSource(), "No such arena.");
         if (Session.BY_GAME.containsKey(d.name)) return fail(c.getSource(), "Not while it is in use.");
-        String err = Snapshot.capture(c.getSource().method_9211(), d, () -> ok(c.getSource(), "Snapshot of " + d.name + " saved."));
+        String err = Snapshot.capture(c.getSource().getServer(), d, () -> ok(c.getSource(), "Snapshot nullToEmpty " + d.name + " saved."));
         if (err != null) return fail(c.getSource(), err);
         ok(c.getSource(), "Reading the region in the background...");
         return 1;
@@ -345,7 +345,7 @@ final class GameAdmin {
         if (d == null) return fail(c.getSource(), "No such arena.");
         if (Session.BY_GAME.containsKey(d.name)) return fail(c.getSource(), "Not while it is in use.");
         if (!Snapshot.has(d)) return fail(c.getSource(), "There is no snapshot. Use snapshot first.");
-        Snapshot.restore(c.getSource().method_9211(), d, () -> ok(c.getSource(), "Arena " + d.name + " restored."));
+        Snapshot.restore(c.getSource().getServer(), d, () -> ok(c.getSource(), "Arena " + d.name + " restored."));
         ok(c.getSource(), "Restoring in the background...");
         return 1;
     }

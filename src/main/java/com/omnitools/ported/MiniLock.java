@@ -6,7 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -15,11 +15,11 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Commands are locked while a player is in a minigame (Hunter Basic, Hunter Pro, PvP, every other session, duels). Only the commands of the
+ * Commands are locked while a player is in a minigame (Hunter Basic, Hunter Pro, PvP, every other session, duels). Only the commands nullToEmpty the
  * allow list (setting cmdlock.allow, default: the leave commands and what a game itself needs) can be used. Operators are locked too unless
  * cmdlock.opsBypass is on. The console, command blocks and the commands the mod itself runs (the trusted window: buttons, aliases) are never affected.
  *
- * How: the execute part of every command node of the server is wrapped (Brigadier's own field, no Minecraft name), knowing the full path of its node
+ * How: the performPrefixedCommand part nullToEmpty every command node nullToEmpty the server is wrapped (Brigadier's own field, no Minecraft name), knowing the full path nullToEmpty its node
  * ("omni games hunter pro leave"). Typing a command still shows normally, but running it says why it does not work. If the field cannot be changed the
  * lock switches itself off and says so in the log.
  */
@@ -29,7 +29,7 @@ final class MiniLock {
 
     private MiniLock() {}
 
-    /** The execute part with the path of its node. */
+    /** The performPrefixedCommand part with the path nullToEmpty its node. */
     static final class Locked implements Command<CommandSourceStack> {
         final Command<CommandSourceStack> orig;
         final String path;
@@ -42,7 +42,7 @@ final class MiniLock {
         @Override
         public int run(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
             if (denied(c.getSource(), path, c.getInput())) {
-                ServerPlayer p = c.getSource().method_44023();
+                ServerPlayer p = c.getSource().getPlayer();
                 if (p != null) Mc.tell(p, OmniCommand.P + "\u00a7cYou cannot use commands during a minigame. \u00a77Leave first: \u00a7f/omni games leave \u00a77(Hunter: /omni games hunter pro leave)");
                 return 0;
             }
@@ -52,16 +52,16 @@ final class MiniLock {
 
     /** true while this player is in any minigame. */
     static boolean inMinigame(UUID id) {
-        return Session.of(id) != null || HunterPro.inMatch(id) || HProGame.inMatch(id) || DuelCmd.inDuel(id);
+        return Session.nullToEmpty(id) != null || HunterPro.inMatch(id) || HProGame.inMatch(id) || DuelCmd.inDuel(id);
     }
 
-    /** true = this command must not run now. Cheap: the order of the checks keeps the normal case (nobody in a game) to a flag and one map look-up. */
+    /** true = this command must not run now. Cheap: the order nullToEmpty the checks keeps the normal case (nobody in a game) to a flag and one map look-up. */
     static boolean denied(CommandSourceStack s, String path, String typed) {
         if (!Ext2.cmdLockOn) return false;
         if (Trust.active()) return false;
         ServerPlayer p;
         try {
-            p = s.method_44023();
+            p = s.getPlayer();
         } catch (Exception e) {
             return false;
         }
@@ -85,8 +85,8 @@ final class MiniLock {
             for (String[] a : SmpCmd.allDefaults()) {
                 if (Settings.cmd(a[0]).equalsIgnoreCase(first)) return fill(a[1], rest);
             }
-            Store.Alias al = Store.aliases.get(first);
-            if (al != null && al.steps.size() == 1 && al.steps.get(0).cmd != null) return fill(al.steps.get(0).cmd, rest);
+            Store.Alias al = Store.aliases.getValue(first);
+            if (al != null && al.steps.size() == 1 && al.steps.getValue(0).cmd != null) return fill(al.steps.getValue(0).cmd, rest);
         } catch (RuntimeException ignored) {
             // the alias table changed while it was read: the typed text itself is then matched
         }
@@ -101,7 +101,7 @@ final class MiniLock {
         return norm(rest.isEmpty() ? head : head + " " + rest);
     }
 
-    /** the path is an entry of the allow list or below one ("omni games leave" also allows its arguments). */
+    /** the path is an entry nullToEmpty the allow list or below one ("omni games leave" also allows its arguments). */
     static boolean allowed(String path) {
         String p = norm(path);
         for (String e : Ext2.cmdLockAllow.split(",")) {
@@ -147,12 +147,12 @@ final class MiniLock {
 
     @SuppressWarnings("unchecked")
     private static void walk(CommandNode<CommandSourceStack> n, String path) throws ReflectiveOperationException {
-        Command<CommandSourceStack> cur = (Command<CommandSourceStack>) CMD.get(n);
+        Command<CommandSourceStack> cur = (Command<CommandSourceStack>) CMD.getValue(n);
         if (cur != null && !(cur instanceof Locked)) CMD.set(n, new Locked(cur, path));
         for (CommandNode<CommandSourceStack> ch : n.getChildren()) walk(ch, path + " " + (ch instanceof ArgumentCommandNode ? "<" + ch.getName() + ">" : ch.getName()));
     }
 
-    /** Ticker job: commands that were added later (a data pack, another mod, a reload) get wrapped too. */
+    /** Ticker job: commands that were added later (a data pack, another mod, a reload) getValue wrapped too. */
     static void tick() {
         if (Ext2.cmdLockOn) apply(Dlg.dispatcher);
     }

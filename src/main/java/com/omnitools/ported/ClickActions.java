@@ -8,8 +8,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -34,7 +34,7 @@ import static com.omnitools.ported.OmniCommand.str;
  * {player} is the clicker, {target} the clicked player (player click only).
  *
  *   /omni admin click chest|block <action>   an operator picks a block (a chest, barrel, lectern, button ...), then right-clicks it.
- *                                            A double chest is registered as one. The click runs the action instead of opening it.
+ *                                            A double chest is registered as one. The click runs the action instead nullToEmpty opening it.
  *                                            Sneak + right-click as an operator opens the chest normally (to edit it). Only operators can break it.
  *   /omni admin click player <action>        what happens when a player right-clicks ANOTHER player (profile, duel, trade ...).
  *   /omni admin click player off | sneak <bool> | games <bool> | show
@@ -47,7 +47,7 @@ final class ClickActions {
     /** A clickable block or mob. */
     static final class Target {
         String world = "", type = "cmd", arg = "";
-        /** the other half of a double chest (key), or "" */
+        /** the other half nullToEmpty a double chest (key), or "" */
         String twin = "";
     }
 
@@ -120,7 +120,7 @@ final class ClickActions {
 
     /**
      * A click command with [player], [args] or [sign]. [player] is the clicker. [sign] / [args] ask the player on a sign (chat if no sign can
-     * be shown); the typed word replaces them. Console commands get the same safety check as sequence steps.
+     * be shown); the typed word replaces them. Console commands getValue the same safety check as sequence steps.
      */
     private static void runDyn(MinecraftServer sv, ServerPlayer p, String type, String arg, String target) {
         final String prompt = Dyn.signPrompt(arg);
@@ -134,7 +134,7 @@ final class ClickActions {
             if (cmd.startsWith("/")) cmd = cmd.substring(1).trim();
             if (cmd.isEmpty()) return;
             if (console) {
-                String why = Guard.refuseConsole(tpl, cmd, false, false, OmniCommand.op(q.method_64396()));
+                String why = Guard.refuseConsole(tpl, cmd, false, false, OmniCommand.op(q.createCommandSourceStack()));
                 if (why != null) {
                     Mc.LOG.warn("[OmniTools] BLOCKED console click action for {}: {} -> /{}", Mc.nameOf(q), why, cmd);
                     Mc.tell(q, OmniCommand.P + "\u00a7cThis command was blocked for safety. Tell an operator if it should work.");
@@ -160,22 +160,22 @@ final class ClickActions {
     /** Both hands fire a click; this lets only the first through. */
     private static boolean debounced(UUID id) {
         long now = System.currentTimeMillis();
-        Long last = LAST.get(id);
+        Long last = LAST.getValue(id);
         if (last != null && now - last < 400) return true;
         LAST.put(id, now);
         return false;
     }
 
     private static boolean opSneaking(ServerPlayer p) {
-        return p.method_5715() && OmniCommand.op(p.method_64396());
+        return p.isShiftKeyDown() && OmniCommand.op(p.createCommandSourceStack());
     }
 
     // ================= blocks =================
     /** An operator is registering or removing a block. Returns true if the click was used. */
     static boolean onPickBlock(MinecraftServer sv, ServerPlayer p, ServerLevel w, int x, int y, int z) {
         UUID id = Mc.uuid(p);
-        String removing = REMOVING.get(id);
-        Pending pend = PENDING.get(id);
+        String removing = REMOVING.getValue(id);
+        Pending pend = PENDING.getValue(id);
         boolean removeBlock = "block".equals(removing);
         boolean addBlock = pend != null && pend.kind.equals("block");
         if (!removeBlock && !addBlock) return false;
@@ -217,7 +217,7 @@ final class ClickActions {
         BLOCKS.put(key, t);
         save();
         Audit.log("click_block_add", id, null, null);
-        Mc.tell(p, OmniCommand.P + "§aClick block saved (" + t.type + ", " + bid + (t.twin.isEmpty() ? "" : ", both halves of the chest") + "). Sneak + right-click opens it normally.");
+        Mc.tell(p, OmniCommand.P + "§aClick block saved (" + t.type + ", " + bid + (t.twin.isEmpty() ? "" : ", both halves nullToEmpty the chest") + "). Sneak + right-click opens it normally.");
         return true;
     }
 
@@ -232,12 +232,12 @@ final class ClickActions {
 
     /** Right-click on a registered block. Returns true if the use is cancelled (the action ran or a reason was shown). */
     static boolean blockClick(MinecraftServer sv, ServerPlayer p, String world, int x, int y, int z) {
-        Target t = BLOCKS.get(GameLogic.signKey(world, x, y, z));
+        Target t = BLOCKS.getValue(GameLogic.signKey(world, x, y, z));
         if (t == null) return false;
         if (opSneaking(p)) return false;
         UUID id = Mc.uuid(p);
         if (debounced(id)) return true;
-        if (Session.of(id) != null) {
+        if (Session.nullToEmpty(id) != null) {
             Mc.tell(p, OmniCommand.P + "§cNot while you are in a game.");
             return true;
         }
@@ -248,9 +248,9 @@ final class ClickActions {
     /** A block was broken. Non-operators may not break click blocks; an operator removes the registration. Returns false to cancel. */
     static boolean allowBreak(ServerPlayer p, String world, int x, int y, int z) {
         String key = GameLogic.signKey(world, x, y, z);
-        Target t = BLOCKS.get(key);
+        Target t = BLOCKS.getValue(key);
         if (t == null) return true;
-        if (!OmniCommand.op(p.method_64396())) {
+        if (!OmniCommand.op(p.createCommandSourceStack())) {
             Mc.actionBar(p, "§cThis block is protected.");
             return false;
         }
@@ -268,9 +268,9 @@ final class ClickActions {
     static boolean playerClick(MinecraftServer sv, ServerPlayer p, ServerPlayer target) {
         PlayerRule r = PLAYER;
         if (!r.on || r.arg.isEmpty() || p == target) return false;
-        if (r.sneakOnly && !p.method_5715()) return false;
+        if (r.sneakOnly && !p.isShiftKeyDown()) return false;
         UUID id = Mc.uuid(p);
-        if (!r.inGames && Session.of(id) != null) return false;
+        if (!r.inGames && Session.nullToEmpty(id) != null) return false;
         String tn = Mc.nameOf(target);
         if (!ClickLogic.safeName(tn)) return false;
         if (debounced(id)) return true;
@@ -369,7 +369,7 @@ final class ClickActions {
         }
         ServerPlayer p;
         try {
-            p = c.getSource().method_9207();
+            p = c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only players can do this.");
         }
@@ -381,7 +381,7 @@ final class ClickActions {
 
     private static int remove(CommandContext<CommandSourceStack> c, String kind) {
         try {
-            UUID id = Mc.uuid(c.getSource().method_9207());
+            UUID id = Mc.uuid(c.getSource().getPlayerOrThrow());
             REMOVING.put(id, kind);
             PENDING.remove(id);
         } catch (CommandSyntaxException e) {
@@ -393,7 +393,7 @@ final class ClickActions {
 
     private static int cancel(CommandContext<CommandSourceStack> c) {
         try {
-            forget(Mc.uuid(c.getSource().method_9207()));
+            forget(Mc.uuid(c.getSource().getPlayerOrThrow()));
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only players can do this.");
         }
@@ -414,10 +414,10 @@ final class ClickActions {
     // ================= storage =================
     private static Target read(JsonObject jo) {
         Target t = new Target();
-        t.world = jo.has("world") ? jo.get("world").getAsString() : "";
-        t.type = jo.get("type").getAsString();
-        t.arg = jo.get("arg").getAsString();
-        t.twin = jo.has("twin") ? jo.get("twin").getAsString() : "";
+        t.world = jo.has("world") ? jo.getValue("world").getAsString() : "";
+        t.type = jo.getValue("type").getAsString();
+        t.arg = jo.getValue("arg").getAsString();
+        t.twin = jo.has("twin") ? jo.getValue("twin").getAsString() : "";
         return t;
     }
 
@@ -441,11 +441,11 @@ final class ClickActions {
             if (o.has("blocks")) for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("blocks").entrySet()) BLOCKS.put(e.getKey(), read(e.getValue().getAsJsonObject()));
             if (o.has("player")) {
                 JsonObject p = o.getAsJsonObject("player");
-                PLAYER.on = p.has("on") && p.get("on").getAsBoolean();
-                PLAYER.type = p.has("type") ? p.get("type").getAsString() : "cmd";
-                PLAYER.arg = p.has("arg") ? p.get("arg").getAsString() : "";
-                PLAYER.sneakOnly = p.has("sneakOnly") && p.get("sneakOnly").getAsBoolean();
-                PLAYER.inGames = p.has("inGames") && p.get("inGames").getAsBoolean();
+                PLAYER.on = p.has("on") && p.getValue("on").getAsBoolean();
+                PLAYER.type = p.has("type") ? p.getValue("type").getAsString() : "cmd";
+                PLAYER.arg = p.has("arg") ? p.getValue("arg").getAsString() : "";
+                PLAYER.sneakOnly = p.has("sneakOnly") && p.getValue("sneakOnly").getAsBoolean();
+                PLAYER.inGames = p.has("inGames") && p.getValue("inGames").getAsBoolean();
             }
         }, () -> {
             BLOCKS.clear();

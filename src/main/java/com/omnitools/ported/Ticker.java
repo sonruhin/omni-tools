@@ -1,6 +1,6 @@
 package com.omnitools.ported;
 
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -151,7 +151,7 @@ final class Ticker {
         fastJob(Snapshot::tick);
         fastJob(GameModes::fastTick);
         fastJob(Npcs::fastTick);
-        fastJob(Tp::tick); // teleport warmup: movement and damage are checked every 100 ms
+        fastJob(Tp::tick); // teleportTo warmup: movement and hurt are checked every 100 ms
         job("smp-back", 1, Back::tick);
     }
 

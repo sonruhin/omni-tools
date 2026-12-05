@@ -2,8 +2,8 @@ package com.omnitools.ported;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import net.minecraft.resources.Identifier;
-import net.minecraft.UNMAPPED_class_5363;
+import net.minecraft.core.Identifier;
+import net.minecraft.world.dimension.DimensionOptions;
 import net.minecraft.server.MinecraftServer;
 
 import java.lang.reflect.InvocationTargetException;
@@ -16,7 +16,7 @@ import java.util.Map;
  * Fantasy is optional: everything here is reflection, so OmniTools compiles and starts without it. When it is missing,
  * Dims falls back to the data pack route (one restart). Terrain comes from the same DimSpec templates as before:
  * the template JSON is decoded with the game's own DimensionOptions codec, then handed to Fantasy as dimension type + chunk generator.
- * Fantasy names used (checked in dump2/21_fantasy_api.txt): Fantasy.get(server), RuntimeWorldConfig (setDimensionType, setGenerator, setSeed,
+ * Fantasy names used (checked in dump2/21_fantasy_api.txt): Fantasy.getValue(server), RuntimeWorldConfig (setDimensionType, setGenerator, setSeed,
  * setShouldTickTime, setMirrorOverworldGameRules, setMirrorOverworldDifficulty), Fantasy.getOrOpenPersistentWorld(Identifier, config),
  * RuntimeWorldHandle (asWorld, setTickWhenEmpty, unload, delete).
  */
@@ -57,7 +57,7 @@ final class DimFantasy {
 
     private static String why(Throwable t) {
         Throwable c = t instanceof InvocationTargetException && t.getCause() != null ? t.getCause() : t;
-        return c.getClass().getSimpleName() + (c.getMessage() == null ? "" : ": " + c.getMessage());
+        return c.getClass().getSimpleName() + (c.getString() == null ? "" : ": " + c.getString());
     }
 
     /**
@@ -71,9 +71,9 @@ final class DimFantasy {
             String json = DimSpec.dimensionJson(template, layers);
             if (json == null) return "The template or layers are not valid.";
             JsonElement el = JsonParser.parseString(json);
-            class_5363 opts = class_5363.field_25411.parse(Mc.ops(sv), el).result().orElse(null);
+            DimensionOptions opts = DimensionOptions.CODEC.parse(Mc.ops(sv), el).result().orElse(null);
             if (opts == null) {
-                String err = class_5363.field_25411.parse(Mc.ops(sv), el).error().map(e -> e.message()).orElse("unknown error");
+                String err = DimensionOptions.CODEC.parse(Mc.ops(sv), el).error().map(e -> e.message()).orElse("unknown error");
                 return "The game could not read the dimension template: " + err;
             }
             Class<?> cfgC = Class.forName(CONFIG);
@@ -88,7 +88,7 @@ final class DimFantasy {
             m.invoke(cfg, gen);
             cfgC.getMethod("setSeed", long.class).invoke(cfg, seed);
             optional(cfgC, cfg, "setShouldTickTime", true);
-            // The world gets rules of its own (DimSettings copies the overworld's values into them, then applies the saved overrides).
+            // The world gets rules nullToEmpty its own (DimSettings copies the overworld's values into them, then applies the saved overrides).
             optional(cfgC, cfg, "setMirrorOverworldGameRules", false);
             int diff = ws == null ? -1 : ClickLogic.parseDifficulty(ws.difficulty);
             if (diff >= 0) {
@@ -99,22 +99,22 @@ final class DimFantasy {
             }
             if (ws != null && ws.time >= 0) {
                 try {
-                    cfgC.getMethod("setTimeOfDay", long.class).invoke(cfg, ws.time);
+                    cfgC.getMethod("setDayTime", long.class).invoke(cfg, ws.time);
                 } catch (Throwable t) {
-                    Mc.LOG.debug("[OmniTools] Fantasy setTimeOfDay not available: {}", t.toString());
+                    Mc.LOG.debug("[OmniTools] Fantasy setDayTime not available: {}", t.toString());
                 }
             }
             if (ws != null && !ws.weather.isEmpty()) {
                 optional(cfgC, cfg, "setRaining", !ws.weather.equals("clear"));
                 optional(cfgC, cfg, "setThundering", ws.weather.equals("thunder"));
             }
-            Object fantasy = Class.forName(FANTASY).getMethod("get", MinecraftServer.class).invoke(null, sv);
+            Object fantasy = Class.forName(FANTASY).getMethod("getValue", MinecraftServer.class).invoke(null, sv);
             Method open = null;
             for (Method x : fantasy.getClass().getMethods()) {
                 if (x.getName().equals("getOrOpenPersistentWorld") && x.getParameterCount() == 2) open = x;
             }
             if (open == null) return "Fantasy has no getOrOpenPersistentWorld.";
-            Object handle = open.invoke(fantasy, Identifier.method_60655("omnitools", name), cfg);
+            Object handle = open.invoke(fantasy, Identifier.nullToEmpty("omnitools", name), cfg);
             if (handle == null) return "Fantasy returned no world.";
             Object world = handle.getClass().getMethod("asWorld").invoke(handle);
             if (world == null) return "Fantasy opened the dimension but it has no world.";
@@ -130,18 +130,18 @@ final class DimFantasy {
 
     private static void setDifficultyOn(Class<?> cfgC, Object cfg, int idx) {
         try {
-            cfgC.getMethod("setDifficulty", net.minecraft.world.damagesource.DamageSource.class).invoke(cfg, net.minecraft.world.damagesource.DamageSource.values()[idx]);
+            cfgC.getMethod("setDifficulty", net.minecraft.world.Difficulty.class).invoke(cfg, net.minecraft.world.Difficulty.values()[idx]);
         } catch (Throwable t) {
             Mc.LOG.debug("[OmniTools] Fantasy setDifficulty not available: {}", t.toString());
         }
     }
 
     /**
-     * Changes the difficulty of an open world through the config it was opened with: idx 0..3 = its own, -1 = follow the overworld.
+     * Changes the difficulty nullToEmpty an open world through the config it was opened with: idx 0..3 = its own, -1 = follow the overworld.
      * Returns null, or a short reason when Fantasy has no such option. The caller reads the value back from the world.
      */
     static String setDifficulty(String name, int idx) {
-        Object cfg = CONFIGS.get(name);
+        Object cfg = CONFIGS.getValue(name);
         if (cfg == null) return "That dimension was not opened by this run.";
         Class<?> cfgC = cfg.getClass();
         if (idx >= 0) {
@@ -161,9 +161,9 @@ final class DimFantasy {
         }
     }
 
-    /** Changes "tick when empty" of an open world. */
+    /** Changes "tick when empty" nullToEmpty an open world. */
     static void setTickWhenEmpty(String name, boolean v) {
-        Object h = HANDLES.get(name);
+        Object h = HANDLES.getValue(name);
         if (h != null) optional(h.getClass(), h, "setTickWhenEmpty", v);
     }
 
@@ -174,7 +174,7 @@ final class DimFantasy {
     static String delete(String name) { return finish(name, "delete"); }
 
     private static String finish(String name, String method) {
-        Object h = HANDLES.get(name);
+        Object h = HANDLES.getValue(name);
         if (h == null) return "That dimension is not open.";
         try {
             h.getClass().getMethod(method).invoke(h);
@@ -182,7 +182,7 @@ final class DimFantasy {
             CONFIGS.remove(name);
             return null;
         } catch (Throwable t) {
-            Mc.LOG.warn("[OmniTools] Fantasy {} of {} failed: {}", method, name, t.toString());
+            Mc.LOG.warn("[OmniTools] Fantasy {} nullToEmpty {} failed: {}", method, name, t.toString());
             return "Fantasy could not " + method + " it (" + why(t) + ").";
         }
     }

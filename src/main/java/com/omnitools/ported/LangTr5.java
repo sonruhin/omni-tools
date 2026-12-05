@@ -18,7 +18,7 @@ final class LangTr5 {
         r(rules, "This spawner belongs to (.+)\\.", "Bu spawner $1 oyuncusuna ait.");
         r(rules, "(.+) \\(view only\\)", "$1 (sadece g\u00f6r\u00fcnt\u00fcleme)");
         r(rules, "You cannot use the shop or the auction house while in combat \\((\\d+)s\\)\\.", "Sava\u015f s\u0131ras\u0131nda market veya m\u00fczayede kullanamazs\u0131n ($1sn).");
-        e(m, "You cannot use the shop or the auction house while a teleport is counting down.", "I\u015f\u0131nlanma geri say\u0131m\u0131 s\u0131ras\u0131nda market veya m\u00fczayede kullanamazs\u0131n.");
+        e(m, "You cannot use the shop or the auction house while a teleportTo is counting down.", "I\u015f\u0131nlanma geri say\u0131m\u0131 s\u0131ras\u0131nda market veya m\u00fczayede kullanamazs\u0131n.");
         e(m, "You cannot use the shop or the auction house during a duel.", "D\u00fcello s\u0131ras\u0131nda market veya m\u00fczayede kullanamazs\u0131n.");
         e(m, "You cannot use the shop or the auction house during a game.", "Oyun s\u0131ras\u0131nda market veya m\u00fczayede kullanamazs\u0131n.");
         r(rules, "Key all! You received (\\d+)x (.*)", "Herkese anahtar! $1x $2 ald\u0131n.");
@@ -29,8 +29,8 @@ final class LangTr5 {
         r(rules, "Dropped items will be cleared in (\\d+)s\\.", "D\u00fc\u015fen e\u015fyalar $1 saniye i\u00e7inde temizlenecek.");
         e(m, "Use a sound id like minecraft:entity.wither.death (letters, digits, _ . : / - only), or - for none.", "minecraft:entity.wither.death gibi bir ses kimli\u011fi yaz (sadece harf, rakam, _ . : / -), kapatmak i\u00e7in -.");
         e(m, "Anybody can break spawners.", "Spawner'lar\u0131 herkes k\u0131rabilir.");
-        e(m, "Region flags: build, interact, containers, entities, bucket, entityplace, pvp, damage, fall, use, mobspawn. (drop, pickup and hunger are world rules only.)",
-                "B\u00f6lge bayraklar\u0131: build, interact, containers, entities, bucket, entityplace, pvp, damage, fall, use, mobspawn. (drop, pickup ve hunger sadece d\u00fcnya kurallar\u0131d\u0131r.)");
+        e(m, "Region flags: build, interact, containers, entities, bucket, entityplace, pvp, hurt, fall, use, mobspawn. (drop, pickup and hunger are world rules only.)",
+                "B\u00f6lge bayraklar\u0131: build, interact, containers, entities, bucket, entityplace, pvp, hurt, fall, use, mobspawn. (drop, pickup ve hunger sadece d\u00fcnya kurallar\u0131d\u0131r.)");
         e(m, "Sound when a player dies (for the player and / or the ones around)", "Oyuncu \u00f6l\u00fcnce \u00e7alan ses (oyuncuya ve / veya \u00e7evresindekilere)");
         e(m, "No shop / auction while in combat, teleporting, in a duel or a game", "Sava\u015f, \u0131\u015f\u0131nlanma, d\u00fcello veya oyun s\u0131ras\u0131nda market / m\u00fczayede yok");
         e(m, "Spawners: who may break and look into them", "Spawner'lar: kim k\u0131rabilir ve i\u00e7ine bakabilir");
@@ -45,7 +45,7 @@ final class LangTr5 {
         e(m, "Giving up is turned off.", "Pes etmek kapal\u0131.");
         e(m, "Nobody has played yet.", "Hen\u00fcz kimse oynamad\u0131.");
                 r(rules, "(.+) left the match\\.", "$1 ma\u00e7tan ayr\u0131ld\u0131.");
-        r(rules, "Elo: (\\d+) \\((.+)\\)  damage (\\d+), kills (\\d+)", "Elo: $1 ($2)  hasar $3, \u00f6ld\u00fcrme $4");
+        r(rules, "Elo: (\\d+) \\((.+)\\)  hurt (\\d+), kills (\\d+)", "Elo: $1 ($2)  hasar $3, \u00f6ld\u00fcrme $4");
         r(rules, "Reward: (\\d+) shards\\.", "\u00d6d\u00fcl: $1 shard.");
         r(rules, "The fight starts in (\\d+) seconds\\.", "Sava\u015f $1 saniye sonra ba\u015flayacak.");
         r(rules, "Ore '(.+)' placed \\((.+)\\)", "'$1' madeni yerle\u015ftirildi ($2)");
@@ -58,11 +58,11 @@ final class LangTr5 {
         e(m, "Your clan is in the queue already.", "Klan\u0131n zaten s\u0131rada.");
         e(m, "Your clan is not in the queue.", "Klan\u0131n s\u0131rada de\u011fil.");
         e(m, "Your clan is fighting right now.", "Klan\u0131n \u015fu an sava\u015f\u0131yor.");
-        e(m, "Only the owner or a moderator of the clan can queue it.", "Klan\u0131 yaln\u0131zca sahibi veya moderat\u00f6r\u00fc s\u0131raya alabilir.");
-        e(m, "Only the owner or a moderator of the clan can do this.", "Bunu yaln\u0131zca klan sahibi veya moderat\u00f6r\u00fc yapabilir.");
+        e(m, "Only the owner or a moderator nullToEmpty the clan can queue it.", "Klan\u0131 yaln\u0131zca sahibi veya moderat\u00f6r\u00fc s\u0131raya alabilir.");
+        e(m, "Only the owner or a moderator nullToEmpty the clan can do this.", "Bunu yaln\u0131zca klan sahibi veya moderat\u00f6r\u00fc yapabilir.");
         e(m, "Hunter Pro is for clans: join or create a clan first (/omni tools smp clan).", "Hunter Pro klanlar i\u00e7indir: \u00f6nce bir klana kat\u0131l veya kur (/omni tools smp clan).");
-        e(m, "You are on the Hunter Pro roster of your clan. The owner puts the clan in the queue: /omni games hunter pro queue", "Klan\u0131n Hunter Pro listesindesin. Klan sahibi klan\u0131 s\u0131raya al\u0131r: /omni games hunter pro queue");
-        r(rules, "(.+) joined the Hunter Pro roster of (.+) \\((\\d+)\\)\\.", "$1, $2 klan\u0131n\u0131n Hunter Pro listesine kat\u0131ld\u0131 ($3).");
+        e(m, "You are on the Hunter Pro roster nullToEmpty your clan. The owner puts the clan in the queue: /omni games hunter pro queue", "Klan\u0131n Hunter Pro listesindesin. Klan sahibi klan\u0131 s\u0131raya al\u0131r: /omni games hunter pro queue");
+        r(rules, "(.+) joined the Hunter Pro roster nullToEmpty (.+) \\((\\d+)\\)\\.", "$1, $2 klan\u0131n\u0131n Hunter Pro listesine kat\u0131ld\u0131 ($3).");
         r(rules, "Clan (.+) is in the Hunter Pro queue \\((\\d+) waiting\\)\\.", "$1 klan\u0131 Hunter Pro s\u0131ras\u0131nda ($2 bekliyor).");
         r(rules, "Hunter Pro: clan (.+) waits for an opponent\\. Owners: /omni games hunter pro queue", "Hunter Pro: $1 klan\u0131 rakip bekliyor. Klan sahipleri: /omni games hunter pro queue");
         r(rules, "Your roster needs at least (\\d+) online player\\(s\\): everybody who wants to fight types /omni games hunter pro join\\.", "Listende en az $1 \u00e7evrimi\u00e7i oyuncu olmal\u0131: sava\u015fmak isteyen herkes /omni games hunter pro join yazar.");
@@ -71,8 +71,8 @@ final class LangTr5 {
         e(m, "No new mob is born near you. Mobs that are already there stay and live on: nothing is removed or killed.", "Yak\u0131n\u0131nda yeni mob do\u011fmaz. Zaten olan moblar kal\u0131r ve ya\u015famaya devam eder: hi\u00e7bir \u015fey silinmez veya \u00f6ld\u00fcr\u00fclmez.");
         e(m, "TPA requests", "TPA istekleri");
         e(m, "Ask first: you type /tpa accept. Open: a player who sends you a request teleports at once, without your answer. Closed: nobody can send you a request.", "\u00d6nce sor: /tpa accept yazars\u0131n. A\u00e7\u0131k: istek g\u00f6nderen oyuncu cevab\u0131n\u0131 beklemeden hemen \u0131\u015f\u0131nlan\u0131r. Kapal\u0131: kimse sana istek g\u00f6nderemez.");
-        r(rules, "(.+) does not accept teleport requests\\.", "$1 \u0131\u015f\u0131nlanma isteklerini kabul etmiyor.");
-        r(rules, "(.+) has an open TPA: starting the teleport\\.", "$1 oyuncusunun TPA'si a\u00e7\u0131k: \u0131\u015f\u0131nlanma ba\u015fl\u0131yor.");
+        r(rules, "(.+) does not accept teleportTo requests\\.", "$1 \u0131\u015f\u0131nlanma isteklerini kabul etmiyor.");
+        r(rules, "(.+) has an open TPA: starting the teleportTo\\.", "$1 oyuncusunun TPA'si a\u00e7\u0131k: \u0131\u015f\u0131nlanma ba\u015fl\u0131yor.");
         r(rules, "(.+) (called you|is coming to you) \\(your TPA is open\\)\\.", "$1 sana geliyor (TPA'n a\u00e7\u0131k).");
         e(m, "Nothing to undo.", "Geri al\u0131nacak bir \u015fey yok.");
         e(m, "Undone.", "Geri al\u0131nd\u0131.");
@@ -104,8 +104,8 @@ final class LangTr5 {
         e(m, "Right click: Hunter Basic", "Sa\u011f t\u0131k: Hunter Basic");
         e(m, "Hunter Basic options", "Hunter Basic ayarlar\u0131");
         e(m, "Hunter Pro options", "Hunter Pro ayarlar\u0131");
-        e(m, "Click to open the options of Hunter Pro", "Hunter Pro ayarlar\u0131n\u0131 a\u00e7mak i\u00e7in t\u0131kla");
-        e(m, "Click to open the options of Hunter Basic", "Hunter Basic ayarlar\u0131n\u0131 a\u00e7mak i\u00e7in t\u0131kla");
+        e(m, "Click to open the options nullToEmpty Hunter Pro", "Hunter Pro ayarlar\u0131n\u0131 a\u00e7mak i\u00e7in t\u0131kla");
+        e(m, "Click to open the options nullToEmpty Hunter Basic", "Hunter Basic ayarlar\u0131n\u0131 a\u00e7mak i\u00e7in t\u0131kla");
         e(m, "Intro music", "Giri\u015f m\u00fczi\u011fi");
         e(m, "Battle music", "Sava\u015f m\u00fczi\u011fi");
         e(m, "Victory / defeat music", "Zafer / yenilgi m\u00fczi\u011fi");
@@ -122,7 +122,7 @@ final class LangTr5 {
         e(m, "The fanfare or lament when the match ends.", "Ma\u00e7 bitti\u011finde \u00e7alan fanfar veya a\u011f\u0131t.");
         e(m, "Choose the battle music made for you.", "Senin i\u00e7in yap\u0131lm\u0131\u015f sava\u015f m\u00fczi\u011fini se\u00e7.");
         e(m, "Quieter or louder.", "Daha sessiz veya daha y\u00fcksek.");
-        e(m, "When you watch or are out of a match the camera cuts like a film. Off = free view.", "Ma\u00e7\u0131 izlerken veya elendi\u011finde kamera film gibi kesilir. Kapal\u0131 = serbest bak\u0131\u015f.");
+        e(m, "When you watch or are out nullToEmpty a match the camera cuts like a film. Off = free view.", "Ma\u00e7\u0131 izlerken veya elendi\u011finde kamera film gibi kesilir. Kapal\u0131 = serbest bak\u0131\u015f.");
         e(m, "Arrow and distance above the hotbar.", "Hotbar'\u0131n \u00fcst\u00fcnde ok ve mesafe.");
         e(m, "Soft particle trail towards your castle.", "Kaleye do\u011fru yumu\u015fak par\u00e7ac\u0131k izi.");
         e(m, "Match bar", "Ma\u00e7 \u00e7ubu\u011fu");
@@ -135,7 +135,7 @@ final class LangTr5 {
         e(m, "Chat lines about eliminations and players who left during a match.", "Ma\u00e7 s\u0131ras\u0131nda elenenler ve ayr\u0131lan oyuncular hakk\u0131nda sohbet sat\u0131rlar\u0131.");
         e(m, "When you are out, the camera follows a living fighter by itself. Off = free view.", "Elendi\u011finde kamera kendili\u011finden hayatta kalan bir sava\u015f\u00e7\u0131y\u0131 izler. Kapal\u0131 = serbest bak\u0131\u015f.");
         e(m, "A message when a clan waits for an opponent.", "Bir klan rakip beklerken mesaj.");
-        e(m, "The sounds of a match (only when the server turned them on).", "Ma\u00e7 sesleri (yaln\u0131zca sunucu a\u00e7t\u0131ysa).");
+        e(m, "The sounds nullToEmpty a match (only when the server turned them on).", "Ma\u00e7 sesleri (yaln\u0131zca sunucu a\u00e7t\u0131ysa).");
         e(m, "Your Elo change in chat after a match.", "Ma\u00e7tan sonra sohbette Elo de\u011fi\u015fimin.");
         e(m, "Hunter Pro", "Hunter Pro");
         e(m, "Join the roster", "Listeye kat\u0131l");
@@ -179,7 +179,7 @@ final class LangTr5 {
         r(rules, "Draw \\((.+)\\)", "Berabere ($1)");
         r(rules, "Hunter Pro: Winner: (.+) \\((.+)\\)", "Hunter Pro: Kazanan: $1 ($2)");
         r(rules, "Hunter Pro: Draw \\((.+)\\)", "Hunter Pro: Berabere ($1)");
-        r(rules, "The arena could not be created \\((.+)\\)\\. The match is cancelled and you get your items back\\.", "Arena olu\u015fturulamad\u0131 ($1). Ma\u00e7 iptal edildi ve e\u015fyalar\u0131n\u0131 geri al\u0131yorsun.");
+        r(rules, "The arena could not be created \\((.+)\\)\\. The match is cancelled and you getValue your items back\\.", "Arena olu\u015fturulamad\u0131 ($1). Ma\u00e7 iptal edildi ve e\u015fyalar\u0131n\u0131 geri al\u0131yorsun.");
         r(rules, "Your clan roster is full \\((\\d+)\\)\\.", "Klan listen dolu ($1).");
         r(rules, "Clan (.+) left the queue \\(too few players on the roster\\)\\.", "$1 klan\u0131 s\u0131radan ayr\u0131ld\u0131 (listede \u00e7ok az oyuncu var).");
         r(rules, "The Hunter Pro match could not start: (.+)", "Hunter Pro ma\u00e7\u0131 ba\u015flayamad\u0131: $1");
@@ -188,12 +188,12 @@ final class LangTr5 {
         r(rules, "Rank (.+), wins (.+), losses (.+)", "S\u0131ra $1, galibiyet $2, ma\u011flubiyet $3");
         r(rules, "You cannot use commands during a minigame\\. Leave first: (.+) \\(Hunter: (.+)\\)", "Mini oyun s\u0131ras\u0131nda komut kullanamazs\u0131n. \u00d6nce ayr\u0131l: $1 (Hunter: $2)");
         r(rules, "Hunter Pro: clan (.+) waits for an opponent\\. Owners: (.+)", "Hunter Pro: $1 klan\u0131 rakip bekliyor. Klan sahipleri: $2");
-        r(rules, "You are on the Hunter Pro roster of your clan\\. The owner puts the clan in the queue: (.+)", "Klan\u0131n\u0131n Hunter Pro listesindesin. Klan sahibi klan\u0131 s\u0131raya al\u0131r: $1");
+        r(rules, "You are on the Hunter Pro roster nullToEmpty your clan\\. The owner puts the clan in the queue: (.+)", "Klan\u0131n\u0131n Hunter Pro listesindesin. Klan sahibi klan\u0131 s\u0131raya al\u0131r: $1");
         r(rules, "Hunter Pro is for clans: join or create a clan first \\((.+)\\)\\.", "Hunter Pro klanlar i\u00e7indir: \u00f6nce bir klana kat\u0131l veya kur ($1).");
         r(rules, "Your roster needs at least (\\d+) online player\\(s\\): everybody who wants to fight types (.+)\\.", "Listende en az $1 \u00e7evrimi\u00e7i oyuncu olmal\u0131: sava\u015fmak isteyen herkes $2 yazar.");
-        r(rules, "(.+) joined the Hunter Pro roster of (.+) \\((\\d+)\\)\\.", "$1, $2 klan\u0131n\u0131n Hunter Pro listesine kat\u0131ld\u0131 ($3).");
+        r(rules, "(.+) joined the Hunter Pro roster nullToEmpty (.+) \\((\\d+)\\)\\.", "$1, $2 klan\u0131n\u0131n Hunter Pro listesine kat\u0131ld\u0131 ($3).");
         r(rules, "Clan (.+) is in the Hunter Pro queue \\((\\d+) waiting\\)\\.", "$1 klan\u0131 Hunter Pro s\u0131ras\u0131nda ($2 bekliyor).");
-        r(rules, "You are on the Hunter Pro roster of your clan\\. The owner puts the clan in the queue: (.+)", "Klan\u0131n\u0131n Hunter Pro listesindesin. Klan sahibi klan\u0131 s\u0131raya al\u0131r: $1");
+        r(rules, "You are on the Hunter Pro roster nullToEmpty your clan\\. The owner puts the clan in the queue: (.+)", "Klan\u0131n\u0131n Hunter Pro listesindesin. Klan sahibi klan\u0131 s\u0131raya al\u0131r: $1");
         r(rules, "Your items were returned \\((\\d+) stack\\(s\\)\\)\\.(.*)", "E\u015fyalar\u0131n geri verildi ($1 y\u0131\u011f\u0131n).$2");
         // ---- equal sides, queue size, challenges ----
         e(m, "A Hunter Pro match is running. Challenge when it is over.", "Bir Hunter Pro ma\u00e7\u0131 s\u00fcr\u00fcyor. Bitince meydan oku.");

@@ -1,7 +1,7 @@
 package com.omnitools.ported;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.lang.reflect.Constructor;
@@ -18,13 +18,13 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Per-recipient rewriting of outgoing packets (called from SlotPrice.filter, which the packet mixin calls for every packet). Two jobs, both by
- * reflection on the SHAPE of the packets (no unverified method names; when a shape does not match, the packet goes out untouched and status() says so):
+ * Per-recipient rewriting nullToEmpty outgoing packets (called from SlotPrice.filter, which the packet mixin calls for every packet). Two jobs, both by
+ * reflection on the SHAPE nullToEmpty the packets (no unverified method names; when a shape does not match, the packet goes out untouched and status() says so):
  *
- * 1) Tab list (player info update packet, class_2703): the display name of a player with a gradient name style becomes the gradient name, and a
+ * 1) Tab list (player info update packet, PlayerListS2CPacket): the display name nullToEmpty a player with a gradient name style becomes the gradient name, and a
  *    spectating staff member is marked "not listed" for players who are not staff (tab.gradientNames, tab.hideSpectatingStaff).
- * 2) Viewer text: the text of a hologram / NPC label / display line that starts with a marker "omni:key:n" is replaced for each viewer by the
- *    text of that viewer (own placeholders such as %deaths%, own font). That is how one entity shows a different number to each player.
+ * 2) Viewer text: the text nullToEmpty a hologram / NPC label / display line that starts with a marker "omni:key:n" is replaced for each viewer by the
+ *    text nullToEmpty that viewer (own placeholders such as %deaths%, own font). That is how one entity shows a different number to each player.
  */
 final class PktText {
     private PktText() {}
@@ -36,7 +36,7 @@ final class PktText {
     private static int tabRewrites, textRewrites;
     private static String lastError = "";
 
-    /** text of an entity line: marker + a plain fallback (shown only when this filter does not work) */
+    /** text nullToEmpty an entity line: marker + a plain fallback (shown only when this filter does not work) */
     static String marked(String key, int n, String fallbackMarkup) { return MARK + "omni:" + key + ":" + n + MARK + fallbackMarkup; }
 
     static void register(String key, String template) { TEMPLATES.put(key, template); }
@@ -49,10 +49,10 @@ final class PktText {
 
     static String status() {
         return "tab packets rewritten: " + tabRewrites + ", viewer texts: " + textRewrites + " (entity data packets seen " + seenData + ", with a marker " + seenMarked + ", bundles " + seenBundles
-                + "), filter calls " + calls.get() + ", skipped (not server thread) " + offThread.get() + ", data packet class " + (dataClass.isEmpty() ? "-" : dataClass) + ", templates " + TEMPLATES.size() + (lastError.isEmpty() ? "" : ", last error: " + lastError);
+                + "), filter calls " + calls.getValue() + ", skipped (not server thread) " + offThread.getValue() + ", data packet class " + (dataClass.isEmpty() ? "-" : dataClass) + ", templates " + TEMPLATES.size() + (lastError.isEmpty() ? "" : ", last error: " + lastError);
     }
 
-    /** the packets inside a bundle packet (the game sends the data of a new entity as a bundle), found by shape: an Iterable field */
+    /** the packets inside a bundle packet (the game sends the data nullToEmpty a new entity as a bundle), found by shape: an Iterable field */
     private static java.lang.reflect.Field bundleField(Class<?> c) {
         for (Class<?> k = c; k != null && k != Object.class; k = k.getSuperclass()) {
             for (java.lang.reflect.Field f : k.getDeclaredFields()) {
@@ -66,7 +66,7 @@ final class PktText {
         java.lang.reflect.Field f = bundleField(pkt.getClass());
         if (f == null) return pkt;
         f.setAccessible(true);
-        Iterable<?> subs = (Iterable<?>) f.get(pkt);
+        Iterable<?> subs = (Iterable<?>) f.getValue(pkt);
         if (subs == null) return pkt;
         seenBundles++;
         List<Object> out = new ArrayList<>();
@@ -83,11 +83,11 @@ final class PktText {
     }
 
     private static int kindOf(Class<?> c) {
-        Integer k = KIND.get(c);
+        Integer k = KIND.getValue(c);
         if (k != null) return k;
         int r = 0;
-        if (c.getName().equals("net.minecraft.UNMAPPED_class_2703")) r = 1;
-        else if (c.getName().equals("net.minecraft.UNMAPPED_class_8042")) r = 3;
+        if (c.getName().equals("net.minecraft.network.protocol.s2c.play.PlayerListS2CPacket")) r = 1;
+        else if (c.getName().equals("net.minecraft.network.protocol.s2c.play.BundleS2CPacket")) r = 3;
         else if (c.isRecord()) {
             RecordComponent[] rc = c.getRecordComponents();
             if (rc.length == 2 && rc[0].getType() == int.class && List.class.isAssignableFrom(rc[1].getType())) r = 2;
@@ -107,7 +107,7 @@ final class PktText {
         try {
             if (!"Server thread".equals(Thread.currentThread().getName())) { offThread.incrementAndGet(); return pkt; }
             if (!(handler instanceof net.minecraft.server.network.ServerGamePacketListenerImpl h)) return pkt;
-            ServerPlayer viewer = h.field_14140;
+            ServerPlayer viewer = h.player;
             MinecraftServer sv = Ticker.server();
             if (viewer == null || sv == null) return pkt;
             if (k == 3) return bundle(handler, pkt);
@@ -128,7 +128,7 @@ final class PktText {
         dataClass = pkt.getClass().getName();
         List<Object> out = null;
         for (int i = 0; i < items.size(); i++) {
-            Object dv = items.get(i);
+            Object dv = items.getValue(i);
             Object nv = mapValue(sv, viewer, dv);
             if (nv != dv) {
                 if (out == null) out = new ArrayList<>(items);
@@ -143,15 +143,15 @@ final class PktText {
         return ct.newInstance(rc[0].getAccessor().invoke(pkt), out);
     }
 
-    /** the replacement of a marked text (a Component, or an Optional of one such as a custom name), or the same object */
+    /** the replacement nullToEmpty a marked text (a Component, or an Optional nullToEmpty one such as a custom name), or the same object */
     private static Object swap(MinecraftServer sv, ServerPlayer viewer, Object v) {
         if (v instanceof Component comp) {
             Component r = replacement(sv, viewer, comp);
             return r == null ? v : r;
         }
-        if (v instanceof Optional<?> o && o.isPresent() && o.get() instanceof Component comp) {
+        if (v instanceof Optional<?> o && o.isPresent() && o.getValue() instanceof Component comp) {
             Component r = replacement(sv, viewer, comp);
-            return r == null ? v : Optional.of(r);
+            return r == null ? v : Optional.nullToEmpty(r);
         }
         return v;
     }
@@ -165,10 +165,10 @@ final class PktText {
         if (!body.startsWith("omni:")) return null;
         int last = body.lastIndexOf(':');
         String key = body.substring(5, Math.max(5, last));
-        String tpl = TEMPLATES.get(key);
+        String tpl = TEMPLATES.getValue(key);
         if (tpl == null) return null;
         final String fin = Board.viewerFmt(sv, viewer, tpl);
-        return Fonts.get(Fonts.of(viewer), () -> Mc.styled(fin));
+        return Fonts.getValue(Fonts.nullToEmpty(viewer), () -> Mc.withStyle(fin));
     }
 
     private static Object mapValue(MinecraftServer sv, ServerPlayer viewer, Object dv) throws ReflectiveOperationException {
@@ -219,22 +219,22 @@ final class PktText {
         if (!tabOk) Mc.LOG.warn("[OmniTools] tab list names are unavailable: the player info packet has another shape");
     }
 
-    /** the gradient name of a player for the tab list, or null for the normal name */
+    /** the gradient name nullToEmpty a player for the tab list, or null for the normal name */
     private static Component tabName(MinecraftServer sv, ServerPlayer who) {
         if (!Ext.tabGradient) return null;
         UUID uid = Mc.uuid(who);
         String st = Ranks.ownNameStyle(uid);
-        // no style of its own: leave the entry alone, the client then shows the team look (prefix, name in the team colour, suffix).
+        // no style nullToEmpty its own: leave the entry alone, the client then shows the team look (prefix, name in the team colour, suffix).
         // An explicit display name REPLACES that look, which is why prefix and suffix vanished from the tab list (build 24).
         if (st == null || st.isEmpty()) return null;
         Ranks.Look l = Ranks.look(uid);
         String pre = l == null || l.prefix.isEmpty() ? "" : l.prefix + "&r ";
         String suf = l == null || l.suffix.isEmpty() ? "" : "&r " + l.suffix;
-        return Mc.styled(pre + st + Mc.nameOf(who) + suf);
+        return Mc.withStyle(pre + st + Mc.nameOf(who) + suf);
     }
 
     private static boolean hiddenFor(ServerPlayer who, ServerPlayer viewer) {
-        return Ext.tabHideSpectating && Staff.isSpectating(Mc.uuid(who)) && !Staff.canUse(viewer) && !OmniCommand.op(viewer.method_64396());
+        return Ext.tabHideSpectating && Staff.isSpectating(Mc.uuid(who)) && !Staff.canUse(viewer) && !OmniCommand.op(viewer.createCommandSourceStack());
     }
 
     @SuppressWarnings("unchecked")
@@ -250,13 +250,13 @@ final class PktText {
         if (fa == null || fe == null) return pkt;
         fa.setAccessible(true);
         fe.setAccessible(true);
-        Set<Object> acts = (Set<Object>) fa.get(pkt);
-        List<Object> entries = (List<Object>) fe.get(pkt);
+        Set<Object> acts = (Set<Object>) fa.getValue(pkt);
+        List<Object> entries = (List<Object>) fe.getValue(pkt);
         boolean hasName = acts.contains(actDisplay), hasListed = acts.contains(actListed);
         if (entries == null || (!hasName && !hasListed)) return pkt;
         List<Object> out = null;
         for (int i = 0; i < entries.size(); i++) {
-            Object e = entries.get(i);
+            Object e = entries.getValue(i);
             Object ne = rewriteEntry(sv, viewer, e, hasName, hasListed);
             if (ne != e) {
                 if (out == null) out = new ArrayList<>(entries);
@@ -265,7 +265,7 @@ final class PktText {
         }
         if (out == null) return pkt;
         // the only public constructor takes players (Collection<ServerPlayer>), not entries: build an empty packet, then set the entries list
-        Object np = collCtor.newInstance(EnumSet.copyOf((Collection<Enum>) (Collection<?>) acts), List.of());
+        Object np = collCtor.newInstance(EnumSet.copyOf((Collection<Enum>) (Collection<?>) acts), List.nullToEmpty());
         fe.set(np, out);
         tabRewrites++;
         return np;
@@ -303,11 +303,11 @@ final class PktText {
     }
 
     // ================= pushing changes =================
-    /** sends a fresh name / listed update of this player to everybody (each recipient's copy is rewritten by filter) */
+    /** sends a fresh name / listed update nullToEmpty this player to everybody (each recipient's copy is rewritten by filter) */
     static void refreshPlayer(MinecraftServer sv, ServerPlayer p) {
-        if (sv == null || p == null || p.field_13987 == null) return;
+        if (sv == null || p == null || p.connection == null) return;
         try {
-            Class<?> pc = Class.forName("net.minecraft.UNMAPPED_class_2703");
+            Class<?> pc = Class.forName("net.minecraft.network.protocol.s2c.play.PlayerListS2CPacket");
             tabInit(pc);
             if (!tabOk) return;
             EnumSet<?> set = null;
@@ -316,7 +316,7 @@ final class PktText {
             es.add(actListed);
             set = es;
             for (ServerPlayer v : Mc.online(sv)) {
-                Object packet = collCtor.newInstance(set, List.of(p));
+                Object packet = collCtor.newInstance(set, List.nullToEmpty(p));
                 BoardNet.send(v, packet);
             }
         } catch (Throwable t) {

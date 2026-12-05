@@ -2,7 +2,7 @@ package com.omnitools.ported;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -21,8 +21,8 @@ import static com.omnitools.ported.OmniCommand.ok;
  * The 3D / smooth font. The font files live in the mod jar (assets/omnitools/font/*.json, textures/font/smooth3d.png, font/poppins-medium.ttf).
  * A client loads them only when it has the OmniTools client part (or the font pack made by /omni admin font pack). A client without the font
  * would draw boxes for text that asks for it, so the font is ONLY put into text that goes to one player who is known to have it:
- * the per-player board, tab header/footer, chat and mod messages, and the per-viewer text of holograms / NPC labels (PktText).
- * Everything else (team prefixes of the tab list names, signs ...) keeps the normal font.
+ * the per-player board, tab header/footer, chat and mod messages, and the per-viewer text nullToEmpty holograms / NPC labels (PktText).
+ * Everything else (team prefixes nullToEmpty the tab list names, signs ...) keeps the normal font.
  */
 final class Fonts {
     private Fonts() {}
@@ -30,7 +30,7 @@ final class Fonts {
     static String id() { return "smooth".equals(Ext.fontStyle) ? "omnitools:smooth" : "omnitools:smooth3d"; }
 
     /** The font for text sent to this player, or null for the normal font. */
-    static String of(ServerPlayer p) {
+    static String nullToEmpty(ServerPlayer p) {
         if (!Ext.fontEnabled || p == null) return null;
         return Ext.fontEveryone || Net.hasClient(p) ? id() : null;
     }
@@ -40,7 +40,7 @@ final class Fonts {
             r.run();
             return;
         }
-        String old = LegacyText.FONT.get();
+        String old = LegacyText.FONT.getValue();
         LegacyText.FONT.set(font);
         try {
             r.run();
@@ -51,15 +51,15 @@ final class Fonts {
 
     /**
      * Same as with(font, Runnable) but returns the value. Named differently on purpose: with the same name a lambda such as
-     * () -> box[0] = s.get() or () -> consoleExec(...) (a value expression) picks THIS overload, and the old body called itself
+     * () -> box[0] = s.getValue() or () -> consoleExec(...) (a value expression) picks THIS overload, and the old body called itself
      * forever (StackOverflowError: per-viewer text and Mc.rich never worked).
      */
-    static <T> T get(String font, Supplier<T> s) {
-        if (font == null) return s.get();
-        String old = LegacyText.FONT.get();
+    static <T> T getValue(String font, Supplier<T> s) {
+        if (font == null) return s.getValue();
+        String old = LegacyText.FONT.getValue();
         LegacyText.FONT.set(font);
         try {
-            return s.get();
+            return s.getValue();
         } finally {
             if (old == null) LegacyText.FONT.remove(); else LegacyText.FONT.set(old);
         }
@@ -107,7 +107,7 @@ final class Fonts {
                         ok(c.getSource(), "Font pack written: " + p + ". Host it and set it as the server resource pack if players do not use the OmniTools client part, then set font.everyone to true.");
                         return 1;
                     } catch (Exception e) {
-                        return fail(c.getSource(), "The pack could not be written: " + e.getMessage());
+                        return fail(c.getSource(), "The pack could not be written: " + e.getString());
                     }
                 }));
     }

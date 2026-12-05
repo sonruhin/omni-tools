@@ -1,7 +1,7 @@
 package com.omnitools.ported;
 
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -10,9 +10,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Teleport service for homes, warps, spawn and /back: cooldown, warmup, cancel on movement or damage.
- * Operators skip cooldown and warmup. The warmup is checked once per second by a Ticker job, so "damage" means
- * "health went down since the last check" (no damage event hook is used).
+ * Teleport service for homes, warps, spawn and /back: cooldown, warmup, cancel on movement or hurt.
+ * Operators skip cooldown and warmup. The warmup is checked once per second by a Ticker job, so "hurt" means
+ * "health went down since the last check" (no hurt event hook is used).
  */
 final class Tp {
     private static final class Pending {
@@ -32,18 +32,18 @@ final class Tp {
 
     private Tp() {}
 
-    /** true while the player waits for a teleport (home, warp, tpa, rtp ...). */
+    /** true while the player waits for a teleportTo (home, warp, tpa, rtp ...). */
     static boolean waiting(UUID id) { return PENDING.containsKey(id); }
 
-    /** Starts a teleport. Returns an error text, or null if it started (or already happened). */
+    /** Starts a teleportTo. Returns an error text, or null if it started (or already happened). */
     static String start(MinecraftServer sv, ServerPlayer p, SmpData.Pos target, String label) {
         UUID id = Mc.uuid(p);
-        boolean op = OmniCommand.op(p.method_64396());
-        if (Mc.dead(p)) return "You cannot teleport while dead.";
-        if (PENDING.containsKey(id)) return "You are already waiting for a teleport.";
-        if (!op && PvpCore.inCombat(id) && Ranks.attr(id, "bypasscombat", 0) <= 0) return "You are in combat for " + PvpCore.combatSeconds(id) + "s. You cannot teleport.";
+        boolean op = OmniCommand.op(p.createCommandSourceStack());
+        if (Mc.dead(p)) return "You cannot teleportTo while dead.";
+        if (PENDING.containsKey(id)) return "You are already waiting for a teleportTo.";
+        if (!op && PvpCore.inCombat(id) && Ranks.attr(id, "bypasscombat", 0) <= 0) return "You are in combat for " + PvpCore.combatSeconds(id) + "s. You cannot teleportTo.";
         if (!op) {
-            Long until = COOLDOWN.get(id);
+            Long until = COOLDOWN.getValue(id);
             long now = System.currentTimeMillis();
             if (until != null && now < until) return "Wait " + ((until - now + 999) / 1000) + "s before teleporting again.";
         }
@@ -63,20 +63,20 @@ final class Tp {
         pd.hp = Mc.health(p);
         PENDING.put(id, pd);
         Sfx.play(sv, p, "tp.warmup");
-        Mc.tell(p, OmniCommand.P + "Teleporting to \u00a7e" + label + "\u00a77 in \u00a7f" + warm + "s\u00a77. Do not move or take damage.");
+        Mc.tell(p, OmniCommand.P + "Teleporting to \u00a7e" + label + "\u00a77 in \u00a7f" + warm + "s\u00a77. Do not move or take hurt.");
         return null;
     }
 
     /**
-     * A teleport that does something else than going to a saved place (RTP, TPA, ...). The same rules as for homes: dead, already waiting,
-     * combat, cooldown, then the warmup (cancelled by moving or damage). The action returns an error text or null.
+     * A teleportTo that does something else than going to a saved place (RTP, TPA, ...). The same rules as for homes: dead, already waiting,
+     * combat, cooldown, then the warmup (cancelled by moving or hurt). The action returns an error text or null.
      */
     static String delayed(MinecraftServer sv, ServerPlayer p, String label, java.util.function.Function<ServerPlayer, String> action) {
         UUID id = Mc.uuid(p);
-        boolean op = OmniCommand.op(p.method_64396());
-        if (Mc.dead(p)) return "You cannot teleport while dead.";
-        if (PENDING.containsKey(id)) return "You are already waiting for a teleport.";
-        if (!op && PvpCore.inCombat(id) && Ranks.attr(id, "bypasscombat", 0) <= 0) return "You are in combat for " + PvpCore.combatSeconds(id) + "s. You cannot teleport.";
+        boolean op = OmniCommand.op(p.createCommandSourceStack());
+        if (Mc.dead(p)) return "You cannot teleportTo while dead.";
+        if (PENDING.containsKey(id)) return "You are already waiting for a teleportTo.";
+        if (!op && PvpCore.inCombat(id) && Ranks.attr(id, "bypasscombat", 0) <= 0) return "You are in combat for " + PvpCore.combatSeconds(id) + "s. You cannot teleportTo.";
         int warm = op && Settings.smpOpsSkipWarmup ? 0 : (int) Ranks.attr(id, "tpwarmup", Settings.smpWarmup);
         if (warm <= 0) return action.apply(p);
         Pending pd = new Pending();
@@ -92,7 +92,7 @@ final class Tp {
         pd.z = l.z;
         pd.hp = Mc.health(p);
         PENDING.put(id, pd);
-        Mc.tell(p, OmniCommand.P + "Teleporting to \u00a7e" + label + "\u00a77 in \u00a7f" + warm + "s\u00a77. Do not move or take damage.");
+        Mc.tell(p, OmniCommand.P + "Teleporting to \u00a7e" + label + "\u00a77 in \u00a7f" + warm + "s\u00a77. Do not move or take hurt.");
         return null;
     }
 
@@ -100,14 +100,14 @@ final class Tp {
         ServerLevel w = Mc.worldByName(sv, t.world);
         if (w == null) return "That place is in a world that is not loaded: " + t.world;
         Back.recordTeleport(p);
-        if (!Mc.tp(p, w, t.x, t.y, t.z, t.yaw, t.pitch)) return "The teleport failed.";
+        if (!Mc.tp(p, w, t.x, t.y, t.z, t.yaw, t.pitch)) return "The teleportTo failed.";
         Sfx.play(sv, p, "tp.go");
         COOLDOWN.put(Mc.uuid(p), System.currentTimeMillis() + (long) Ranks.attr(Mc.uuid(p), "tpcooldown", Settings.smpCooldown) * 1000L);
         Mc.tell(p, OmniCommand.P + "\u00a7aTeleported to \u00a7e" + label + "\u00a7a.");
         return null;
     }
 
-    /** Fast ticker (100 ms): movement and damage are noticed at once; the warmup itself is measured in real time. */
+    /** Fast ticker (100 ms): movement and hurt are noticed at once; the warmup itself is measured in real time. */
     static void tick() {
         MinecraftServer sv = Ticker.server();
         if (sv == null || PENDING.isEmpty()) return;
@@ -129,7 +129,7 @@ final class Tp {
             float hp = Mc.health(p);
             if (hp < pd.hp - 0.01f) {
                 PENDING.remove(pd.id);
-                Mc.tell(p, OmniCommand.P + "\u00a7cTeleport cancelled: you took damage.");
+                Mc.tell(p, OmniCommand.P + "\u00a7cTeleport cancelled: you took hurt.");
                 Sfx.play(sv, p, "tp.cancel");
                 continue;
             }

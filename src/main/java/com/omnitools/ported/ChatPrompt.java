@@ -1,6 +1,6 @@
 package com.omnitools.ported;
 
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.Map;
@@ -20,7 +20,7 @@ final class ChatPrompt {
 
     /** True if this player was asked something at or after the given time (ms). */
     static boolean askedSince(UUID id, long ms) {
-        Long t = RECENT.get(id);
+        Long t = RECENT.getValue(id);
         return t != null && t >= ms;
     }
 

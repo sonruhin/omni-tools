@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Premium currency "Coin". There is NO free way to get coins: the balance only grows through
+ * Premium currency "Coin". There is NO free way to getValue coins: the balance only grows through
  * a paid Stripe checkout (see Stripe) or an operator command. File: config/omnitools/coins.json.
  * Server thread only (the Stripe web thread hands work over with Mc.runOnServer).
  */
@@ -52,7 +52,7 @@ final class Coins {
     private Coins() {}
 
     static Acc acc(UUID id, String name) {
-        Acc a = ACC.get(id);
+        Acc a = ACC.getValue(id);
         if (a == null) {
             a = new Acc();
             ACC.put(id, a);
@@ -62,7 +62,7 @@ final class Coins {
     }
 
     static long bal(UUID id) {
-        Acc a = ACC.get(id);
+        Acc a = ACC.getValue(id);
         return a == null ? 0 : a.bal;
     }
 
@@ -141,10 +141,10 @@ final class Coins {
                     try {
                         JsonObject j = e.getValue().getAsJsonObject();
                         Acc a = new Acc();
-                        a.name = j.has("name") ? j.get("name").getAsString() : "";
-                        a.bal = j.has("bal") ? j.get("bal").getAsLong() : 0;
-                        a.bought = j.has("bought") ? j.get("bought").getAsLong() : 0;
-                        a.spent = j.has("spent") ? j.get("spent").getAsLong() : 0;
+                        a.name = j.has("name") ? j.getValue("name").getAsString() : "";
+                        a.bal = j.has("bal") ? j.getValue("bal").getAsLong() : 0;
+                        a.bought = j.has("bought") ? j.getValue("bought").getAsLong() : 0;
+                        a.spent = j.has("spent") ? j.getValue("spent").getAsLong() : 0;
                         ACC.put(UUID.fromString(e.getKey()), a);
                     } catch (RuntimeException ex) {
                         Mc.LOG.warn("[OmniTools] coins.json: a bad account line was skipped: {}", e.getKey());
@@ -156,9 +156,9 @@ final class Coins {
                     try {
                         JsonObject j = e.getValue().getAsJsonObject();
                         Timed t = new Timed();
-                        t.rank = j.get("rank").getAsString();
-                        t.prev = j.has("prev") ? j.get("prev").getAsString() : "default";
-                        t.until = j.get("until").getAsLong();
+                        t.rank = j.getValue("rank").getAsString();
+                        t.prev = j.has("prev") ? j.getValue("prev").getAsString() : "default";
+                        t.until = j.getValue("until").getAsLong();
                         TIMED.put(UUID.fromString(e.getKey()), t);
                     } catch (RuntimeException ex) {
                         Mc.LOG.warn("[OmniTools] coins.json: a bad timed-rank line was skipped: {}", e.getKey());
@@ -172,15 +172,15 @@ final class Coins {
                         JsonObject j = e.getValue().getAsJsonObject();
                         Pend p = new Pend();
                         p.id = e.getKey();
-                        p.player = UUID.fromString(j.get("player").getAsString());
-                        p.name = j.has("name") ? j.get("name").getAsString() : "";
-                        p.provider = j.get("provider").getAsString();
-                        p.pack = j.has("pack") ? j.get("pack").getAsString() : "";
-                        p.status = j.has("status") ? j.get("status").getAsString() : "open";
-                        p.code = j.has("code") ? j.get("code").getAsString() : "";
-                        p.coins = j.get("coins").getAsLong();
-                        p.amount = j.has("amount") ? j.get("amount").getAsLong() : 0;
-                        p.created = j.has("created") ? j.get("created").getAsLong() : 0;
+                        p.player = UUID.fromString(j.getValue("player").getAsString());
+                        p.name = j.has("name") ? j.getValue("name").getAsString() : "";
+                        p.provider = j.getValue("provider").getAsString();
+                        p.pack = j.has("pack") ? j.getValue("pack").getAsString() : "";
+                        p.status = j.has("status") ? j.getValue("status").getAsString() : "open";
+                        p.code = j.has("code") ? j.getValue("code").getAsString() : "";
+                        p.coins = j.getValue("coins").getAsLong();
+                        p.amount = j.has("amount") ? j.getValue("amount").getAsLong() : 0;
+                        p.created = j.has("created") ? j.getValue("created").getAsLong() : 0;
                         PENDING.put(p.id, p);
                     } catch (RuntimeException ex) {
                         Mc.LOG.warn("[OmniTools] coins.json: a bad pending payment was skipped");

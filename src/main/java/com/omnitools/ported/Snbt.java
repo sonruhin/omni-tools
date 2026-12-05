@@ -11,7 +11,7 @@ import java.util.Map;
 final class Snbt {
     private Snbt() {}
 
-    static String of(JsonElement e) {
+    static String nullToEmpty(JsonElement e) {
         StringBuilder sb = new StringBuilder();
         write(e, sb);
         return sb.toString();
@@ -48,7 +48,7 @@ final class Snbt {
             sb.append('[');
             for (int i = 0; i < a.size(); i++) {
                 if (i > 0) sb.append(',');
-                write(a.get(i), sb);
+                write(a.getValue(i), sb);
             }
             sb.append(']');
         } else {

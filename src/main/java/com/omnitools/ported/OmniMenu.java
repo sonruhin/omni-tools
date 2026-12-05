@@ -1,18 +1,18 @@
 package com.omnitools.ported;
 
 import com.google.gson.JsonElement;
-import net.minecraft.UNMAPPED_class_1277;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.entity.player.Player;
+import net.minecraft.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.MenuType;
-import net.minecraft.UNMAPPED_class_1735;
+import net.minecraft.world.inventory.slot.ClickType;
+import net.minecraft.world.inventory.slot.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.UNMAPPED_class_3908;
-import net.minecraft.UNMAPPED_class_3917;
+import net.minecraft.server.network.ServerPlayer;
+import net.minecraft.world.inventory.NamedScreenHandlerFactory;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.List;
@@ -33,7 +33,7 @@ final class OmniMenu extends ChestMenu implements PriceTag.Menu {
     interface Maker { AbstractContainerMenu make(int id, Inventory inv); }
 
     private final Mode mode;
-    private final class_1277 box;
+    private final SimpleInventory box;
     private final int size;
     private final MinecraftServer server;
     private final Store.Chest chest;
@@ -42,10 +42,10 @@ final class OmniMenu extends ChestMenu implements PriceTag.Menu {
     /** slot -> the plain item (no price lore) that a purchase hands out */
     private final Map<Integer, ItemStack> clean;
 
-    private OmniMenu(int id, Inventory inv, class_1277 box, int rows, Mode mode, MinecraftServer server,
+    private OmniMenu(int id, Inventory inv, SimpleInventory box, int rows, Mode mode, MinecraftServer server,
                      Store.Chest chest, Map<Integer, Store.Cmd> cmds, Map<Integer, Long> prices,
                      Map<Integer, ItemStack> clean) {
-        super(rows >= 6 ? class_3917.field_17327 : class_3917.field_17326, id, inv, box, rows);
+        super(rows >= 6 ? MenuType.GENERIC_9X6 : MenuType.GENERIC_9X3, id, inv, box, rows);
         this.mode = mode;
         this.box = box;
         this.size = rows * 9;
@@ -61,11 +61,11 @@ final class OmniMenu extends ChestMenu implements PriceTag.Menu {
     public boolean realSlot(int slot) { return slot >= size; }
 
     // ---------- opening ----------
-    static class_3908 provider(String title, Maker maker) {
+    static NamedScreenHandlerFactory provider(String title, Maker maker) {
         final Component t = Mc.text(title);
-        return new class_3908() {
+        return new NamedScreenHandlerFactory() {
             @Override
-            public Component method_5476() { return t; }
+            public Component getDisplayName() { return t; }
 
             @Override
             public AbstractContainerMenu createMenu(int id, Inventory inv, Player p) { return maker.make(id, inv); }
@@ -73,28 +73,28 @@ final class OmniMenu extends ChestMenu implements PriceTag.Menu {
     }
 
     /** Plain content (EDIT mode, or a ROOM without prices). */
-    private static class_1277 fill(MinecraftServer sv, int rows, Map<Integer, JsonElement> items) {
-        class_1277 box = new class_1277(rows * 9);
+    private static SimpleInventory fill(MinecraftServer sv, int rows, Map<Integer, JsonElement> items) {
+        SimpleInventory box = new SimpleInventory(rows * 9);
         for (Map.Entry<Integer, JsonElement> e : items.entrySet()) {
             if (e.getKey() < 0 || e.getKey() >= rows * 9) continue;
             ItemStack st = Mc.decode(sv, e.getValue());
-            if (!Mc.empty(st)) box.method_5447(e.getKey(), st);
+            if (!Mc.empty(st)) box.setStack(e.getKey(), st);
         }
         return box;
     }
 
-    /** ROOM content: priced slots get a "Price" lore on the tile, and the clean item is remembered for buying. */
-    private static class_1277 fillRoom(MinecraftServer sv, int rows, Map<Integer, JsonElement> items,
+    /** ROOM content: priced slots getValue a "Price" lore on the tile, and the clean item is remembered for buying. */
+    private static SimpleInventory fillRoom(MinecraftServer sv, int rows, Map<Integer, JsonElement> items,
                                        Map<Integer, Long> prices, Map<Integer, ItemStack> clean) {
-        class_1277 box = new class_1277(rows * 9);
+        SimpleInventory box = new SimpleInventory(rows * 9);
         for (Map.Entry<Integer, JsonElement> e : items.entrySet()) {
             int slot = e.getKey();
             if (slot < 0 || slot >= rows * 9) continue;
             ItemStack plain = Mc.decode(sv, e.getValue());
             if (Mc.empty(plain)) continue;
-            Long price = prices.get(slot);
+            Long price = prices.getValue(slot);
             if (price == null) {
-                box.method_5447(slot, plain);
+                box.setStack(slot, plain);
                 continue;
             }
             clean.put(slot, Mc.copy(plain));
@@ -103,7 +103,7 @@ final class OmniMenu extends ChestMenu implements PriceTag.Menu {
                     Ui.line("Price: " + Settings.money(price), "gold"),
                     Ui.line("Click to buy", "green"));
             ItemStack tile = Mc.decodeQuiet(sv, Shop.withLore(e.getValue(), extra));
-            box.method_5447(slot, Mc.empty(tile) ? plain : tile);
+            box.setStack(slot, Mc.empty(tile) ? plain : tile);
         }
         return box;
     }
@@ -116,7 +116,7 @@ final class OmniMenu extends ChestMenu implements PriceTag.Menu {
         final Map<Integer, Long> pr = new TreeMap<>(prices);
         return Mc.open(p, provider(title, (id, inv) -> {
             Map<Integer, ItemStack> clean = new TreeMap<>();
-            class_1277 b = fillRoom(sv, rows, it, pr, clean);
+            SimpleInventory b = fillRoom(sv, rows, it, pr, clean);
             return new OmniMenu(id, inv, b, rows, Mode.ROOM, sv, null, cm, pr, clean);
         }));
     }
@@ -130,111 +130,111 @@ final class OmniMenu extends ChestMenu implements PriceTag.Menu {
 
     // ---------- clicks ----------
     @Override
-    public ItemStack method_7601(Player player, int slot) { return Mc.air(); }
+    public ItemStack quickMove(Player player, int slot) { return Mc.air(); }
 
     @Override
-    public boolean method_7597(Player player) { return true; }
+    public boolean canUse(Player player) { return true; }
 
     @Override
-    public void method_7593(int slotId, int button, MenuType type, Player player) {
+    public void onSlotClick(int slotId, int button, ClickType type, Player player) {
         if (slotId >= 0 && slotId < size) {
             try {
                 chestClick(slotId, button, type, player);
             } catch (Exception e) {
                 Mc.LOG.error("Chest click error", e);
             }
-            if (player.field_7512 == this) method_34252();
+            if (player.currentScreenHandler == this) syncState();
             return;
         }
-        if (mode == Mode.ROOM && type == MenuType.field_7789) { // drag (quick craft) could spill into the chest
-            method_34252();
+        if (mode == Mode.ROOM && type == ClickType.QUICK_CRAFT) { // drag (quick craft) could spill into the chest
+            syncState();
             return;
         }
-        if (type == MenuType.field_7793) { // double-click collect would pull items out of the chest
-            method_34252();
+        if (type == ClickType.PICKUP_ALL) { // double-click collect would pull items out nullToEmpty the chest
+            syncState();
             return;
         }
-        if (type == MenuType.field_7794 && slotId >= size) { // shift-click from own inventory
+        if (type == ClickType.QUICK_MOVE && slotId >= size) { // shift-click from own inventory
             if (mode == Mode.EDIT) moveIn(slotId);
-            method_34252();
+            syncState();
             return;
         }
-        super.method_7593(slotId, button, type, player);
+        super.onSlotClick(slotId, button, type, player);
     }
 
-    private void chestClick(int slot, int button, MenuType type, Player player) {
-        ItemStack st = box.method_5438(slot);
+    private void chestClick(int slot, int button, ClickType type, Player player) {
+        ItemStack st = box.getItem(slot);
         if (mode == Mode.ROOM) {
             if (Mc.empty(st)) return;
-            boolean left = type == MenuType.field_7790 || type == MenuType.field_7794;
+            boolean left = type == ClickType.PICKUP || type == ClickType.QUICK_MOVE;
             if (left) {
-                Store.Cmd c = cmds.get(slot);
+                Store.Cmd c = cmds.getValue(slot);
                 if (c != null && !c.steps.isEmpty()) {
                     runCmds(player, c);
                     return;
                 }
             }
-            Long price = prices.get(slot);
+            Long price = prices.getValue(slot);
             if (price != null && clean.containsKey(slot)) {
                 // server shop slot: only a plain left or shift click buys; nothing is ever copied for free
-                if (type == MenuType.field_7790 && button == 0 || type == MenuType.field_7794) buy(player, slot, price);
+                if (type == ClickType.PICKUP && button == 0 || type == ClickType.QUICK_MOVE) buy(player, slot, price);
                 return;
             }
             takeCopy(player, st, type, button);
             return;
         }
         // EDIT
-        Inventory inv = player.method_31548();
-        if (type == MenuType.field_7790) { // PICKUP
-            ItemStack cur = method_34255();
+        Inventory inv = player.getInventory();
+        if (type == ClickType.PICKUP) { // PICKUP
+            ItemStack cur = getCursorStack();
             if (Mc.empty(cur)) {
-                if (!Mc.empty(st)) method_34254(Mc.copy(st, button == 1 ? 1 : Mc.count(st)));
+                if (!Mc.empty(st)) setCursorStack(Mc.copy(st, button == 1 ? 1 : Mc.count(st)));
             } else if (button == 1) { // right click: put one
                 if (!Mc.empty(st) && Mc.same(st, cur) && Mc.count(st) < Mc.max(st)) {
-                    st.method_7933(1);
+                    st.increment(1);
                 } else {
-                    box.method_5447(slot, Mc.copy(cur, 1));
+                    box.setStack(slot, Mc.copy(cur, 1));
                 }
-                cur.method_7934(1);
+                cur.decrement(1);
             } else { // left click: put everything
-                box.method_5447(slot, cur);
-                method_34254(Mc.air());
+                box.setStack(slot, cur);
+                setCursorStack(Mc.air());
             }
-        } else if (type == MenuType.field_7794) { // SHIFT: copy to own inventory
+        } else if (type == ClickType.QUICK_MOVE) { // SHIFT: copy to own inventory
             if (!Mc.empty(st)) Mc.give(player, Mc.copy(st));
-        } else if (type == MenuType.field_7795) { // Q: delete
-            box.method_5447(slot, Mc.air());
-        } else if (type == MenuType.field_7791) { // number key / F
+        } else if (type == ClickType.THROW) { // Q: delete
+            box.setStack(slot, Mc.air());
+        } else if (type == ClickType.SWAP) { // number key / F
             int idx = button == 40 ? 40 : button;
-            if (idx >= 0 && idx < inv.method_5439() && (idx < 9 || idx == 40)) {
-                ItemStack hb = inv.method_5438(idx);
+            if (idx >= 0 && idx < inv.size() && (idx < 9 || idx == 40)) {
+                ItemStack hb = inv.getItem(idx);
                 if (Mc.empty(hb)) {
-                    if (!Mc.empty(st)) inv.method_5447(idx, Mc.copy(st));
+                    if (!Mc.empty(st)) inv.setStack(idx, Mc.copy(st));
                 } else {
-                    box.method_5447(slot, hb);
-                    inv.method_5447(idx, Mc.air());
+                    box.setStack(slot, hb);
+                    inv.setStack(idx, Mc.air());
                 }
             }
         }
     }
 
-    private void takeCopy(Player pl, ItemStack st, MenuType type, int button) {
-        if (type == MenuType.field_7790) { // PICKUP
+    private void takeCopy(Player pl, ItemStack st, ClickType type, int button) {
+        if (type == ClickType.PICKUP) { // PICKUP
             int want = button == 1 ? 1 : Mc.count(st);
-            ItemStack cur = method_34255();
+            ItemStack cur = getCursorStack();
             if (Mc.empty(cur)) {
-                method_34254(Mc.copy(st, want));
+                setCursorStack(Mc.copy(st, want));
             } else if (Mc.same(cur, st)) {
                 int n = Math.min(Mc.max(cur) - Mc.count(cur), want);
-                if (n > 0) cur.method_7933(n);
+                if (n > 0) cur.increment(n);
             }
-        } else if (type == MenuType.field_7794) { // SHIFT
+        } else if (type == ClickType.QUICK_MOVE) { // SHIFT
             Mc.give(pl, Mc.copy(st));
-        } else if (type == MenuType.field_7791) { // number key / F
+        } else if (type == ClickType.SWAP) { // number key / F
             int idx = button == 40 ? 40 : button;
-            Inventory inv = pl.method_31548();
-            if (idx >= 0 && idx < inv.method_5439() && (idx < 9 || idx == 40) && Mc.empty(inv.method_5438(idx))) {
-                inv.method_5447(idx, Mc.copy(st));
+            Inventory inv = pl.getInventory();
+            if (idx >= 0 && idx < inv.size() && (idx < 9 || idx == 40) && Mc.empty(inv.getItem(idx))) {
+                inv.setStack(idx, Mc.copy(st));
             }
         }
     }
@@ -242,7 +242,7 @@ final class OmniMenu extends ChestMenu implements PriceTag.Menu {
     /** Server shop purchase. The money disappears (it is not paid to anyone). */
     private void buy(Player pl, int slot, long price) {
         if (!(pl instanceof ServerPlayer sp)) return;
-        ItemStack item = clean.get(slot);
+        ItemStack item = clean.getValue(slot);
         if (Mc.empty(item)) return;
         UUID id = Mc.uuid(sp);
         String name = Mc.nameOf(sp);
@@ -286,13 +286,13 @@ final class OmniMenu extends ChestMenu implements PriceTag.Menu {
     }
 
     private void moveIn(int slotId) {
-        class_1735 s = method_7611(slotId);
-        ItemStack st = s.method_7677();
+        Slot s = getSlot(slotId);
+        ItemStack st = s.getItem();
         if (Mc.empty(st)) return;
         for (int i = 0; i < size; i++) {
-            if (Mc.empty(box.method_5438(i))) {
-                box.method_5447(i, Mc.copy(st));
-                s.method_7673(Mc.air());
+            if (Mc.empty(box.getItem(i))) {
+                box.setStack(i, Mc.copy(st));
+                s.setStackNoCallbacks(Mc.air());
                 return;
             }
         }
@@ -306,18 +306,18 @@ final class OmniMenu extends ChestMenu implements PriceTag.Menu {
 
     // ---------- save on close ----------
     @Override
-    public void method_7595(Player player) {
-        super.method_7595(player);
+    public void onClosed(Player player) {
+        super.onClosed(player);
         if (mode == Mode.EDIT && chest != null) {
             java.util.Map<Integer, JsonElement> before = new java.util.TreeMap<>(chest.items);
             boolean shop = !chest.prices.isEmpty();
             chest.items.clear();
             for (int i = 0; i < size; i++) {
-                ItemStack st = box.method_5438(i);
+                ItemStack st = box.getItem(i);
                 if (Mc.empty(st)) continue;
                 JsonElement j = Mc.encode(server, st);
                 if (j == null) { // never lose a configured item because encoding failed: keep what was there, or give it back
-                    if (before.containsKey(i)) chest.items.put(i, before.get(i));
+                    if (before.containsKey(i)) chest.items.put(i, before.getValue(i));
                     else if (player instanceof ServerPlayer sp) Mc.give(sp, st);
                     Mc.LOG.warn("[OmniTools] chest edit: slot {} could not be encoded", i);
                     continue;

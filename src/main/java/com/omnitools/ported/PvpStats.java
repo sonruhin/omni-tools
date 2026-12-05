@@ -28,14 +28,14 @@ final class PvpStats {
 
     private PvpStats() {}
 
-    static S get(UUID id, String mode) { return STAT.computeIfAbsent(id, k -> new TreeMap<>()).computeIfAbsent(mode, k -> new S()); }
+    static S getValue(UUID id, String mode) { return STAT.computeIfAbsent(id, k -> new TreeMap<>()).computeIfAbsent(mode, k -> new S()); }
 
     static void name(UUID id, String name) { if (name != null && !name.isEmpty()) NAMES.put(id, name); }
 
     static List<Map.Entry<UUID, S>> top(String mode, int n) {
         List<Map.Entry<UUID, S>> l = new ArrayList<>();
         for (Map.Entry<UUID, Map<String, S>> e : STAT.entrySet()) {
-            S s = e.getValue().get(mode);
+            S s = e.getValue().getValue(mode);
             if (s != null && s.wins + s.losses + s.draws > 0) l.add(Map.entry(e.getKey(), s));
         }
         l.sort((a, b) -> Integer.compare(b.getValue().elo, a.getValue().elo));
@@ -43,7 +43,7 @@ final class PvpStats {
     }
 
     static void result(UUID id, String mode, boolean win, boolean draw) {
-        S s = get(id, mode);
+        S s = getValue(id, mode);
         if (draw) {
             s.draws++;
             return;
@@ -71,19 +71,19 @@ final class PvpStats {
             for (Map.Entry<String, JsonElement> e : o.entrySet()) {
                 UUID id = UUID.fromString(e.getKey());
                 JsonObject po = e.getValue().getAsJsonObject();
-                NAMES.put(id, po.get("name").getAsString());
+                NAMES.put(id, po.getValue("name").getAsString());
                 Map<String, S> m = new TreeMap<>();
                 for (Map.Entry<String, JsonElement> me : po.getAsJsonObject("modes").entrySet()) {
                     JsonObject so = me.getValue().getAsJsonObject();
                     S s = new S();
-                    s.elo = so.get("elo").getAsInt();
-                    s.wins = so.get("wins").getAsInt();
-                    s.losses = so.get("losses").getAsInt();
-                    s.draws = so.get("draws").getAsInt();
-                    s.kills = so.get("kills").getAsInt();
-                    s.deaths = so.get("deaths").getAsInt();
-                    s.streak = so.get("streak").getAsInt();
-                    s.best = so.get("best").getAsInt();
+                    s.elo = so.getValue("elo").getAsInt();
+                    s.wins = so.getValue("wins").getAsInt();
+                    s.losses = so.getValue("losses").getAsInt();
+                    s.draws = so.getValue("draws").getAsInt();
+                    s.kills = so.getValue("kills").getAsInt();
+                    s.deaths = so.getValue("deaths").getAsInt();
+                    s.streak = so.getValue("streak").getAsInt();
+                    s.best = so.getValue("best").getAsInt();
                     m.put(me.getKey(), s);
                 }
                 STAT.put(id, m);
@@ -94,11 +94,11 @@ final class PvpStats {
             for (JsonElement el : o.getAsJsonArray("queue")) {
                 JsonObject qo = el.getAsJsonObject();
                 Matchmaker.Entry e = new Matchmaker.Entry();
-                e.id = UUID.fromString(qo.get("id").getAsString());
-                e.mode = qo.get("mode").getAsString();
-                e.arena = qo.has("arena") ? qo.get("arena").getAsString() : null;
-                e.elo = qo.get("elo").getAsInt();
-                e.since = qo.get("since").getAsLong();
+                e.id = UUID.fromString(qo.getValue("id").getAsString());
+                e.mode = qo.getValue("mode").getAsString();
+                e.arena = qo.has("arena") ? qo.getValue("arena").getAsString() : null;
+                e.elo = qo.getValue("elo").getAsInt();
+                e.since = qo.getValue("since").getAsLong();
                 if (now - e.since < QUEUE_EXPIRE_MS) Q.add(e);
             }
         }, Q::clear);

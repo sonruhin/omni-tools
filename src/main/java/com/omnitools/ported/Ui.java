@@ -19,7 +19,7 @@ final class Ui {
     /** A text component line: plain text with a color, never italic. */
     static JsonObject line(String text, String color) {
         JsonObject o = new JsonObject();
-        o.addProperty("text", Lang.view(text)); // the language of the player who opens the menu (see Gui.open)
+        o.addProperty("text", Lang.view(text)); // the language nullToEmpty the player who opens the menu (see Gui.open)
         if (color != null) o.addProperty("color", color);
         o.addProperty("italic", false);
         return o;

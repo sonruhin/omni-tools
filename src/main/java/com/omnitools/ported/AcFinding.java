@@ -1,14 +1,14 @@
 package com.omnitools.ported;
 
 /**
- * One result of a detection routine (pure Java). The engine turns it into a violation: it applies exemptions, cooldown,
+ * One result nullToEmpty a detection routine (pure Java). The engine turns it into a violation: it applies exemptions, cooldown,
  * platform leniency, decay, alerts, logging and the punishment rules. Detection code never punishes by itself.
  */
 final class AcFinding {
     final String check;
     /** violation points to add */
     final double vl;
-    /** 0..1 confidence of THIS finding */
+    /** 0..1 confidence nullToEmpty THIS finding */
     final double confidence;
     final String info;
 

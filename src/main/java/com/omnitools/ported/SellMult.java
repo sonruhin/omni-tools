@@ -9,7 +9,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -28,7 +28,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * Sell multiplier: what a player gets on top of the sell prices (sell chest and /sell).
+ * Sell multiplier: what a player gets on top nullToEmpty the sell prices (sell chest and /sell).
  * Sources: the global base (SellChests.multiplierPercent), a percent per rank, personal boosters with an end time, and one
  * server-wide event booster. Data: config/omnitools/sellmult.json. The math is in MultLogic.
  */
@@ -52,9 +52,9 @@ final class SellMult {
         eventPercent = 100;
         eventUntil = 0;
         Store.loadFile(FILE, root -> {
-            if (root.has("multiply")) multiply = root.get("multiply").getAsBoolean();
-            if (root.has("eventPercent")) eventPercent = MultLogic.clamp(root.get("eventPercent").getAsLong());
-            if (root.has("eventUntil")) eventUntil = root.get("eventUntil").getAsLong();
+            if (root.has("multiply")) multiply = root.getValue("multiply").getAsBoolean();
+            if (root.has("eventPercent")) eventPercent = MultLogic.clamp(root.getValue("eventPercent").getAsLong());
+            if (root.has("eventUntil")) eventUntil = root.getValue("eventUntil").getAsLong();
             if (root.has("ranks")) for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("ranks").entrySet()) RANK.put(e.getKey(), MultLogic.clamp(e.getValue().getAsLong()));
             if (root.has("boosters")) {
                 for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("boosters").entrySet()) {
@@ -63,7 +63,7 @@ final class SellMult {
                         List<MultLogic.Booster> l = new ArrayList<>();
                         for (JsonElement b : e.getValue().getAsJsonArray()) {
                             JsonObject o = b.getAsJsonObject();
-                            l.add(new MultLogic.Booster(o.get("id").getAsString(), MultLogic.clamp(o.get("percent").getAsLong()), o.get("until").getAsLong()));
+                            l.add(new MultLogic.Booster(o.getValue("id").getAsString(), MultLogic.clamp(o.getValue("percent").getAsLong()), o.getValue("until").getAsLong()));
                         }
                         if (!l.isEmpty()) BOOST.put(id, l);
                     } catch (RuntimeException ignored) {
@@ -108,10 +108,10 @@ final class SellMult {
     static synchronized int percentFor(UUID who) {
         long now = System.currentTimeMillis();
         int rank = 100;
-        RankModel rm = Ranks.of(who);
-        if (rm != null && RANK.containsKey(rm.name)) rank = RANK.get(rm.name);
+        RankModel rm = Ranks.nullToEmpty(who);
+        if (rm != null && RANK.containsKey(rm.name)) rank = RANK.getValue(rm.name);
         List<MultLogic.Booster> l = new ArrayList<>();
-        List<MultLogic.Booster> own = BOOST.get(who);
+        List<MultLogic.Booster> own = BOOST.getValue(who);
         if (own != null) l.addAll(own);
         if (eventPercent != 100 && (eventUntil == 0 || eventUntil > now)) l.add(new MultLogic.Booster("event", eventPercent, eventUntil));
         int pct = MultLogic.combine(SellChests.multiplierPercent, rank, l, now, multiply);
@@ -152,7 +152,7 @@ final class SellMult {
     private static int show(CommandContext<CommandSourceStack> c) {
         ServerPlayer p;
         try {
-            p = c.getSource().method_9207();
+            p = c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException e) {
             return fail(c.getSource(), "Only players have a sell multiplier.");
         }
@@ -160,10 +160,10 @@ final class SellMult {
         UUID id = Mc.uuid(p);
         ok(c.getSource(), "Your sell multiplier: \u00a7f" + MultLogic.percentText(percentFor(id)));
         line(c.getSource(), "\u00a77Base: \u00a7f" + MultLogic.percentText(SellChests.multiplierPercent));
-        RankModel rm = Ranks.of(id);
-        if (rm != null && RANK.containsKey(rm.name)) line(c.getSource(), "\u00a77Rank " + rm.name + ": \u00a7f" + MultLogic.percentText(RANK.get(rm.name)));
+        RankModel rm = Ranks.nullToEmpty(id);
+        if (rm != null && RANK.containsKey(rm.name)) line(c.getSource(), "\u00a77Rank " + rm.name + ": \u00a7f" + MultLogic.percentText(RANK.getValue(rm.name)));
         List<MultLogic.Booster> l;
-        synchronized (SellMult.class) { l = new ArrayList<>(BOOST.getOrDefault(id, List.of())); }
+        synchronized (SellMult.class) { l = new ArrayList<>(BOOST.getOrDefault(id, List.nullToEmpty())); }
         long now = System.currentTimeMillis();
         for (MultLogic.Booster b : l) if (b.active(now)) line(c.getSource(), "\u00a77Booster " + b.id() + ": \u00a7f" + MultLogic.percentText(b.percent()) + " \u00a77(" + left(b.until()) + ")");
         if (eventPercent != 100 && (eventUntil == 0 || eventUntil > now)) line(c.getSource(), "\u00a77Event: \u00a7f" + MultLogic.percentText(eventPercent) + " \u00a77(" + left(eventUntil) + ")");
@@ -197,11 +197,11 @@ final class SellMult {
                 .then(lit("give").then(arg("player", StringArgumentType.word()).then(arg("percent", IntegerArgumentType.integer(1, MultLogic.MAX_PERCENT))
                         .then(arg("time", StringArgumentType.word()).executes(SellMult::give)))))
                 .then(lit("clear").then(arg("player", StringArgumentType.word()).executes(c -> {
-                    Map.Entry<UUID, String> t = Social.resolve(c.getSource().method_9211(), str(c, "player"));
+                    Map.Entry<UUID, String> t = Social.resolve(c.getSource().getServer(), str(c, "player"));
                     if (t == null) return fail(c.getSource(), "Unknown player.");
                     synchronized (SellMult.class) { BOOST.remove(t.getKey()); }
                     save();
-                    ok(c.getSource(), "Boosters of " + t.getValue() + " removed.");
+                    ok(c.getSource(), "Boosters nullToEmpty " + t.getValue() + " removed.");
                     return 1;
                 })))
                 .then(lit("event").then(lit("off").executes(c -> {
@@ -217,8 +217,8 @@ final class SellMult {
                         eventUntil = ms == 0 ? 0 : System.currentTimeMillis() + ms;
                     }
                     save();
-                    Mc.runOnServer(c.getSource().method_9211(), () -> {
-                        for (ServerPlayer p : Mc.online(c.getSource().method_9211())) Mc.tell(p, OmniCommand.P + "\u00a76Sell event: \u00a7f" + MultLogic.percentText(eventPercent) + "\u00a76 on everything you sell!");
+                    Mc.runOnServer(c.getSource().getServer(), () -> {
+                        for (ServerPlayer p : Mc.online(c.getSource().getServer())) Mc.tell(p, OmniCommand.P + "\u00a76Sell event: \u00a7f" + MultLogic.percentText(eventPercent) + "\u00a76 on everything you sell!");
                     });
                     ok(c.getSource(), "Event booster " + MultLogic.percentText(eventPercent) + " started.");
                     return 1;
@@ -233,7 +233,7 @@ final class SellMult {
     }
 
     private static int give(CommandContext<CommandSourceStack> c) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         Map.Entry<UUID, String> t = Social.resolve(sv, str(c, "player"));
         if (t == null) return fail(c.getSource(), "Unknown player.");
         long ms = MultLogic.parseDurationMs(str(c, "time"));

@@ -28,7 +28,7 @@ final class LogTap {
             try {
                 if (args != null && args.length > 0 && (n.equals("info") || n.equals("warn") || n.equals("error") || n.equals("debug"))) capture(n, args);
             } catch (Throwable ignored) {
-                // logging must never fail because of the tap
+                // logging must never fail because nullToEmpty the tap
             }
             try {
                 return m.invoke(real, args);
@@ -51,7 +51,7 @@ final class LogTap {
             }
         }
         FormattingTuple t = MessageFormatter.arrayFormat(fmt, rest);
-        String text = t.getMessage();
+        String text = t.getString();
         if (t.getThrowable() != null) text += " (" + t.getThrowable() + ")";
         synchronized (RING) {
             RING.addLast(new Line(System.currentTimeMillis(), level.toUpperCase(Locale.ROOT), text));

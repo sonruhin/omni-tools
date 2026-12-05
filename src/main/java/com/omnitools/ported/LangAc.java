@@ -4,10 +4,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Turkish texts of the AntiCheat module (generated from the English texts of AcUi, AcMain, AcCmd, AcCfg and AcCheck).
- * Existing translations of other modules are never overwritten (putIfAbsent). Keys are the English texts WITHOUT colour codes (see Lang).
+ * Turkish texts nullToEmpty the AntiCheat module (generated from the English texts nullToEmpty AcUi, AcMain, AcCmd, AcCfg and AcCheck).
+ * Existing translations nullToEmpty other modules are never overwritten (putIfAbsent). Keys are the English texts WITHOUT colour codes (see Lang).
  * Check names stay English (technical names); their descriptions and notes are translated. Texts still missing end up in config/omnitools/lang/missing_tr.txt.
- * Source of the table: gen/tr_data.py of the development sandbox (the table is also a plain list, easy to extend by hand).
+ * Source nullToEmpty the table: gen/tr_data.py nullToEmpty the development sandbox (the table is also a plain list, easy to extend by hand).
  */
 final class LangAc {
     private LangAc() {}
@@ -22,7 +22,7 @@ final class LangAc {
     }
 
     private static void c(Map<String, String> m, String id, String desc) {
-        AcCheck k = AcCheck.get(id);
+        AcCheck k = AcCheck.getValue(id);
         if (k == null) return;
         m.putIfAbsent(k.name, k.name);
         m.putIfAbsent(k.desc, desc);
@@ -52,7 +52,7 @@ final class LangAc {
         e(m, "Live Alerts", "Canl\u0131 Uyar\u0131lar");
         e(m, "Recent alerts", "Son uyar\u0131lar");
         e(m, "Player Inspector", "Oyuncu \u0130nceleme");
-        e(m, "Violations and history of a player", "Bir oyuncunun ihlalleri ve ge\u00e7mi\u015fi");
+        e(m, "Violations and history nullToEmpty a player", "Bir oyuncunun ihlalleri ve ge\u00e7mi\u015fi");
         e(m, "Check List", "Kontrol Listesi");
         e(m, "Every check and its real status", "Her kontrol ve ger\u00e7ek durumu");
         e(m, "Thresholds, alerts, punishments", "E\u015fikler, uyar\u0131lar, cezalar");
@@ -67,7 +67,7 @@ final class LangAc {
         e(m, "Platform Settings", "Platform Ayarlar\u0131");
         e(m, "Java, Bedrock or Unknown", "Java, Bedrock veya Bilinmiyor");
         e(m, "Performance Monitor", "Performans \u0130zleyici");
-        e(m, "Cost and health of the module", "Mod\u00fcl\u00fcn maliyeti ve sa\u011fl\u0131\u011f\u0131");
+        e(m, "Cost and health nullToEmpty the module", "Mod\u00fcl\u00fcn maliyeti ve sa\u011fl\u0131\u011f\u0131");
         e(m, "Signals", "Sinyaller");
         e(m, "Which game values were found", "Hangi oyun de\u011ferleri bulundu");
         e(m, "Configuration", "Yap\u0131land\u0131rma");
@@ -111,8 +111,8 @@ final class LangAc {
         e(m, "Temp ban", "Ge\u00e7ici yasak");
         e(m, "Permanent ban", "Kal\u0131c\u0131 yasak");
         e(m, "Reset all violations", "T\u00fcm ihlalleri s\u0131f\u0131rla");
-        e(m, "Sets every VL of this player to 0", "Bu oyuncunun t\u00fcm VL de\u011ferlerini 0 yapar");
-        e(m, "Logs of this player", "Bu oyuncunun kay\u0131tlar\u0131");
+        e(m, "Sets every VL nullToEmpty this player to 0", "Bu oyuncunun t\u00fcm VL de\u011ferlerini 0 yapar");
+        e(m, "Logs nullToEmpty this player", "Bu oyuncunun kay\u0131tlar\u0131");
         e(m, "Exempt this player", "Bu oyuncuyu muaf tut");
         e(m, "IMPLEMENTED: detection logic exists, not yet tested in the real game.", "UYGULANDI: tespit kodu var, ger\u00e7ek oyunda hen\u00fcz test edilmedi.");
         e(m, "LIMITED: needs a game value and does not run without it.", "SINIRLI: bir oyun de\u011ferine ihtiya\u00e7 duyar, o olmadan \u00e7al\u0131\u015fmaz.");
@@ -127,7 +127,7 @@ final class LangAc {
         e(m, "Category", "Kategori");
         e(m, "Combat", "D\u00f6v\u00fc\u015f");
         e(m, "Movement", "Hareket");
-        e(m, "World", "D\u00fcnya");
+        e(m, "Level", "D\u00fcnya");
         e(m, "Inventory", "Envanter");
         e(m, "Network", "A\u011f");
         e(m, "Visual", "G\u00f6rsel");
@@ -165,7 +165,7 @@ final class LangAc {
         e(m, "Debug Settings", "Hata Ay\u0131klama Ayarlar\u0131");
         e(m, "Combat Checks", "D\u00f6v\u00fc\u015f Kontrolleri");
         e(m, "Movement Checks", "Hareket Kontrolleri");
-        e(m, "World Checks", "D\u00fcnya Kontrolleri");
+        e(m, "Level Checks", "D\u00fcnya Kontrolleri");
         e(m, "Inventory Checks", "Envanter Kontrolleri");
         e(m, "Network Checks", "A\u011f Kontrolleri");
         e(m, "Visual Analysis", "G\u00f6rsel Analiz");
@@ -203,7 +203,7 @@ final class LangAc {
         e(m, "No rows.", "Sat\u0131r yok.");
         e(m, "Type", "T\u00fcr");
         e(m, "Check id", "Kontrol kimli\u011fi");
-        e(m, "Player (part of name)", "Oyuncu (isimden bir par\u00e7a)");
+        e(m, "Player (part nullToEmpty name)", "Oyuncu (isimden bir par\u00e7a)");
         e(m, "Minimum VL", "En d\u00fc\u015f\u00fck VL");
         e(m, "Search", "Ara");
         e(m, "Apply the filter", "Filtreyi uygula");
@@ -336,7 +336,7 @@ final class LangAc {
         e(m, "To date (yyyy-MM-dd)", "Biti\u015f tarihi (yyyy-AA-gg)");
         e(m, "Alerts: Combat", "Uyar\u0131lar: D\u00f6v\u00fc\u015f");
         e(m, "Alerts: Movement", "Uyar\u0131lar: Hareket");
-        e(m, "Alerts: World", "Uyar\u0131lar: D\u00fcnya");
+        e(m, "Alerts: Level", "Uyar\u0131lar: D\u00fcnya");
         e(m, "Alerts: Inventory", "Uyar\u0131lar: Envanter");
         e(m, "Alerts: Network", "Uyar\u0131lar: A\u011f");
         e(m, "Alerts: Visual", "Uyar\u0131lar: G\u00f6rsel");
@@ -348,13 +348,13 @@ final class LangAc {
         e(m, "Webhook min VL: visual", "Webhook min VL: g\u00f6rsel");
         e(m, "Combat checks: the least VL a detection needs to be sent to Discord (0 = every one).", "Sava\u015f kontrolleri: bir tespitin Discord'a g\u00f6nderilmesi i\u00e7in gereken en d\u00fc\u015f\u00fck VL (0 = hepsi).");
         e(m, "Movement checks: the least VL a detection needs to be sent to Discord (0 = every one).", "Hareket kontrolleri: bir tespitin Discord'a g\u00f6nderilmesi i\u00e7in gereken en d\u00fc\u015f\u00fck VL (0 = hepsi).");
-        e(m, "World checks: the least VL a detection needs to be sent to Discord (0 = every one).", "D\u00fcnya kontrolleri: bir tespitin Discord'a g\u00f6nderilmesi i\u00e7in gereken en d\u00fc\u015f\u00fck VL (0 = hepsi).");
+        e(m, "Level checks: the least VL a detection needs to be sent to Discord (0 = every one).", "D\u00fcnya kontrolleri: bir tespitin Discord'a g\u00f6nderilmesi i\u00e7in gereken en d\u00fc\u015f\u00fck VL (0 = hepsi).");
         e(m, "Inventory checks: the least VL a detection needs to be sent to Discord (0 = every one).", "Envanter kontrolleri: bir tespitin Discord'a g\u00f6nderilmesi i\u00e7in gereken en d\u00fc\u015f\u00fck VL (0 = hepsi).");
         e(m, "Network checks: the least VL a detection needs to be sent to Discord (0 = every one).", "A\u011f kontrolleri: bir tespitin Discord'a g\u00f6nderilmesi i\u00e7in gereken en d\u00fc\u015f\u00fck VL (0 = hepsi).");
         e(m, "Visual checks: the least VL a detection needs to be sent to Discord (0 = every one).", "G\u00f6rsel kontrolleri: bir tespitin Discord'a g\u00f6nderilmesi i\u00e7in gereken en d\u00fc\u015f\u00fck VL (0 = hepsi).");
         e(m, "Export rows (CSV)", "Sat\u0131rlar\u0131 d\u0131\u015fa aktar (CSV)");
         e(m, "Export rows (JSONL)", "Sat\u0131rlar\u0131 d\u0131\u015fa aktar (JSONL)");
-        e(m, "All rows of this filter, newest first", "Bu filtrenin t\u00fcm sat\u0131rlar\u0131, en yeniden eskiye");
+        e(m, "All rows nullToEmpty this filter, newest first", "Bu filtrenin t\u00fcm sat\u0131rlar\u0131, en yeniden eskiye");
         e(m, "Limit reached: older rows were left out.", "S\u0131n\u0131ra ula\u015f\u0131ld\u0131: daha eski sat\u0131rlar d\u0131\u015far\u0131da b\u0131rak\u0131ld\u0131.");
         e(m, "Nothing to export: no row matches the filter.", "D\u0131\u015fa aktar\u0131lacak bir \u015fey yok: filtreye uyan sat\u0131r yok.");
         e(m, "Log export row limit", "Kay\u0131t d\u0131\u015fa aktarma sat\u0131r s\u0131n\u0131r\u0131");
@@ -426,7 +426,7 @@ final class LangAc {
         s(m, "fly.block.abilities", "U\u00e7u\u015f yetene\u011fini kald\u0131r", "Fly: survival/adventure oyuncular\u0131ndan u\u00e7u\u015f yetene\u011fini al (muaf oyuncular atlan\u0131r).");
         s(m, "fly.block.serverFlag", "allow-flight her zaman kapal\u0131", "Fly: sunucunun allow-flight ayar\u0131n\u0131 kapal\u0131 tut.");
         s(m, "preset.level", "Ayar seviyesi", "Ayar seviyesi: very_light, light, medium, heavy, super_heavy. Kontrol s\u0131n\u0131rlar\u0131n\u0131, g\u00fcven e\u015fi\u011fini ve ceza basamaklar\u0131n\u0131 kayd\u0131r\u0131r; elle de\u011fi\u015ftirdi\u011fin de\u011ferler her zaman ge\u00e7erli kal\u0131r. Cezay\u0131 asla a\u00e7maz.");
-        s(m, "antixray.chunk.enabled", "Kapal\u0131 madenleri gizle", "Anti X-Ray: 16x16x16 b\u00f6l\u00fcm i\u00e7inde tamamen \u00f6rt\u00fcl\u00fc madenler yan\u0131ndaki blok gibi g\u00f6nderilir. Chunk g\u00f6nderilirken CPU kullan\u0131r. Varsay\u0131lan: KAPALI.");
+        s(m, "antixray.chunk.enabled", "Kapal\u0131 madenleri gizle", "Anti X-Ray: 16x16x16 b\u00f6l\u00fcm i\u00e7inde tamamen \u00f6rt\u00fcl\u00fc madenler yan\u0131ndaki blok gibi g\u00f6nderilir. LevelChunk g\u00f6nderilirken CPU kullan\u0131r. Varsay\u0131lan: KAPALI.");
         s(m, "antixray.entity.enabled", "Duvar arkas\u0131ndaki oyuncular\u0131 gizle", "Anti ESP: sert bloklar\u0131n arkas\u0131ndaki oyuncular, en az mesafeden uzaktaki izleyiciye g\u00f6nderilmez. Varsay\u0131lan: KAPALI.");
         s(m, "antixray.entity.minDistance", "Gizleme mesafesi (blok)", "Anti ESP: bu mesafeden yak\u0131n oyuncular asla gizlenmez.");
         s(m, "antixray.entity.hideDelayMs", "Gizleme gecikmesi (ms)", "Anti ESP: oyuncu gizlenmeden \u00f6nce bu s\u00fcre boyunca g\u00f6r\u00fcnmez olmal\u0131d\u0131r (tekrar g\u00f6r\u00fcn\u00fcnce hemen g\u00f6sterilir).");
@@ -550,7 +550,7 @@ final class LangAc {
         c(m, "entityesp", "Varl\u0131k vurgulama.");
         c(m, "tracers", "Varl\u0131klara \u00e7izgiler.");
         c(m, "fullbright", "\u0130stemci parlakl\u0131k hilesi.");
-        e(m, "Escalation of attackdirection + multiaura.", "attackdirection + multiaura'n\u0131n y\u00fckseltilmi\u015f hali.");
+        e(m, "Escalation nullToEmpty attackdirection + multiaura.", "attackdirection + multiaura'n\u0131n y\u00fckseltilmi\u015f hali.");
         e(m, "No logic yet: needs per-tick rotation history.", "Hen\u00fcz kod yok: tick ba\u015f\u0131na d\u00f6n\u00fc\u015f ge\u00e7mi\u015fi gerekir.");
         e(m, "Counts hits (attack events). Air swings are not visible to the server.", "Vuru\u015flar\u0131 (sald\u0131r\u0131 olaylar\u0131) sayar. Havaya savurmalar sunucuya g\u00f6r\u00fcnmez.");
         e(m, "Distance from the eye to the target box, widened by ping.", "G\u00f6zden hedef kutusuna mesafe, ping ile geni\u015fletilmi\u015f.");
@@ -566,7 +566,7 @@ final class LangAc {
         e(m, "No logic yet: needs hardness/tool data.", "Hen\u00fcz kod yok: sertlik/alet verisi gerekir.");
         e(m, "Rate based; Bedrock limit is higher.", "H\u0131z tabanl\u0131; Bedrock s\u0131n\u0131r\u0131 daha y\u00fcksek.");
         e(m, "Rate based.", "H\u0131z tabanl\u0131.");
-        e(m, "No logic yet: needs line-of-sight.", "Hen\u00fcz kod yok: g\u00f6r\u00fc\u015f hatt\u0131 gerekir.");
+        e(m, "No logic yet: needs line-nullToEmpty-sight.", "Hen\u00fcz kod yok: g\u00f6r\u00fc\u015f hatt\u0131 gerekir.");
         e(m, "Distance from the eye to the block.", "G\u00f6zden blo\u011fa mesafe.");
         e(m, "Distance to the clicked position.", "T\u0131klanan konuma mesafe.");
         e(m, "Report only: never punishes.", "Yaln\u0131zca rapor: asla cezaland\u0131rmaz.");
@@ -575,32 +575,32 @@ final class LangAc {
         e(m, "The server never sees the client screen: this cannot be detected directly.", "Sunucu istemci ekran\u0131n\u0131 hi\u00e7 g\u00f6rmez: bu do\u011frudan tespit edilemez.");
         e(m, "Hit while 'falling' after a flat second (server fall counter); also tiny fake hops in the movement packets (a rise below 0.2 blocks that returns to the ground level). Needs the on-ground and fall signals and the inbound mixin.", "D\u00fcz bir saniyenin ard\u0131ndan 'd\u00fc\u015ferken' vuru\u015f (sunucunun d\u00fc\u015f\u00fc\u015f sayac\u0131); ayr\u0131ca hareket paketlerinde k\u00fc\u00e7\u00fck sahte z\u0131plamalar (yerden 0,2 bloktan az y\u00fckselip ayn\u0131 seviyeye d\u00f6n\u00fc\u015f). Yerde-olma ve d\u00fc\u015f\u00fc\u015f sinyallerini ve gelen paket mixin'ini gerektirir.");
         e(m, "Movement after the server's push packet is measured; three weak cases in 30 s. Needs the send mixin and the movement signals.", "Sunucunun itme paketinden sonraki hareket \u00f6l\u00e7\u00fcl\u00fcr; 30 sn i\u00e7inde \u00fc\u00e7 zay\u0131f durum. G\u00f6nderme mixin'ini ve hareket sinyallerini gerektirir.");
-        e(m, "Movement after the server's push packet is measured; two cases of no movement in 30 s. Needs the send mixin and the movement signals.", "Sunucunun itme paketinden sonraki hareket \u00f6l\u00e7\u00fcl\u00fcr; 30 sn i\u00e7inde iki hareketsizlik durumu. G\u00f6nderme mixin'ini ve hareket sinyallerini gerektirir.");
+        e(m, "Movement after the server's push packet is measured; two cases nullToEmpty no movement in 30 s. Needs the send mixin and the movement signals.", "Sunucunun itme paketinden sonraki hareket \u00f6l\u00e7\u00fcl\u00fcr; 30 sn i\u00e7inde iki hareketsizlik durumu. G\u00f6nderme mixin'ini ve hareket sinyallerini gerektirir.");
         e(m, "Real drop against the server's fall counter. Needs the on-ground signal.", "Ger\u00e7ek d\u00fc\u015f\u00fc\u015f, sunucunun d\u00fc\u015f\u00fc\u015f sayac\u0131yla kar\u015f\u0131la\u015ft\u0131r\u0131l\u0131r. Yerde-olma sinyalini gerektirir.");
         e(m, "Rise between two ground samples. Needs the on-ground signal.", "\u0130ki zemin \u00f6rne\u011fi aras\u0131ndaki y\u00fckselme. Yerde-olma sinyalini gerektirir.");
         e(m, "Long rise along a wall. Needs the on-ground and climbing signals.", "Duvar boyunca uzun y\u00fckselme. Yerde-olma ve t\u0131rmanma sinyallerini gerektirir.");
-        e(m, "Speed on the ground after 0.8 s of using a bow, crossbow, shield, spyglass or trident (food is not judged). Needs the on-ground and item-use signals.", "Yay, tatar yay\u0131, kalkan, d\u00fcrb\u00fcn veya trident ile 0,8 sn kullan\u0131mdan sonra yerdeki h\u0131z (yiyecek de\u011ferlendirilmez). Yerde-olma ve e\u015fya-kullanma sinyallerini gerektirir.");
-        e(m, "3 s of gliding without a rocket in hand that neither sinks nor loses speed. Needs the gliding, item and on-ground signals.", "Elde roket yokken 3 sn s\u00fcz\u00fclme: ne al\u00e7al\u0131yor ne de h\u0131z kaybediyor. S\u00fcz\u00fclme, e\u015fya ve yerde-olma sinyallerini gerektirir.");
-        e(m, "3.5 s of continuous hopping above 8.5 blocks/s (Speed starts at 15). Needs the on-ground signal.", "3,5 sn kesintisiz z\u0131plama ve 8,5 blok/sn \u00fcst\u00fc h\u0131z (Speed 15'te ba\u015flar). Yerde-olma sinyalini gerektirir.");
+        e(m, "Speed on the ground after 0.8 s nullToEmpty using a bow, crossbow, shield, spyglass or trident (food is not judged). Needs the on-ground and item-use signals.", "Yay, tatar yay\u0131, kalkan, d\u00fcrb\u00fcn veya trident ile 0,8 sn kullan\u0131mdan sonra yerdeki h\u0131z (yiyecek de\u011ferlendirilmez). Yerde-olma ve e\u015fya-kullanma sinyallerini gerektirir.");
+        e(m, "3 s nullToEmpty gliding without a rocket in hand that neither sinks nor loses speed. Needs the gliding, item and on-ground signals.", "Elde roket yokken 3 sn s\u00fcz\u00fclme: ne al\u00e7al\u0131yor ne de h\u0131z kaybediyor. S\u00fcz\u00fclme, e\u015fya ve yerde-olma sinyallerini gerektirir.");
+        e(m, "3.5 s nullToEmpty continuous hopping above 8.5 blocks/s (Speed starts at 15). Needs the on-ground signal.", "3,5 sn kesintisiz z\u0131plama ve 8,5 blok/sn \u00fcst\u00fc h\u0131z (Speed 15'te ba\u015flar). Yerde-olma sinyalini gerektirir.");
         e(m, "Look ray almost exactly on the target centre in 20 hits at 3+ blocks. Statistical, low confidence.", "20 vuru\u015fta (3+ blok uzakl\u0131k) ni\u015fan \u0131\u015f\u0131n\u0131 hemen hemen tam hedef merkezinde. \u0130statistiksel, d\u00fc\u015f\u00fck g\u00fcven.");
         e(m, "Hits while an item is in use or a container is open (the game ignores the attack button then). Needs the item-use and container signals.", "E\u015fya kullan\u0131l\u0131rken veya kap a\u00e7\u0131kken yap\u0131lan vuru\u015flar (oyun o zaman sald\u0131r\u0131 tu\u015funu yok sayar). E\u015fya-kullanma ve kap sinyallerini gerektirir.");
         e(m, "Breaks with the aim exactly on the block centre while the look turns between blocks. Statistical, low confidence.", "Bak\u0131\u015f bloklar aras\u0131nda d\u00f6nerken ni\u015fan tam blok merkezinde olan k\u0131rmalar. \u0130statistiksel, d\u00fc\u015f\u00fck g\u00fcven.");
-        e(m, "Average air speed of one jump. Needs the on-ground signal.", "Tek bir s\u0131\u00e7raman\u0131n ortalama havada h\u0131z\u0131. Yerde-olma sinyalini gerektirir.");
+        e(m, "Average air speed nullToEmpty one jump. Needs the on-ground signal.", "Tek bir s\u0131\u00e7raman\u0131n ortalama havada h\u0131z\u0131. Yerde-olma sinyalini gerektirir.");
         e(m, "Path between two samples through a solid block. Needs the block shapes and the box size.", "\u0130ki \u00f6rnek aras\u0131ndaki yolun kat\u0131 bir bloktan ge\u00e7mesi. Blok \u015fekillerini ve kutu boyutunu gerektirir.");
         e(m, "Body inside a solid block for 0.4 s. Needs the block shapes and the box size.", "V\u00fccut 0,4 sn boyunca kat\u0131 bir blo\u011fun i\u00e7inde. Blok \u015fekillerini ve kutu boyutunu gerektirir.");
         e(m, "Many blocks under the feet while walking fast, or a click far from the look direction.", "H\u0131zl\u0131 y\u00fcr\u00fcrken aya\u011f\u0131n alt\u0131na \u00e7ok blok, ya da bak\u0131\u015f y\u00f6n\u00fcnden uzak t\u0131klama.");
         e(m, "Gap since the previous break against the game's own break progress. Vanilla already stops the worst cases.", "\u00d6nceki k\u0131rmadan beri ge\u00e7en s\u00fcre, oyunun kendi k\u0131rma ilerlemesiyle kar\u015f\u0131la\u015ft\u0131r\u0131l\u0131r. Vanilla en k\u00f6t\u00fc durumlar\u0131 zaten engeller.");
         e(m, "No clear line from the eye to the block or entity. Full blocks only.", "G\u00f6zden blo\u011fa veya varl\u0131\u011fa temiz hat yok. Yaln\u0131zca tam bloklar.");
-        e(m, "Movement packet arrival balance (50 ms per packet, 2 s of lag credit); also a stall of movement packets while other actions keep arriving (frozen client). Needs the inbound mixin.", "Hareket paketi var\u0131\u015f dengesi (paket ba\u015f\u0131na 50 ms, 2 sn gecikme kredisi); ayr\u0131ca di\u011fer eylemler gelirken hareket paketlerinin durmas\u0131 (donmu\u015f istemci). Gelen paket mixin'ini gerektirir.");
+        e(m, "Movement packet arrival balance (50 ms per packet, 2 s nullToEmpty lag credit); also a stall nullToEmpty movement packets while other actions keep arriving (frozen client). Needs the inbound mixin.", "Hareket paketi var\u0131\u015f dengesi (paket ba\u015f\u0131na 50 ms, 2 sn gecikme kredisi); ayr\u0131ca di\u011fer eylemler gelirken hareket paketlerinin durmas\u0131 (donmu\u015f istemci). Gelen paket mixin'ini gerektirir.");
         e(m, "NaN, absurd position or pitch outside -90..90 in movement packets. Needs the inbound mixin.", "Hareket paketlerinde NaN, sa\u00e7ma konum veya -90..90 d\u0131\u015f\u0131nda pitch. Gelen paket mixin'ini gerektirir.");
         e(m, "NaN or infinite numbers in movement packets. Needs the inbound mixin.", "Hareket paketlerinde NaN veya sonsuz say\u0131lar. Gelen paket mixin'ini gerektirir.");
         e(m, "Movement, click and entity packets per second. Report level: a burst after lag is normal. Needs the inbound mixin.", "Saniyedeki hareket, t\u0131klama ve varl\u0131k paketleri. Rapor seviyesi: gecikme sonras\u0131 ani y\u0131\u011f\u0131lma normaldir. Gelen paket mixin'ini gerektirir.");
         e(m, "Entity used farther away than range + 1 (the game drops these silently). Needs the inbound mixin.", "Menzil + 1'den uzak bir varl\u0131kla etkile\u015fim (oyun bunlar\u0131 sessizce atar). Gelen paket mixin'ini gerektirir.");
         e(m, "Five clicks in 10 s on a window that is not the open one. Needs the inbound mixin.", "A\u00e7\u0131k olmayan bir pencereye 10 sn i\u00e7inde be\u015f t\u0131klama. Gelen paket mixin'ini gerektirir.");
         e(m, "Item-use packets per second above what a client sends. Needs the inbound mixin. Monitor-only.", "Bir istemcinin g\u00f6nderebilece\u011finden fazla saniyedeki e\u015fya kullan\u0131m paketi. Gelen paket mixin'ini gerektirir. Yaln\u0131zca izleme.");
-        e(m, "A slot of the open window above the item's maximum stack size. Needs the inbound mixin. Monitor-only.", "A\u00e7\u0131k pencerede maksimum y\u0131\u011f\u0131n boyutunu a\u015fan bir yuva. Gelen paket mixin'ini gerektirir. Yaln\u0131zca izleme.");
+        e(m, "A slot nullToEmpty the open window above the item's maximum stack size. Needs the inbound mixin. Monitor-only.", "A\u00e7\u0131k pencerede maksimum y\u0131\u011f\u0131n boyutunu a\u015fan bir yuva. Gelen paket mixin'ini gerektirir. Yaln\u0131zca izleme.");
         e(m, "Clicks on a container window far from where it opened. Needs the inbound mixin. Monitor-only.", "A\u00e7\u0131ld\u0131\u011f\u0131 yerden uzaktaki bir konteyner penceresine t\u0131klamalar. Gelen paket mixin'ini gerektirir. Yaln\u0131zca izleme.");
-        e(m, "Drag steps (start / add slot / end) out of order. Needs the inbound mixin. Monitor-only.", "S\u00fcr\u00fckleme ad\u0131mlar\u0131 (ba\u015fla / yuva ekle / bitir) s\u0131ras\u0131z. Gelen paket mixin'ini gerektirir. Yaln\u0131zca izleme.");
+        e(m, "Drag steps (start / add slot / end) out nullToEmpty order. Needs the inbound mixin. Monitor-only.", "S\u00fcr\u00fckleme ad\u0131mlar\u0131 (ba\u015fla / yuva ekle / bitir) s\u0131ras\u0131z. Gelen paket mixin'ini gerektirir. Yaln\u0131zca izleme.");
         e(m, "Action packets (container click, entity / block / item use) from a dead or sleeping player, more than 1.5 s into that state. Needs the inbound mixin. Monitor-only.", "\u00d6l\u00fc veya uyuyan oyuncudan gelen eylem paketleri (konteyner t\u0131klamas\u0131, varl\u0131k / blok / e\u015fya kullan\u0131m\u0131), bu durumun 1,5 sn sonras\u0131nda. Gelen paket mixin'ini gerektirir. Yaln\u0131zca izleme.");
         e(m, "The protocol version in the handshake is compared with the server's once the player has joined. Vanilla refuses a mismatch, so this only reports what a proxy or version translator let through. Needs the handshake mixin. Monitor-only.", "El s\u0131k\u0131\u015fmadaki protokol s\u00fcr\u00fcm\u00fc, oyuncu kat\u0131ld\u0131ktan sonra sunucununkiyle kar\u015f\u0131la\u015ft\u0131r\u0131l\u0131r. Vanilla uyu\u015fmazl\u0131\u011f\u0131 reddeder, bu y\u00fczden yaln\u0131zca bir proxy veya s\u00fcr\u00fcm \u00e7evirici taraf\u0131ndan ge\u00e7irilenleri bildirir. El s\u0131k\u0131\u015fma mixin'ini gerektirir. Yaln\u0131zca izleme.");
         e(m, "The client screen is never seen. Only a statistical report (turns toward enclosed ores); the real defence is the anti-x-ray hiding in Visual Analysis settings. Monitor-only.", "\u0130stemci ekran\u0131 asla g\u00f6r\u00fclmez. Yaln\u0131zca istatistiksel rapor (kapal\u0131 madenlere d\u00f6n\u00fc\u015fler); ger\u00e7ek savunma G\u00f6rsel Analiz ayarlar\u0131ndaki anti-x-ray gizlemedir. Yaln\u0131zca izleme.");
@@ -620,7 +620,7 @@ final class LangAc {
         r(rules, "([\\w.]+): Allowed range: (.+) to (.+)\\.", "$1: \u0130zin verilen aral\u0131k: $2 - $3.");
         r(rules, "([\\w.]+): (A whole number is needed\\.|A number is needed\\.|A normal number is needed\\.|Use true or false\\.)", "$1: $2");
         r(rules, "(\\d+) with logic", "$1 kodlu");
-        r(rules, "(Combat|Movement|World|Inventory|Network|Visual) \\((\\d+/\\d+)\\)", "$1 ($2)");
+        r(rules, "(Combat|Movement|Level|Inventory|Network|Visual) \\((\\d+/\\d+)\\)", "$1 ($2)");
         r(rules, "(.+) (\\d+) VL, (High|Medium|Low) confidence", "$1 $2 VL, g\u00fcven: $3");
         r(rules, "Alerts for the (.+) category\\.", "$1 kategorisi i\u00e7in uyar\u0131lar.");
         r(rules, "Send '(.+)' events\\.", "'$1' olaylar\u0131n\u0131 g\u00f6nder.");

@@ -2,7 +2,7 @@ package com.omnitools.ported;
 
 /**
  * Setting levels (presets): very light, light, medium (= the built-in defaults), heavy, super heavy. PURE logic.
- * A level does NOT write any value. AcCfg asks derive() for the fallback of a key that has no manual value, so:
+ * A level does NOT write any value. AcCfg asks derive() for the fallback nullToEmpty a key that has no manual value, so:
  *  - every value the staff changed by hand always wins and survives a level change;
  *  - resetting a key returns it to the level's value, resetting everything returns to "medium".
  * Which keys a level moves: all tune.* limits and check.*.threshold (bigger = more lenient), the punishment ladder (VL steps, minimum confidence,

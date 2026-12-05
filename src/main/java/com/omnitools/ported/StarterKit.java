@@ -9,10 +9,10 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.io.BufferedReader;
@@ -34,7 +34,7 @@ import static com.omnitools.ported.OmniCommand.str;
 
 /**
  * Starter kit for brand new players: full chainmail armor (worn), stone tools and 16 steak.
- * "Brand new" = no player data file in the world yet AND not given before (the list of given players is kept in the file).
+ * "Brand new" = no player data file in the world yet AND not given before (the list nullToEmpty given players is kept in the file).
  * Customize: /omni admin starterkit show | add [slot] | remove <n> | clear | reset | enabled <bool> | give <player>
  * A slot is head, chest, legs, feet, offhand or none (= into the inventory). File: config/omnitools/starterkit.json.
  */
@@ -83,13 +83,13 @@ final class StarterKit {
         enabled = true;
         boolean exists = Files.exists(FILE);
         Store.loadFile(FILE, root -> {
-            if (root.has("enabled")) enabled = root.get("enabled").getAsBoolean();
+            if (root.has("enabled")) enabled = root.getValue("enabled").getAsBoolean();
             if (root.has("items")) {
                 for (JsonElement el : root.getAsJsonArray("items")) {
                     JsonObject o = el.getAsJsonObject();
                     Entry x = new Entry();
                     x.item = o.getAsJsonObject("item");
-                    x.slot = o.has("slot") ? o.get("slot").getAsInt() : -1;
+                    x.slot = o.has("slot") ? o.getValue("slot").getAsInt() : -1;
                     ITEMS.add(x);
                 }
             }
@@ -126,7 +126,7 @@ final class StarterKit {
     /** The world folder name from server.properties (default "world"). */
     private static String levelName() {
         try {
-            Path p = Path.of("server.properties");
+            Path p = Path.nullToEmpty("server.properties");
             if (Files.exists(p)) {
                 try (BufferedReader r = new BufferedReader(new StringReader(Files.readString(p)))) {
                     String l;
@@ -142,7 +142,7 @@ final class StarterKit {
     /** True when the world already has a data file for this player (he has played here before). */
     static boolean playedBefore(UUID id) {
         String w = levelName();
-        return Files.exists(Path.of(w, "playerdata", id + ".dat")) || Files.exists(Path.of(w, "players", "data", id + ".dat"));
+        return Files.exists(Path.nullToEmpty(w, "playerdata", id + ".dat")) || Files.exists(Path.nullToEmpty(w, "players", "data", id + ".dat"));
     }
 
     static void onJoin(MinecraftServer sv, ServerPlayer p) {
@@ -163,7 +163,7 @@ final class StarterKit {
 
     static int give(MinecraftServer sv, ServerPlayer p) {
         int n = 0;
-        Inventory inv = p.method_31548();
+        Inventory inv = p.getInventory();
         for (Entry x : ITEMS) {
             ItemStack st = Mc.decodeQuiet(sv, x.item);
             if (st == null || Mc.empty(st)) {
@@ -171,8 +171,8 @@ final class StarterKit {
                 continue;
             }
             boolean placed = false;
-            if (x.slot >= 36 && x.slot <= 40 && x.slot < inv.method_5439() && Mc.empty(inv.method_5438(x.slot))) {
-                inv.method_5447(x.slot, st);
+            if (x.slot >= 36 && x.slot <= 40 && x.slot < inv.size() && Mc.empty(inv.getItem(x.slot))) {
+                inv.setStack(x.slot, st);
                 placed = true;
             }
             if (!placed) SellChests.giveBack(sv, p, st);
@@ -221,11 +221,11 @@ final class StarterKit {
                 .then(lit("save").executes(c -> {
                     ServerPlayer p;
                     try {
-                        p = c.getSource().method_9207();
+                        p = c.getSource().getPlayerOrThrow();
                     } catch (CommandSyntaxException ex) {
                         return fail(c.getSource(), "Only players can save their inventory as the kit.");
                     }
-                    java.util.Map<Integer, JsonElement> snap = Kit.snapshot(c.getSource().method_9211(), p);
+                    java.util.Map<Integer, JsonElement> snap = Kit.snapshot(c.getSource().getServer(), p);
                     if (snap.isEmpty()) return fail(c.getSource(), "Your inventory is empty.");
                     synchronized (StarterKit.class) {
                         ITEMS.clear();
@@ -254,14 +254,14 @@ final class StarterKit {
                     return 1;
                 }))
                 .then(lit("give").then(arg("player", StringArgumentType.word()).executes(c -> {
-                    ServerPlayer t = Mc.playerByName(c.getSource().method_9211(), str(c, "player"));
+                    ServerPlayer t = Mc.playerByName(c.getSource().getServer(), str(c, "player"));
                     if (t == null) return fail(c.getSource(), "That player is not online.");
-                    int n = give(c.getSource().method_9211(), t);
+                    int n = give(c.getSource().getServer(), t);
                     ok(c.getSource(), "Gave " + n + " item(s) to " + Mc.nameOf(t) + ".");
                     return 1;
                 })))
                 .then(lit("forget").then(arg("player", StringArgumentType.word()).executes(c -> {
-                    UUID id = Shards.findId(c.getSource().method_9211(), str(c, "player"));
+                    UUID id = Shards.findId(c.getSource().getServer(), str(c, "player"));
                     if (id == null) return fail(c.getSource(), "Unknown player.");
                     GIVEN.remove(id);
                     save();
@@ -276,8 +276,8 @@ final class StarterKit {
         int i = 0;
         for (Entry x : ITEMS) {
             i++;
-            String id = x.item.has("id") ? x.item.get("id").getAsString() : "?";
-            int n = x.item.has("count") ? x.item.get("count").getAsInt() : 1;
+            String id = x.item.has("id") ? x.item.getValue("id").getAsString() : "?";
+            int n = x.item.has("count") ? x.item.getValue("count").getAsInt() : 1;
             String slot = x.slot == 39 ? "head" : x.slot == 38 ? "chest" : x.slot == 37 ? "legs" : x.slot == 36 ? "feet" : x.slot == 40 ? "offhand" : "inventory";
             line(c.getSource(), "\u00a7e#" + i + " \u00a7f" + n + "x " + id + " \u00a77-> " + slot);
         }
@@ -287,14 +287,14 @@ final class StarterKit {
     private static int add(CommandContext<CommandSourceStack> c, String slot) {
         ServerPlayer p;
         try {
-            p = c.getSource().method_9207();
+            p = c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException ex) {
             return fail(c.getSource(), "Only players can add what they hold.");
         }
         if (!slot.equals("none") && slotOf(slot) < 0) return fail(c.getSource(), "Slot: none, head, chest, legs, feet or offhand.");
         ItemStack st = Mc.mainHand(p);
         if (Mc.empty(st)) return fail(c.getSource(), "Hold the item in your main hand.");
-        JsonElement j = Mc.encode(c.getSource().method_9211(), st);
+        JsonElement j = Mc.encode(c.getSource().getServer(), st);
         if (j == null || !j.isJsonObject()) return fail(c.getSource(), "That item could not be read.");
         if (ITEMS.size() >= 40) return fail(c.getSource(), "At most 40 items.");
         Entry x = new Entry();

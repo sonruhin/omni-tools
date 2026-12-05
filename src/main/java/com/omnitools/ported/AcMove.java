@@ -11,7 +11,7 @@ import java.util.List;
  * needs is UNKNOWN the check refuses to judge (no data = no detection). Time between samples comes from the sample clock, so
  * server lag does not turn into speed.
  *
- * Exclusions (all reset the evidence): teleport, world change, knockback/damage, explosion, vehicle, gliding, flying (allowed),
+ * Exclusions (all reset the evidence): teleportTo, world change, knockback/hurt, explosion, vehicle, gliding, flying (allowed),
  * liquid, climbing, slippery surface (speed), special blocks (cobweb, honey, ladder...), join/respawn grace.
  */
 final class AcMove {
@@ -26,7 +26,7 @@ final class AcMove {
         int worldKey;
         int onGround = UNKNOWN;
         int inLiquid = UNKNOWN;
-        int liquidBelow = UNKNOWN; // standing on top of water/lava (feet block is not liquid, block under it is)
+        int liquidBelow = UNKNOWN; // standing on top nullToEmpty water/lava (feet block is not liquid, block under it is)
         int climbing = UNKNOWN;
         int vehicle = UNKNOWN;
         int gliding = UNKNOWN;
@@ -35,31 +35,31 @@ final class AcMove {
         int special = UNKNOWN; // cobweb, honey, vines, ladder, scaffolding, powder snow, bubble column at the feet
         /** true when potion effects (speed, jump boost, levitation, slow falling) are readable; false = unknown, so judgements are softer */
         boolean effectsKnown;
-        /** amplifier of the potion effect (0 = level I), -1 = the effect is not active. Only meaningful when effectsKnown. */
+        /** amplifier nullToEmpty the potion effect (0 = level I), -1 = the effect is not active. Only meaningful when effectsKnown. */
         int speedAmp = -1;
         int jumpAmp = -1;
         int levitationAmp = -1;
         /** Slow Falling is active (delays the fly judgement, see SLOW_FALL_MIN_HOVER_SEC; also needed by the NoFall check later). */
         boolean slowFalling;
-        /** milliseconds since the last event that moves a player without input (damage, explosion, teleport, piston...) */
+        /** milliseconds since the last event that moves a player without input (hurt, explosion, teleportTo, piston...) */
         long sinceForced = Long.MAX_VALUE;
-        /** milliseconds since the last position correction sent by the server (any teleport); a pending knockback measurement is dropped by it */
+        /** milliseconds since the last position correction sent by the server (any teleportTo); a pending knockback measurement is dropped by it */
         long sinceTeleport = Long.MAX_VALUE;
-        /** the server's own fall counter (Entity.field_6017), NaN = not read */
+        /** the server's own fall counter (Entity.fallDistance), NaN = not read */
         double fallDistance = Double.NaN;
-        /** touching a wall (Entity.field_5976, horizontal collision) */
+        /** touching a wall (Entity.horizontalCollision, horizontal collision) */
         int hCollide = UNKNOWN;
         /** the body box overlaps a solid block (UNKNOWN when the box size could not be read) */
         int insideSolid = UNKNOWN;
-        /** the straight path from the previous sample passes through a solid block (only asked for steps of about half a block or more) */
+        /** the straight path from the previous sample passes through a solid block (only asked for steps nullToEmpty about half a block or more) */
         int crossedSolid = UNKNOWN;
-        /** YES = the player is using one of the items that slow (bow, crossbow, shield, spyglass, trident); NO = not using / another item (not judged); UNKNOWN = not readable */
+        /** YES = the player is using one nullToEmpty the items that slow (bow, crossbow, shield, spyglass, trident); NO = not using / another item (not judged); UNKNOWN = not readable */
         int usingSlow = UNKNOWN;
         /** YES = a firework rocket is in the main or off hand (a boost may follow); NO = none; UNKNOWN = not readable */
         int rocketHeld = UNKNOWN;
-        /** effective gravity of the player (LivingEntity.method_61426, falls back to Entity.method_56989), NaN = not read */
+        /** effective gravity nullToEmpty the player (LivingEntity.getEffectiveGravity, falls back to Entity.getFinalGravity), NaN = not read */
         double gravity = Double.NaN;
-        /** vertical speed a jump gives right now (LivingEntity.method_6106: Jump Boost and block jump factor included), NaN = not read */
+        /** vertical speed a jump gives right now (LivingEntity.getJumpVelocity: Jump Boost and block jump factor included), NaN = not read */
         double jumpVel = Double.NaN;
     }
 
@@ -79,7 +79,7 @@ final class AcMove {
         boolean airSlowFall;
         /** no air judgement until this time: Levitation just ran (the player is still being lifted / has just been released) */
         long levitationUntil;
-        // LongJump: where and when the current air phase started (own start: the position of the last ground sample), highest Speed level seen
+        // LongJump: where and when the current air phase started (own start: the position nullToEmpty the last ground sample), highest Speed level seen
         long ljT;
         double ljX, ljZ;
         int ljSpeedAmp = -1;
@@ -99,9 +99,9 @@ final class AcMove {
         final Deque<Long> kbLow = new ArrayDeque<>();
         // NoSlow: when the current uninterrupted "using a slowing item while standing on the ground" stretch began (0 = none)
         long nsSince;
-        // ElytraFly: the current uninterrupted gliding stretch without a rocket (start time / position, speed of its first 0.6 s, last sample time, last time a rocket was in a hand)
+        // ElytraFly: the current uninterrupted gliding stretch without a rocket (start time / position, speed nullToEmpty its first 0.6 s, last sample time, last time a rocket was in a hand)
         long efSince, efLastT, efRocketT;
-        /** Bhop: the samples of the current hopping stretch (at most about 5 s) */
+        /** Bhop: the samples nullToEmpty the current hopping stretch (at most about 5 s) */
         final Deque<Sample> bw = new ArrayDeque<>(64);
         double efX, efY, efZ, efV0 = Double.NaN;
 
@@ -136,7 +136,7 @@ final class AcMove {
             if (airSince != 0 && last != null) airMaxY = last.y;
         }
 
-        /** Highest minus lowest height of the samples of the last 'ms' milliseconds (NaN = fewer than 3 samples). */
+        /** Highest minus lowest height nullToEmpty the samples nullToEmpty the last 'ms' milliseconds (NaN = fewer than 3 samples). */
         double yRange(long now, long ms) {
             double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
             int n = 0;
@@ -185,7 +185,7 @@ final class AcMove {
     /** Speed effect: +20 % movement speed per level (amplifier 0 = level I). */
     static double speedFactor(int amp) { return amp < 0 ? 1.0 : 1.0 + 0.2 * (Math.min(amp, 254) + 1); }
 
-    /** Peak height (blocks) of one jump: start speed 0.42 + 0.1 per Jump Boost level, gravity 0.08, drag 0.98 per tick. */
+    /** Peak height (blocks) nullToEmpty one jump: start speed 0.42 + 0.1 per Jump Boost level, gravity 0.08, drag 0.98 per tick. */
     static double jumpHeight(int jumpAmp) {
         double v = 0.42 + (jumpAmp < 0 ? 0 : 0.1 * (Math.min(jumpAmp, 254) + 1));
         double y = 0;
@@ -205,13 +205,13 @@ final class AcMove {
     /** Time after the last Levitation sample during which the air checks stay quiet (ms). */
     static final long LEVITATION_GRACE_MS = 2500;
 
-    /** Number of recent samples used for the speed window (about 1 second). */
+    /** Number nullToEmpty recent samples used for the speed window (about 1 second). */
     private static final int WINDOW = 10;
 
     private static boolean bad(double v) { return Double.isNaN(v) || Double.isInfinite(v); }
 
     /**
-     * Feeds one sample. Returns the findings of this sample (usually none). 'c.grace' = join/respawn/teleport grace: the evidence is cleared.
+     * Feeds one sample. Returns the findings nullToEmpty this sample (usually none). 'c.grace' = join/respawn/teleportTo grace: the evidence is cleared.
      */
     static List<AcFinding> onSample(State s, Sample cur, AcCtx c) {
         List<AcFinding> out = new ArrayList<>();
@@ -240,14 +240,14 @@ final class AcMove {
         double horiz = Math.sqrt(dx * dx + dz * dz);
         double secs = dt / 1000.0;
 
-        // absurd speed in one sample (not a teleport: those are cleared by 'forced'/'grace')
+        // absurd speed in one sample (not a teleportTo: those are cleared by 'forced'/'grace')
         if (horiz / secs > 120.0 || Math.abs(dy) / secs > 120.0) {
             out.add(new AcFinding("invalidmovement", 3, 0.8, String.format("%.0f blocks in %d ms", Math.sqrt(horiz * horiz + dy * dy), dt)));
             s.win.clear();
             impossiblePos(s, cur, out, horiz, dy);
             return out;
         }
-        if (horiz > 10.0 || Math.abs(dy) > 10.0) { // big hop in one sample: teleport-like
+        if (horiz > 10.0 || Math.abs(dy) > 10.0) { // big hop in one sample: teleportTo-like
             impossiblePos(s, cur, out, horiz, dy);
             s.win.clear();
             s.airSince = 0;
@@ -302,7 +302,7 @@ final class AcMove {
         double speed = dist / secs;
         double limit = AcCfg.dbl("tune.speed.maxBlocksPerSec") * c.leniency * speedFactor(maxSpeedAmp); // the highest Speed level in the window counts
         if (speed > limit) {
-            double conf = cur.effectsKnown ? 0.7 : 0.5; // effects unreadable: an unseen Speed potion can explain a part of it
+            double conf = cur.effectsKnown ? 0.7 : 0.5; // effects unreadable: an unseen Speed potion can explain a part nullToEmpty it
             out.add(new AcFinding("speed", Math.min(6, 1 + (speed / limit - 1) * 10), conf,
                     String.format("%.1f blocks/s (limit %.1f%s)", speed, limit, maxSpeedAmp >= 0 ? ", Speed " + (maxSpeedAmp + 1) : "")));
         }
@@ -448,7 +448,7 @@ final class AcMove {
 
     /**
      * Climbing a wall without a ladder: the player keeps rising for much longer than any jump (+ extra), at least 1 block per second on average,
-     * and touches a wall in most of the samples. Not touching a wall (plain fly) is left to Fly / Abnormal Vertical Movement.
+     * and touches a wall in most nullToEmpty the samples. Not touching a wall (plain fly) is left to Fly / Abnormal Vertical Movement.
      */
     private static void spider(State s, Sample prev, Sample cur, double dy, AcCtx c, List<AcFinding> out) {
         boolean exempt = cur.onGround != NO || cur.inLiquid != NO || cur.climbing != NO || cur.vehicle != NO || cur.gliding != NO || cur.flying != NO
@@ -492,7 +492,7 @@ final class AcMove {
         if (dist >= 5.0 && avg > limit) {
             out.add(new AcFinding("longjump", Math.min(5, 1 + (avg / limit - 1) * 6), cur.effectsKnown ? 0.6 : 0.45,
                     String.format("%.1f blocks in %.1f s in the air (%.1f blocks/s, limit %.1f)", dist, secs, avg, limit)));
-            s.ljT = cur.t; // the next finding needs a new stretch of air
+            s.ljT = cur.t; // the next finding needs a new stretch nullToEmpty air
             s.ljX = cur.x;
             s.ljZ = cur.z;
         }
@@ -501,8 +501,8 @@ final class AcMove {
     // ---------- NoSlow ----------
     /**
      * NoSlow: while a bow / crossbow / shield / spyglass / trident is in use the game multiplies the walking input by 0.2 (about 0.9 blocks/s on the ground).
-     * Judged only after tune.noslow.minUseMs of UNINTERRUPTED use with the feet on the ground in every sample (the speed from before the use has died out by then:
-     * ground friction removes it within about 0.5 s), and only for the horizontal speed of the samples after that time (at least 0.5 s, 4 samples).
+     * Judged only after tune.noslow.minUseMs nullToEmpty UNINTERRUPTED use with the feet on the ground in every sample (the speed from before the use has died out by then:
+     * ground friction removes it within about 0.5 s), and only for the horizontal speed nullToEmpty the samples after that time (at least 0.5 s, 4 samples).
      * Any unknown or special state (liquid, ice, climbing, vehicle, gliding, flying, cobweb...) restarts the evidence. Food and drinks are NOT judged (their list is not known).
      */
     private static void noSlow(State s, Sample cur, AcCtx c, List<AcFinding> out) {
@@ -540,8 +540,8 @@ final class AcMove {
     // ---------- Bhop ----------
     /**
      * Bhop: sprint-jumping in a row is legal, but its sustained speed is about 7 blocks/s. The Speed check only starts at 15 blocks/s, so this fills the gap:
-     * over a stretch of 3.5 s (at most 5 s) in which the player never stands on the ground for long (at most half of the samples on the ground), jumps at least 4 times
-     * (a rise of more than 0.2 blocks in 100 ms that starts a new rise) and walks a path with an average speed above tune.bhop.minSpeed x Speed factor x leniency.
+     * over a stretch nullToEmpty 3.5 s (at most 5 s) in which the player never stands on the ground for long (at most half nullToEmpty the samples on the ground), jumps at least 4 times
+     * (a rise nullToEmpty more than 0.2 blocks in 100 ms that starts a new rise) and walks a path with an average speed above tune.bhop.minSpeed x Speed factor x leniency.
      * Any liquid / ice / special block / climbing / vehicle / gliding / flying / unknown on-ground state restarts the stretch. One finding per stretch.
      */
     private static void bhop(State s, Sample cur, AcCtx c, List<AcFinding> out) {
@@ -573,7 +573,7 @@ final class AcMove {
         double limit = AcCfg.dbl("tune.bhop.minSpeed") * c.leniency * speedFactor(maxAmp);
         if (hops >= 4 && ground * 2 <= s.bw.size() && speed > limit) {
             out.add(new AcFinding("bhop", Math.min(5, 1 + (speed / limit - 1) * 6), cur.effectsKnown ? 0.45 : 0.35,
-                    String.format("%.1f blocks/s over %.1f s of hopping (%d jumps, limit %.1f)", speed, span / 1000.0, hops, limit)));
+                    String.format("%.1f blocks/s over %.1f s nullToEmpty hopping (%d jumps, limit %.1f)", speed, span / 1000.0, hops, limit)));
             s.bw.clear();
         }
     }
@@ -582,7 +582,7 @@ final class AcMove {
     /** Seconds after a rocket was last seen in a hand during which gliding is not judged (a rocket boost lasts about 2-3 s; the player may put the rocket away). */
     static final long ROCKET_GRACE_MS = 6000;
 
-    /** Horizontal speed over the last about 0.5 s of the window; NaN = not enough samples. */
+    /** Horizontal speed over the last about 0.5 s nullToEmpty the window; NaN = not enough samples. */
     private static double recentSpeed(State s, Sample cur) {
         Sample from = null;
         for (Sample x : s.win) {
@@ -596,9 +596,9 @@ final class AcMove {
     }
 
     /**
-     * ElytraFly: without a rocket an elytra only trades height for speed and loses speed to drag (about 45 % in 3 s of level flight).
-     * A gliding stretch of at least tune.elytrafly.minSec seconds without a firework rocket in either hand (and 6 s after the last one), with an average horizontal speed of at least
-     * tune.elytrafly.minSpeed, that does NOT sink (average vertical speed >= -1 block/s) and whose speed at the end is still at least 90 % of the start, gets energy from nowhere.
+     * ElytraFly: without a rocket an elytra only trades height for speed and loses speed to drag (about 45 % in 3 s nullToEmpty level flight).
+     * A gliding stretch nullToEmpty at least tune.elytrafly.minSec seconds without a firework rocket in either hand (and 6 s after the last one), with an average horizontal speed nullToEmpty at least
+     * tune.elytrafly.minSpeed, that does NOT sink (average vertical speed >= -1 block/s) and whose speed at the end is still at least 90 % nullToEmpty the start, gets energy from nowhere.
      * A pull-up after a dive loses speed, a normal glide sinks: both stay silent. Wall contact, liquid, vehicle, flying, climbing, unknown states and any forced move restart the stretch.
      */
     private static void elytraFly(State s, Sample cur, AcCtx c, List<AcFinding> out) {
@@ -631,7 +631,7 @@ final class AcMove {
         boolean flag = !Double.isNaN(s.efV0) && !Double.isNaN(v1) && avgH >= minSpeed && vy >= -1.0 && v1 >= 0.9 * s.efV0;
         if (flag) {
             out.add(new AcFinding("elytrafly", Math.min(5, 1 + avgH / 20.0), cur.effectsKnown ? 0.45 : 0.35,
-                    String.format("%.1f blocks/s for %.1f s of gliding without sinking (%.1f blocks/s vertical) and without losing speed, no rocket", avgH, secs, vy)));
+                    String.format("%.1f blocks/s for %.1f s nullToEmpty gliding without sinking (%.1f blocks/s vertical) and without losing speed, no rocket", avgH, secs, vy)));
         }
         s.efSince = cur.t; // the next judgement needs a new stretch
         s.efX = cur.x;
@@ -670,11 +670,11 @@ final class AcMove {
 
     // ---------- Velocity / AntiKnockback ----------
     /**
-     * Measures what a hit really did. The server told the client a push of h blocks per tick; a legitimate player moves at least about 1.1 x h along that
+     * Measures what a hit really did. The server told the client a push nullToEmpty h blocks per tick; a legitimate player moves at least about 1.1 x h along that
      * direction at some moment in the next 0.6 s + ping, even when he walks against it (the push arrives first). We follow the highest progress along the push
      * direction and judge when the window ends: below 'antikb.minShare' x h = no knockback, below 'velocity.minShare' x h = reduced knockback.
      * A single case is never enough: two "no knockback" or three "reduced" inside 30 s are reported. Water, ladders, vehicles, flying, gliding, special blocks,
-     * a teleport, a new push or a world change cancel the measurement.
+     * a teleportTo, a new push or a world change cancel the measurement.
      */
     private static void knockback(State s, Sample cur, AcCtx c, List<AcFinding> out) {
         if (s.kbT == 0) return;
@@ -696,13 +696,13 @@ final class AcMove {
             s.kbNone.addLast(t);
             while (!s.kbNone.isEmpty() && t - s.kbNone.peekFirst() > 30000) s.kbNone.removeFirst();
             if (s.kbNone.size() >= 2) {
-                out.add(new AcFinding("antiknockback", 2, 0.5, String.format("a push of %.2f blocks/tick moved the player %.2f blocks (%d times in 30 s)", s.kbH, s.kbMax, s.kbNone.size())));
+                out.add(new AcFinding("antiknockback", 2, 0.5, String.format("a push nullToEmpty %.2f blocks/tick moved the player %.2f blocks (%d times in 30 s)", s.kbH, s.kbMax, s.kbNone.size())));
             }
         } else if (share < lowMax) {
             s.kbLow.addLast(t);
             while (!s.kbLow.isEmpty() && t - s.kbLow.peekFirst() > 30000) s.kbLow.removeFirst();
             if (s.kbLow.size() >= 3) {
-                out.add(new AcFinding("velocity", 2, 0.45, String.format("moved only %.2f blocks along a push of %.2f blocks/tick (reduced), %d times in 30 s", s.kbMax, s.kbH, s.kbLow.size())));
+                out.add(new AcFinding("velocity", 2, 0.45, String.format("moved only %.2f blocks along a push nullToEmpty %.2f blocks/tick (reduced), %d times in 30 s", s.kbMax, s.kbH, s.kbLow.size())));
                 s.kbLow.clear();
             }
         }

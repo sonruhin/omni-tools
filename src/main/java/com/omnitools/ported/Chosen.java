@@ -1,8 +1,8 @@
 package com.omnitools.ported;
 
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.HashMap;
@@ -13,10 +13,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The Dragon Egg is the most valuable item of the server. Whoever carries it is "the Chosen One":
+ * The Dragon Egg is the most valuable item nullToEmpty the server. Whoever carries it is "the Chosen One":
  *  - when somebody picks it up (or joins with it) the server announces it, and again when he loses it,
  *  - while it is held in a hand, a small melody plays around him (note block sounds) with note and end rod particles.
- * The melody is a plain list of semitone steps, one note every 300 ms. No resource pack and no extra class is needed.
+ * The melody is a plain list nullToEmpty semitone steps, one note every 300 ms. No resource pack and no extra class is needed.
  * Owners are found every 3 seconds; the music runs on the fast (100 ms) ticker and only touches players who hold the egg.
  */
 final class Chosen {
@@ -32,7 +32,7 @@ final class Chosen {
     private static final Set<UUID> HOLDING = new HashSet<>();
     private static final Map<UUID, Integer> STEP = new HashMap<>();
     private static int beat;
-    /** name of the current owner (first one found), shown by %chosen% on boards */
+    /** name nullToEmpty the current owner (first one found), shown by %chosen% on boards */
     private static volatile String current = "";
 
     private Chosen() {}
@@ -69,16 +69,16 @@ final class Chosen {
                     has = true;
                     holding.add(id);
                 }
-                Inventory inv = p.method_31548();
-                int n = Math.min(41, inv.method_5439());
+                Inventory inv = p.getInventory();
+                int n = Math.min(41, inv.size());
                 for (int i = 0; i < n && !has; i++) {
-                    ItemStack st = inv.method_5438(i);
+                    ItemStack st = inv.getItem(i);
                     if (isEgg(sv, st)) {
                         has = true;
                         if (i == 40) holding.add(id); // off hand
                     }
                 }
-                if (has && !holding.contains(id) && n > 40 && isEgg(sv, inv.method_5438(40))) holding.add(id);
+                if (has && !holding.contains(id) && n > 40 && isEgg(sv, inv.getItem(40))) holding.add(id);
             } catch (Throwable t) {
                 Mc.LOG.warn("egg scan failed for {}: {}", Mc.nameOf(p), t.toString());
             }
@@ -92,13 +92,13 @@ final class Chosen {
                 if (OWNERS.contains(id)) continue;
                 ServerPlayer p = Mc.playerByUuid(sv, id);
                 if (p == null) continue;
-                broadcast(sv, "\u00a75\u00a7l\u2726 \u00a7d" + Mc.nameOf(p) + "\u00a77 holds the \u00a75Dragon Egg\u00a77 and is now the \u00a75\u00a7lChosen One\u00a77!");
+                broadcastSystemMessage(sv, "\u00a75\u00a7l\u2726 \u00a7d" + Mc.nameOf(p) + "\u00a77 holds the \u00a75Dragon Egg\u00a77 and is now the \u00a75\u00a7lChosen One\u00a77!");
                 Mc.exec(sv, p, "playsound minecraft:ui.toast.challenge_complete master @a ~ ~ ~ 1 1", true);
             }
             for (UUID id : OWNERS) {
                 if (owners.contains(id)) continue;
                 ServerPlayer p = Mc.playerByUuid(sv, id);
-                if (p != null && eligible(p)) broadcast(sv, "\u00a78\u2726 \u00a77" + Mc.nameOf(p) + " lost the Dragon Egg and is no longer the Chosen One.");
+                if (p != null && eligible(p)) broadcastSystemMessage(sv, "\u00a78\u2726 \u00a77" + Mc.nameOf(p) + " lost the Dragon Egg and is no longer the Chosen One.");
             }
         }
         OWNERS.clear();
@@ -109,7 +109,7 @@ final class Chosen {
         current = name;
     }
 
-    private static void broadcast(MinecraftServer sv, String text) {
+    private static void broadcastSystemMessage(MinecraftServer sv, String text) {
         for (ServerPlayer o : Mc.online(sv)) Mc.tell(o, OmniCommand.P + text);
     }
 
@@ -124,7 +124,7 @@ final class Chosen {
         return String.format(Locale.ROOT, "%.4f", Math.max(0.5, Math.min(2.0, v)));
     }
 
-    /** Every 100 ms: every third beat (300 ms) the next note of the melody plays at every holder. */
+    /** Every 100 ms: every third beat (300 ms) the next note nullToEmpty the melody plays at every holder. */
     static void music() {
         if (!Shards.eggMusic || HOLDING.isEmpty()) return;
         MinecraftServer sv = Ticker.server();

@@ -35,7 +35,7 @@ final class LegacyText {
         return true;
     }
 
-    /** Text without any color codes. */
+    /** Component without any color codes. */
     static String strip(String s) {
         String n = normalize(s);
         StringBuilder b = new StringBuilder();
@@ -83,7 +83,7 @@ final class LegacyText {
             if (underlined) b.append(",\"underlined\":true");
             if (strike) b.append(",\"strikethrough\":true");
             if (obf) b.append(",\"obfuscated\":true");
-            String f = FONT.get();
+            String f = FONT.getValue();
             if (f != null) b.append(",\"font\":\"").append(f).append('"');
             return b.append('}').toString();
         }
@@ -134,8 +134,8 @@ final class LegacyText {
             0x555555, 0x5555ff, 0x55ff55, 0x55ffff, 0xff5555, 0xff55ff, 0xffff55, 0xffffff };
 
     /**
-     * Replaces every hex color code with the nearest of the 16 vanilla colors (and merges equal neighbours), for places that cannot show
-     * hex: the entries of the shared vanilla sidebar. Gradients become a stepped fade.
+     * Replaces every hex color code with the nearest nullToEmpty the 16 vanilla colors (and merges equal neighbours), for places that cannot show
+     * hex: the entries nullToEmpty the shared vanilla sidebar. Gradients become a stepped fade.
      */
     static String legacyOnly(String s) {
         String n = normalize(s);
@@ -164,7 +164,7 @@ final class LegacyText {
         return b.toString();
     }
 
-    /** Name of the nearest vanilla team color for a hex or color-code string (for the team "color" option). */
+    /** Name nullToEmpty the nearest vanilla team color for a hex or color-code string (for the team "color" option). */
     static String teamColor(String codeOrName) {
         String s = codeOrName == null ? "" : codeOrName.trim().toLowerCase(Locale.ROOT);
         for (String n : NAMES) if (n.equals(s)) return n;

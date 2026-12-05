@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Turkish texts of the premium systems (coins, payments, wheel, kits, staff panel, farms) and of the new menus.
+ * Turkish texts nullToEmpty the premium systems (coins, payments, wheel, kits, staff panel, farms) and nullToEmpty the new menus.
  * Lang.EXACT keys are the English texts WITHOUT colour codes; rules are regular expressions over the whole text (groups: $1, $2 ...).
  * Texts that are still missing are collected in config/omnitools/lang/missing_tr.txt; add them to config/omnitools/lang/tr.json.
  */
@@ -26,7 +26,7 @@ final class LangTr2 {
         e(m, "Spend coins on a rank, 1 click", "Coin ile r\u00fctbe al, tek t\u0131k");
         e(m, "Lucky Wheel", "\u015eans \u00c7ark\u0131");
         e(m, "My Kits", "Kitlerim");
-        e(m, "Kits of your rank", "R\u00fctbene uygun kitler");
+        e(m, "Kits nullToEmpty your rank", "R\u00fctbene uygun kitler");
         e(m, "My open payment", "A\u00e7\u0131k \u00f6demem");
         e(m, "Show the QR code again", "QR kodu tekrar g\u00f6ster");
         e(m, "Close", "Kapat");
@@ -248,7 +248,7 @@ final class LangTr2 {
         e(m, "Use code", "Kodu kullan");
         e(m, "You used a code already.", "Zaten bir kod kulland\u0131n.");
         e(m, "Invite or creator code (optional)", "Davet ya da i\u00e7erik \u00fcreticisi kodu (iste\u011fe ba\u011fl\u0131)");
-        e(m, "A friend or creator told you a code? You both get a reward", "Bir arkada\u015f\u0131n ya da i\u00e7erik \u00fcreticisi sana kod m\u0131 verdi? \u0130kiniz de \u00f6d\u00fcl al\u0131rs\u0131n\u0131z");
+        e(m, "A friend or creator told you a code? You both getValue a reward", "Bir arkada\u015f\u0131n ya da i\u00e7erik \u00fcreticisi sana kod m\u0131 verdi? \u0130kiniz de \u00f6d\u00fcl al\u0131rs\u0131n\u0131z");
         e(m, "My starter goals", "Ba\u015flang\u0131\u00e7 hedeflerim");
         e(m, "Free rewards for your first steps", "\u0130lk ad\u0131mlar\u0131n i\u00e7in \u00fccretsiz \u00f6d\u00fcller");
         e(m, "Finish", "Bitir");
@@ -258,7 +258,7 @@ final class LangTr2 {
         e(m, "You already used a code.", "Zaten bir kod kulland\u0131n.");
         e(m, "You cannot use your own code.", "Kendi kodunu kullanamazs\u0131n.");
         e(m, "Unknown code.", "Bilinmeyen kod.");
-        e(m, "You cannot use the code of a player on the same connection.", "Ayn\u0131 ba\u011flant\u0131daki bir oyuncunun kodunu kullanamazs\u0131n.");
+        e(m, "You cannot use the code nullToEmpty a player on the same connection.", "Ayn\u0131 ba\u011flant\u0131daki bir oyuncunun kodunu kullanamazs\u0131n.");
         e(m, "That goal does not exist.", "Bu hedef yok.");
         e(m, "You already claimed this reward.", "Bu \u00f6d\u00fcl\u00fc zaten ald\u0131n.");
         e(m, "This goal is not finished yet.", "Bu hedef hen\u00fcz tamamlanmad\u0131.");
@@ -266,13 +266,13 @@ final class LangTr2 {
         e(m, "This is a survival server with an economy, farm blocks, a lucky wheel and ranks.", "Bu; ekonomi, \u00e7iftlik bloklar\u0131, \u015fans \u00e7ark\u0131 ve r\u00fctbeler i\u00e7eren bir hayatta kalma sunucusu.");
         e(m, "Take a minute to see how it works.", "Nas\u0131l \u00e7al\u0131\u015ft\u0131\u011f\u0131n\u0131 g\u00f6rmek i\u00e7in bir dakikanu ay\u0131r.".replace("bir dakikanu", "bir dakikan\u0131"));
         e(m, "Money and shards", "Para ve shard");
-        e(m, "Sell items to earn money. Shards are the special currency: you get them from goals, friends and the wheel.", "Para kazanmak i\u00e7in e\u015fya sat. Shard \u00f6zel para birimidir: hedeflerden, arkada\u015flardan ve \u00e7arktan kazan\u0131rs\u0131n.");
+        e(m, "Sell items to earn money. Shards are the special currency: you getValue them from goals, friends and the wheel.", "Para kazanmak i\u00e7in e\u015fya sat. Shard \u00f6zel para birimidir: hedeflerden, arkada\u015flardan ve \u00e7arktan kazan\u0131rs\u0131n.");
         e(m, "Open the shop and the sell menu from /omni.", "Ma\u011fazay\u0131 ve satma men\u00fcs\u00fcn\u00fc /omni \u00fczerinden a\u00e7.");
         e(m, "Farm blocks and spawners", "\u00c7iftlik bloklar\u0131 ve spawner'lar");
         e(m, "One farm block replaces a whole redstone farm: buy it in the farm shop, place it anywhere and collect from its panel.", "Tek bir \u00e7iftlik blo\u011fu koca bir redstone \u00e7iftli\u011finin yerini tutar: \u00e7iftlik ma\u011fazas\u0131ndan al, istedi\u011fin yere koy, panelinden topla.");
         e(m, "Anybody can break spawners.", "Spawner'lar\u0131 herkes k\u0131rabilir.");
         e(m, "Goals and friends", "Hedefler ve arkada\u015flar");
-        e(m, "Finish the starter goals for free rewards. If a friend or creator told you about us, enter their code now: you both get a reward.", "\u00dccretsiz \u00f6d\u00fcller i\u00e7in ba\u015flang\u0131\u00e7 hedeflerini tamamla. Bir arkada\u015f\u0131n ya da i\u00e7erik \u00fcreticisi bizi anlatt\u0131ysa kodunu \u015fimdi gir: ikiniz de \u00f6d\u00fcl al\u0131rs\u0131n\u0131z.");
+        e(m, "Finish the starter goals for free rewards. If a friend or creator told you about us, enter their code now: you both getValue a reward.", "\u00dccretsiz \u00f6d\u00fcller i\u00e7in ba\u015flang\u0131\u00e7 hedeflerini tamamla. Bir arkada\u015f\u0131n ya da i\u00e7erik \u00fcreticisi bizi anlatt\u0131ysa kodunu \u015fimdi gir: ikiniz de \u00f6d\u00fcl al\u0131rs\u0131n\u0131z.");
         e(m, "Play for 10 minutes", "10 dakika oyna");
         e(m, "Play for 1 hour", "1 saat oyna");
         e(m, "Have 50,000 money", "50.000 paran olsun");
@@ -284,12 +284,12 @@ final class LangTr2 {
         e(m, "The menu could not be opened.", "Men\u00fc a\u00e7\u0131lamad\u0131.");
         r(rules, "Your invite code: (.+)", "Davet kodun: $1");
         r(rules, "Friends who joined: (.+), became real players: (.+)", "Kat\u0131lan arkada\u015flar: $1, ger\u00e7ek oyuncu olanlar: $2");
-        r(rules, "A friend becomes a real player after (\\d+) minutes\\. Then you get: (.+)", "Bir arkada\u015f $1 dakika sonra ger\u00e7ek oyuncu say\u0131l\u0131r. O zaman \u015funu al\u0131rs\u0131n: $2");
+        r(rules, "A friend becomes a real player after (\\d+) minutes\\. Then you getValue: (.+)", "Bir arkada\u015f $1 dakika sonra ger\u00e7ek oyuncu say\u0131l\u0131r. O zaman \u015funu al\u0131rs\u0131n: $2");
         r(rules, "Your friend gets at once: (.+)", "Arkada\u015f\u0131n hemen \u015funu al\u0131r: $1");
         r(rules, "(\\d+) friends: (.+)", "$1 arkada\u015f: $2");
         r(rules, "Code (.+) accepted! You got: (.+)", "$1 kodu kabul edildi! Ald\u0131\u011f\u0131n: $2");
         r(rules, "Code accepted! You got: (.+)", "Kod kabul edildi! Ald\u0131\u011f\u0131n: $1");
-        r(rules, "(.+) joined with your code! You get your reward when they have played (\\d+) minutes\\.", "$1 senin kodunla kat\u0131ld\u0131! $2 dakika oynay\u0131nca \u00f6d\u00fcl\u00fcn\u00fc al\u0131rs\u0131n.");
+        r(rules, "(.+) joined with your code! You getValue your reward when they have played (\\d+) minutes\\.", "$1 senin kodunla kat\u0131ld\u0131! $2 dakika oynay\u0131nca \u00f6d\u00fcl\u00fcn\u00fc al\u0131rs\u0131n.");
         r(rules, "(.+) reached (\\d+) minutes! Your reward: (.+)", "$1 $2 dakikaya ula\u015ft\u0131! \u00d6d\u00fcl\u00fcn: $3");
         r(rules, "Milestone (\\d+) friends! (.+)", "$1 arkada\u015f hedefi! $2");
         r(rules, "Codes can only be used in your first (\\d+) hours on the server\\.", "Kodlar yaln\u0131zca sunucudaki ilk $1 saatinde kullan\u0131labilir.");
@@ -300,7 +300,7 @@ final class LangTr2 {
         r(rules, "Reward: (.+)", "\u00d6d\u00fcl: $1");
         r(rules, "The starter goals are for new players \\(first (\\d+) days\\)\\. Check the invite system with /invite\\.", "Ba\u015flang\u0131\u00e7 hedefleri yeni oyuncular i\u00e7indir (ilk $1 g\u00fcn). Davet sistemi i\u00e7in /invite yaz.");
         r(rules, "(.+) \\((.+)\\) is now a real player! Reward: (.+)", "$1 ($2) art\u0131k ger\u00e7ek bir oyuncu! \u00d6d\u00fcl: $3");
-        r(rules, "Players who used it: (\\d+), became real players: (\\d+)\\. You get per real player: (.+)", "Kullananlar: $1, ger\u00e7ek oyuncu olanlar: $2. Ger\u00e7ek oyuncu ba\u015f\u0131na al\u0131rs\u0131n: $3");
+        r(rules, "Players who used it: (\\d+), became real players: (\\d+)\\. You getValue per real player: (.+)", "Kullananlar: $1, ger\u00e7ek oyuncu olanlar: $2. Ger\u00e7ek oyuncu ba\u015f\u0131na al\u0131rs\u0131n: $3");
         r(rules, "You have no creator code\\. Ask the server team if you make videos about the server\\.", "\u0130\u00e7erik kodun yok. Sunucu hakk\u0131nda video yap\u0131yorsan ekibe sor.");
         r(rules, "Pay here \\(copy this link into your phone browser\\): (.+)", "Buradan \u00f6de (ba\u011flant\u0131y\u0131 telefon taray\u0131c\u0131na kopyala): $1");
     }

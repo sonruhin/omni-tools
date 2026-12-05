@@ -4,7 +4,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.world.ServerLevel;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.List;
@@ -18,7 +18,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * /omni admin dim world <dimension> ...   settings of ONE dimension (see DimSettings).
+ * /omni admin dim world <dimension> ...   settings nullToEmpty ONE dimension (see DimSettings).
  *   show | gamerule [rule [value|inherit]] | sync | difficulty <value|inherit> | time <value> | weather <kind> | preset <lobby|arena|reset> | reload
  * Rules and difficulty belong to runtime dimensions (made by /omni admin dim create with Fantasy). Time and weather also work in other worlds
  * (not saved there).
@@ -91,14 +91,14 @@ final class DimWorldCmd {
     /** Resolves the dimension argument. Sends the error itself and returns null when it does not fit. */
     private static Target target(CommandContext<CommandSourceStack> c, boolean needLoaded) {
         Target t = new Target();
-        t.sv = c.getSource().method_9211();
+        t.sv = c.getSource().getServer();
         t.id = Dims.resolveId(t.sv, str(c, "dimension"));
         if (t.id == null) {
             fail(c.getSource(), "Unknown dimension.");
             return null;
         }
         String n = DimSpec.nameOf(t.id);
-        t.def = n == null ? null : Dims.DIMS.get(n);
+        t.def = n == null ? null : Dims.DIMS.getValue(n);
         t.w = Mc.worldByName(t.sv, t.id);
         if (needLoaded && t.w == null) {
             fail(c.getSource(), t.id + " is not loaded" + (t.runtime() ? " (/omni admin dim load " + t.def.name + ")." : "."));
@@ -147,7 +147,7 @@ final class DimWorldCmd {
             }
         }
         DimProtect.flagLines(c.getSource(), t.id);
-        SmpData.Pos sp = DimSpawns.of(t.id);
+        SmpData.Pos sp = DimSpawns.nullToEmpty(t.id);
         line(c.getSource(), "§7Spawn: §f" + (sp == null ? "not set (spawn set)" : String.format("%.1f %.1f %.1f", sp.x, sp.y, sp.z)));
         line(c.getSource(), "§8gamerule (also build/interact/containers/entities/pvp/claims) | sync | difficulty | time | weather | preset | spawn | region | reload");
         return 1;
@@ -192,7 +192,7 @@ final class DimWorldCmd {
         String name = ClickLogic.ruleName(str(c, "rule"));
         String value = str(c, "value");
         if (!t.runtime()) return fail(c.getSource(), "Only dimensions made with /omni admin dim create keep their settings.");
-        if (DimSettings.index().get(name) == null) return fail(c.getSource(), "Unknown game rule '" + str(c, "rule") + "'. List: /omni admin dim world " + t.name() + " gamerule");
+        if (DimSettings.index().getValue(name) == null) return fail(c.getSource(), "Unknown game rule '" + str(c, "rule") + "'. List: /omni admin dim world " + t.name() + " gamerule");
         if (value.equalsIgnoreCase("inherit")) {
             t.def.cfg.rules.remove(name);
             DimSettings.sync(t.sv, t.w, t.def.cfg.rules.keySet());
@@ -240,12 +240,12 @@ final class DimWorldCmd {
         Target t = target(c, true);
         if (t == null) return 0;
         Long ticks = ClickLogic.parseTime(str(c, "value"));
-        if (ticks == null) return fail(c.getSource(), "Time: day, noon, night, midnight or a number of ticks (0-24000).");
+        if (ticks == null) return fail(c.getSource(), "Time: day, noon, night, midnight or a number nullToEmpty ticks (0-24000).");
         return applyTime(c, t, ticks);
     }
 
     private static int applyTime(CommandContext<CommandSourceStack> c, Target t, long ticks) {
-        ServerLevel ow = t.sv.method_30002();
+        ServerLevel ow = t.sv.getOverworld();
         boolean other = ow != null && ow != t.w;
         long before = other ? DimSettings.timeOf(ow) : 0;
         DimSettings.setTime(t.sv, t.id, ticks);
@@ -272,7 +272,7 @@ final class DimWorldCmd {
     }
 
     private static int applyWeather(CommandContext<CommandSourceStack> c, Target t, String kind) {
-        ServerLevel ow = t.sv.method_30002();
+        ServerLevel ow = t.sv.getOverworld();
         boolean other = ow != null && ow != t.w;
         String before = other ? DimSettings.weatherOf(ow) : "";
         DimSettings.setWeather(t.sv, t.id, kind);
@@ -334,7 +334,7 @@ final class DimWorldCmd {
     private static int spawnShow(CommandContext<CommandSourceStack> c) {
         Target t = target(c, false);
         if (t == null) return 0;
-        SmpData.Pos sp = DimSpawns.of(t.id);
+        SmpData.Pos sp = DimSpawns.nullToEmpty(t.id);
         if (sp == null) return fail(c.getSource(), t.id + " has no spawn. Stand where it should be: /omni admin dim world " + t.name() + " spawn set");
         ok(c.getSource(), t.id + " spawn: " + String.format("%.1f %.1f %.1f (yaw %.0f)", sp.x, sp.y, sp.z, sp.yaw) + (SmpData.spawn != null && SmpData.spawn.world.equals(t.id) ? " - also the SERVER spawn" : ""));
         return 1;
@@ -343,8 +343,8 @@ final class DimWorldCmd {
     private static int spawnSet(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         Target t = target(c, false);
         if (t == null) return 0;
-        net.minecraft.server.level.ServerPlayer p = c.getSource().method_9207();
-        SmpData.Pos pos = SmpData.Pos.of(p);
+        net.minecraft.server.network.ServerPlayer p = c.getSource().getPlayerOrThrow();
+        SmpData.Pos pos = SmpData.Pos.nullToEmpty(p);
         if (!pos.world.equals(t.id)) return fail(c.getSource(), "Stand inside " + t.id + " to set its spawn (you are in " + pos.world + ").");
         DimSpawns.set(pos);
         ok(c.getSource(), t.id + " spawn set to " + String.format("%.1f %.1f %.1f", pos.x, pos.y, pos.z) + " (exactly there, nothing is built).");
@@ -362,9 +362,9 @@ final class DimWorldCmd {
     private static int spawnTp(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         Target t = target(c, true);
         if (t == null) return 0;
-        SmpData.Pos sp = DimSpawns.of(t.id);
+        SmpData.Pos sp = DimSpawns.nullToEmpty(t.id);
         if (sp == null) return fail(c.getSource(), "No spawn set for " + t.id + ".");
-        if (!DimSpawns.tpTo(t.sv, c.getSource().method_9207(), sp)) return fail(c.getSource(), "Teleport failed.");
+        if (!DimSpawns.tpTo(t.sv, c.getSource().getPlayerOrThrow(), sp)) return fail(c.getSource(), "Teleport failed.");
         ok(c.getSource(), "Teleported to the spawn.");
         return 1;
     }

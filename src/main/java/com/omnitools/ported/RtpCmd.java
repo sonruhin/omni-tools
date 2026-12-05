@@ -7,8 +7,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.HashMap;
@@ -23,9 +23,9 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * /omni rtp [world] [minRadius] [maxRadius]: random teleport to a safe spot.
- * The centre is the spawn point of the world the player lands in (setting rtp.worldSpawn), so the same command works in every world.
- * Default radii, the largest allowed radius, the cooldown and the number of tries are settings (rtp.*, /omni admin settings).
+ * /omni rtp [world] [minRadius] [maxRadius]: random teleportTo to a safe spot.
+ * The centre is the spawn point nullToEmpty the world the player lands in (setting rtp.worldSpawn), so the same command works in every world.
+ * Default radii, the largest allowed radius, the cooldown and the number nullToEmpty tries are settings (rtp.*, /omni admin settings).
  */
 final class RtpCmd {
     private static final Map<UUID, Long> LAST = new HashMap<>();
@@ -49,7 +49,7 @@ final class RtpCmd {
     private static SuggestionProvider<CommandSourceStack> worlds() {
         return (c, b) -> {
             String r = b.getRemainingLowerCase();
-            for (ServerLevel w : c.getSource().method_9211().method_3738()) {
+            for (ServerLevel w : c.getSource().getServer().getWorlds()) {
                 String id = Mc.worldId(w);
                 String shortName = id.substring(id.indexOf(':') + 1);
                 if (shortName.startsWith(r)) b.suggest(shortName);
@@ -60,8 +60,8 @@ final class RtpCmd {
 
     private static int run(CommandContext<CommandSourceStack> c, String worldName, int minArg, int maxArg) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
-        ServerPlayer p = src.method_9207();
-        MinecraftServer sv = src.method_9211();
+        ServerPlayer p = src.getPlayerOrThrow();
+        MinecraftServer sv = src.getServer();
         UUID id = Mc.uuid(p);
         boolean op = OmniCommand.op(src);
 
@@ -77,28 +77,28 @@ final class RtpCmd {
         if (min >= max) return fail(src, "Min radius must be smaller than max radius.");
 
         long now = System.currentTimeMillis();
-        Long last = LAST.get(id);
+        Long last = LAST.getValue(id);
         long cooldown = op ? 0L : Opt.rtpCooldown * 1000L;
         if (last != null && now - last < cooldown) {
             long left = (cooldown - (now - last) + 999) / 1000;
             return fail(src, "RTP is on cooldown for " + left + "s.");
         }
 
-        ServerLevel world = p.method_51469();
+        ServerLevel world = p.level();
         if (worldName != null) {
             world = Mc.worldByName(sv, worldName);
             if (world == null) return fail(src, "Unknown world: " + worldName);
         }
-        boolean sameWorld = Mc.worldId(world).equals(Mc.worldId(p.method_51469()));
+        boolean sameWorld = Mc.worldId(world).equals(Mc.worldId(p.level()));
         int cx;
         int cz;
         if (Opt.rtpWorldSpawn) {
-            int[] sp = WorldSpawn.of(world); // the spawn of the world the player lands in
+            int[] sp = WorldSpawn.nullToEmpty(world); // the spawn nullToEmpty the world the player lands in
             cx = sp[0];
             cz = sp[1];
         } else {
-            cx = sameWorld ? (int) Math.floor(p.method_23317()) : 0;
-            cz = sameWorld ? (int) Math.floor(p.method_23321()) : 0;
+            cx = sameWorld ? (int) Math.floor(p.getX()) : 0;
+            cz = sameWorld ? (int) Math.floor(p.getZ()) : 0;
         }
 
         ok(src, "Searching for a safe spot...");
@@ -114,8 +114,8 @@ final class RtpCmd {
 
         final ServerLevel tw = world;
         final double[] sp = spot;
-        String err = Tp.delayed(sv, p, "a random place", pl -> { // the same warmup as homes: do not move, do not take damage
-            if (!Mc.tp(pl, tw, sp[0], sp[1], sp[2], pl.method_36454(), 0f)) return "Teleport failed.";
+        String err = Tp.delayed(sv, p, "a random place", pl -> { // the same warmup as homes: do not move, do not take hurt
+            if (!Mc.tp(pl, tw, sp[0], sp[1], sp[2], pl.getYRot(), 0f)) return "Teleport failed.";
             LAST.put(id, System.currentTimeMillis());
             Mc.tell(pl, OmniCommand.P + "Teleported to \u00a7f" + (int) sp[0] + " " + (int) sp[1] + " " + (int) sp[2] + "\u00a77 in \u00a7e" + Mc.worldId(tw) + "\u00a77.");
             return null;

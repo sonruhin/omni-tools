@@ -10,8 +10,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.world.ServerLevel;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -38,7 +38,7 @@ import static com.omnitools.ported.OmniCommand.str;
  * A spawner is bought with Shards. It is an ordinary spawner block item (so it shows the mob inside) that carries a tag
  * (custom_data: omni_spawner = type, omni_level = level) and RequiredPlayerRange 0, so it NEVER spawns mobs. Instead the server
  * produces items for it: every "seconds" it adds perCycle x level items to a store. Right click the placed spawner to open the
- * store (a large chest) and take the items. Hold the same type of spawner and Shift + right click a placed one to raise its level;
+ * store (a large chest) and take the items. Hold the same type nullToEmpty spawner and Shift + right click a placed one to raise its level;
  * the level has no limit. Breaking a spawner gives the item back (with its level); the store must be empty first.
  * Files: config/omnitools/spawners.json (shop list), spawner_blocks.json (placed spawners and their stores).
  */
@@ -56,7 +56,7 @@ final class Spawners {
         boolean enabled = true;
         String item = "minecraft:rotten_flesh"; // what it produces
         int perCycle = 1;   // items per cycle at level 1
-        int seconds = 30;   // length of one cycle
+        int seconds = 30;   // length nullToEmpty one cycle
     }
 
     static final class Placed {
@@ -84,7 +84,7 @@ final class Spawners {
     static final Map<String, Def> DEFS = new LinkedHashMap<>();
     static final Map<String, Placed> PLACED = new HashMap<>();
     static boolean enabled = true;
-    /** items stored per level (the store limit of a spawner = this x level) */
+    /** items stored per level (the store limit nullToEmpty a spawner = this x level) */
     static long storePerLevel = 10_000;
     /** at most this many cycles are caught up at once (server was off or the chunk unloaded) */
     static final long MAX_CATCHUP = 4000;
@@ -124,24 +124,24 @@ final class Spawners {
         boolean exists = java.nio.file.Files.exists(FILE);
         final boolean[] old = { false };
         Store.loadFile(FILE, root -> {
-            if (!root.has("format") || root.get("format").getAsInt() < FORMAT) {
+            if (!root.has("format") || root.getValue("format").getAsInt() < FORMAT) {
                 old[0] = true; // 2.3.0 list (money prices, no production): replaced by the new Shard list
                 return;
             }
-            if (root.has("enabled")) enabled = root.get("enabled").getAsBoolean();
-            if (root.has("storePerLevel")) storePerLevel = Math.max(1, root.get("storePerLevel").getAsLong());
+            if (root.has("enabled")) enabled = root.getValue("enabled").getAsBoolean();
+            if (root.has("storePerLevel")) storePerLevel = Math.max(1, root.getValue("storePerLevel").getAsLong());
             if (root.has("spawners")) {
                 for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("spawners").entrySet()) {
                     JsonObject o = e.getValue().getAsJsonObject();
                     Def f = new Def();
-                    f.entity = o.get("entity").getAsString();
-                    f.price = Math.max(0, o.get("price").getAsLong());
-                    f.icon = o.has("icon") ? o.get("icon").getAsString() : "minecraft:spawner";
-                    if (o.has("name")) f.name = o.get("name").getAsString();
-                    if (o.has("enabled")) f.enabled = o.get("enabled").getAsBoolean();
-                    if (o.has("item")) f.item = o.get("item").getAsString();
-                    if (o.has("perCycle")) f.perCycle = Math.max(1, o.get("perCycle").getAsInt());
-                    if (o.has("seconds")) f.seconds = Math.max(1, o.get("seconds").getAsInt());
+                    f.entity = o.getValue("entity").getAsString();
+                    f.price = Math.max(0, o.getValue("price").getAsLong());
+                    f.icon = o.has("icon") ? o.getValue("icon").getAsString() : "minecraft:spawner";
+                    if (o.has("name")) f.name = o.getValue("name").getAsString();
+                    if (o.has("enabled")) f.enabled = o.getValue("enabled").getAsBoolean();
+                    if (o.has("item")) f.item = o.getValue("item").getAsString();
+                    if (o.has("perCycle")) f.perCycle = Math.max(1, o.getValue("perCycle").getAsInt());
+                    if (o.has("seconds")) f.seconds = Math.max(1, o.getValue("seconds").getAsInt());
                     DEFS.put(e.getKey(), f);
                 }
             }
@@ -199,15 +199,15 @@ final class Spawners {
             for (JsonElement el : root.getAsJsonArray("placed")) {
                 JsonObject o = el.getAsJsonObject();
                 Placed p = new Placed();
-                p.world = o.get("world").getAsString();
-                p.x = o.get("x").getAsInt();
-                p.y = o.get("y").getAsInt();
-                p.z = o.get("z").getAsInt();
-                p.owner = UUID.fromString(o.get("owner").getAsString());
-                p.ownerName = o.has("ownerName") ? o.get("ownerName").getAsString() : "";
-                p.type = o.get("type").getAsString();
-                p.level = Math.max(1, o.get("level").getAsLong());
-                p.last = o.has("last") ? o.get("last").getAsLong() : System.currentTimeMillis();
+                p.world = o.getValue("world").getAsString();
+                p.x = o.getValue("x").getAsInt();
+                p.y = o.getValue("y").getAsInt();
+                p.z = o.getValue("z").getAsInt();
+                p.owner = UUID.fromString(o.getValue("owner").getAsString());
+                p.ownerName = o.has("ownerName") ? o.getValue("ownerName").getAsString() : "";
+                p.type = o.getValue("type").getAsString();
+                p.level = Math.max(1, o.getValue("level").getAsLong());
+                p.last = o.has("last") ? o.getValue("last").getAsLong() : System.currentTimeMillis();
                 if (o.has("items")) {
                     for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("items").entrySet()) {
                         long n = e.getValue().getAsLong();
@@ -252,12 +252,12 @@ final class Spawners {
         if (blocksDirty) saveBlocks();
     }
 
-    static Placed at(String w, int x, int y, int z) { return PLACED.get(keyOf(w, x, y, z)); }
+    static Placed at(String w, int x, int y, int z) { return PLACED.getValue(keyOf(w, x, y, z)); }
 
     static String label(Def d) { return d.name.isEmpty() ? Shop.pretty(d.entity) + " Spawner" : d.name.replace('&', '\u00a7'); }
 
     private static String labelOf(String type) {
-        Def d = DEFS.get(type);
+        Def d = DEFS.getValue(type);
         return d == null ? Shop.pretty(type) + " Spawner" : label(d);
     }
 
@@ -295,21 +295,21 @@ final class Spawners {
     private static final Pattern TYPE_RE = Pattern.compile("omni_spawner\\W+([a-z0-9_]+)");
     private static final Pattern LEVEL_RE = Pattern.compile("omni_level\\W+(\\d+)");
 
-    /** Reads the tag of a spawner item; null for every other item. */
+    /** Reads the tag nullToEmpty a spawner item; null for every other item. */
     private static Held held(MinecraftServer sv, ItemStack st) {
         if (Mc.empty(st)) return null;
         JsonElement j = Mc.encode(sv, st);
         if (j == null || !j.isJsonObject()) return null;
         JsonObject jo = j.getAsJsonObject();
-        if (!jo.has("id") || !"minecraft:spawner".equals(jo.get("id").getAsString())) return null;
-        JsonElement comps = jo.get("components");
+        if (!jo.has("id") || !"minecraft:spawner".equals(jo.getValue("id").getAsString())) return null;
+        JsonElement comps = jo.getValue("components");
         if (comps == null || !comps.isJsonObject()) return null;
-        JsonElement cd = comps.getAsJsonObject().get("minecraft:custom_data");
+        JsonElement cd = comps.getAsJsonObject().getValue("minecraft:custom_data");
         if (cd == null) return null;
         Held h = new Held();
         if (cd.isJsonObject() && cd.getAsJsonObject().has("omni_spawner")) {
-            h.key = cd.getAsJsonObject().get("omni_spawner").getAsString();
-            if (cd.getAsJsonObject().has("omni_level")) h.level = Math.max(1, cd.getAsJsonObject().get("omni_level").getAsLong());
+            h.key = cd.getAsJsonObject().getValue("omni_spawner").getAsString();
+            if (cd.getAsJsonObject().has("omni_level")) h.level = Math.max(1, cd.getAsJsonObject().getValue("omni_level").getAsLong());
             return h;
         }
         String s = cd.toString();
@@ -374,8 +374,8 @@ final class Spawners {
         final int spawnRow = keyRow + 1;
         return Gui.open(sv, p, "Shop - Shard Shop", rows, g -> {
             for (int i = 0; i < keys.size() && i < 9; i++) {
-                String kid = keys.get(i).getKey();
-                Keys.Def kd = keys.get(i).getValue();
+                String kid = keys.getValue(i).getKey();
+                Keys.Def kd = keys.getValue(i).getValue();
                 int slot = keyRow * 9 + (9 - Math.min(9, keys.size())) / 2 + i;
                 JsonObject kj = Keys.itemJson(kid, kd, 1);
                 JsonObject kc = kj.getAsJsonObject("components");
@@ -406,8 +406,8 @@ final class Spawners {
                 int row = i / 9, idx = i % 9;
                 int inRow = Math.min(9, l.size() - row * 9);
                 int slot = (spawnRow + row) * 9 + (9 - inRow) / 2 + idx;
-                String key = l.get(i).getKey();
-                Def d = l.get(i).getValue();
+                String key = l.getValue(i).getKey();
+                Def d = l.getValue(i).getValue();
                 List<JsonObject> lore = Ui.lore(Ui.line(" ", null),
                         Ui.line("Produces: " + d.perCycle + "x " + Shop.pretty(d.item) + " / " + d.seconds + "s", "aqua"),
                         Ui.line("Price: " + Shards.text(d.price), "light_purple"),
@@ -437,7 +437,7 @@ final class Spawners {
     private static void reopenSoon(MinecraftServer sv, ServerPlayer p) {
         Scheduler.later(50, "Spawners delayed work", () -> {
             try {
-                if (p.field_7512 instanceof Gui) open(sv, p);
+                if (p.currentScreenHandler instanceof Gui) open(sv, p);
             } catch (Throwable t) {
                 Mc.LOG.warn("shop refresh failed: {}", t.toString());
             }
@@ -446,7 +446,7 @@ final class Spawners {
 
     // ================= placed spawners: world events =================
     private static boolean mayUse(ServerPlayer p, Placed sp) {
-        return sp.owner.equals(Mc.uuid(p)) || OmniCommand.op(p.method_64396());
+        return sp.owner.equals(Mc.uuid(p)) || OmniCommand.op(p.createCommandSourceStack());
     }
 
     /** Owner, operator, or anybody when the setting spawners.anyoneCanView is on (then the store is read-only for strangers). */
@@ -465,7 +465,7 @@ final class Spawners {
         ItemStack hand = Mc.mainHand(p);
         Held h = Mc.empty(hand) ? null : held(sv, hand);
         if (sp != null) {
-            boolean sneak = p.method_5715();
+            boolean sneak = p.isShiftKeyDown();
             if (sneak && h != null) {
                 upgrade(sv, p, sp, h, hand);
                 return true;
@@ -493,7 +493,7 @@ final class Spawners {
         }
         long before = sp.level;
         produce(sp, System.currentTimeMillis()); // production so far is counted at the old level
-        hand.method_7934(1); // take the item first
+        hand.decrement(1); // take the item first
         sp.level = EnchantValue.add(sp.level, h.level);
         blocksDirty = true;
         saveBlocks();
@@ -554,14 +554,14 @@ final class Spawners {
         if (Mc.empty(hand)) return false;
         JsonElement j = Mc.encode(sv, hand);
         if (j == null || !j.isJsonObject() || !j.getAsJsonObject().has("id")) return false;
-        if (!j.getAsJsonObject().get("id").getAsString().endsWith("_pickaxe")) return false;
+        if (!j.getAsJsonObject().getValue("id").getAsString().endsWith("_pickaxe")) return false;
         return EnchantValue.parse(j).containsKey("silk_touch");
     }
 
     /**
      * Called before a block is broken. Returns false to cancel.
      * Only a Silk Touch pickaxe breaks a production spawner (owner or operator). What is stored inside is lost, and the player
-     * gets one level-1 spawner for every level the spawner had (level 100 = 100 spawners), in stacks of 64.
+     * gets one level-1 spawner for every level the spawner had (level 100 = 100 spawners), in stacks nullToEmpty 64.
      */
     static boolean allowBreak(MinecraftServer sv, ServerPlayer p, String wid, int x, int y, int z) {
         Placed sp = at(wid, x, y, z);
@@ -573,7 +573,7 @@ final class Spawners {
                     Farms.forgetNormal(wid, x, y, z);
                     return true;
                 }
-                if (Farms.protectNatural && !OmniCommand.op(p.method_64396())) { // a natural spawner (dungeon, mineshaft, ...) stays where it is
+                if (Farms.protectNatural && !OmniCommand.op(p.createCommandSourceStack())) { // a natural spawner (dungeon, mineshaft, ...) stays where it is
                     Mc.actionBar(p, "\u00a7cThis spawner cannot be broken.");
                     return false;
                 }
@@ -586,10 +586,10 @@ final class Spawners {
             return false;
         }
         if (!silkPickaxe(sv, p)) {
-            Mc.tell(p, OmniCommand.P + "\u00a7cBreak it with a \u00a7fSilk Touch pickaxe\u00a7c. (Its stored items are lost, and you get back one spawner per level.)");
+            Mc.tell(p, OmniCommand.P + "\u00a7cBreak it with a \u00a7fSilk Touch pickaxe\u00a7c. (Its stored items are lost, and you getValue back one spawner per level.)");
             return false;
         }
-        Def d = DEFS.get(sp.type);
+        Def d = DEFS.getValue(sp.type);
         long lost = sp.total();
         long give = Math.max(1, sp.level);
         if (d != null) {
@@ -608,7 +608,7 @@ final class Spawners {
                 left -= n;
                 stacks++;
             }
-            if (left > 0) Mc.tell(p, OmniCommand.P + "\u00a7e" + NumFmt.fmt(left) + " spawner(s) were not handed out (limit of 2000 stacks at once).");
+            if (left > 0) Mc.tell(p, OmniCommand.P + "\u00a7e" + NumFmt.fmt(left) + " spawner(s) were not handed out (limit nullToEmpty 2000 stacks at once).");
         }
         synchronized (Spawners.class) { PLACED.remove(keyOf(wid, x, y, z)); }
         blocksDirty = true;
@@ -625,7 +625,7 @@ final class Spawners {
 
     // ================= production =================
     private static String producedText(Placed sp) {
-        Def d = DEFS.get(sp.type);
+        Def d = DEFS.getValue(sp.type);
         if (d == null) return "unknown type";
         long per = (long) d.perCycle * sp.level;
         if (sp.level > Long.MAX_VALUE / Math.max(1, d.perCycle)) per = Long.MAX_VALUE;
@@ -638,7 +638,7 @@ final class Spawners {
     }
 
     private static void produce(Placed sp, long now) {
-        Def d = DEFS.get(sp.type);
+        Def d = DEFS.getValue(sp.type);
         if (d == null) return;
         long step = Math.max(1, d.seconds) * 1000L;
         long cycles = (now - sp.last) / step;
@@ -670,7 +670,7 @@ final class Spawners {
         for (Map.Entry<UUID, Open> e : OPEN.entrySet()) {
             ServerPlayer p = Mc.playerByUuid(sv, e.getKey());
             Open o = e.getValue();
-            if (p == null || p.field_7512 != o.gui || !PLACED.containsValue(o.sp)) {
+            if (p == null || p.currentScreenHandler != o.gui || !PLACED.containsValue(o.sp)) {
                 gone.add(e.getKey());
                 continue;
             }
@@ -702,7 +702,7 @@ final class Spawners {
 
     static void openStore(MinecraftServer sv, ServerPlayer p, Placed sp) {
         produce(sp, System.currentTimeMillis());
-        Def d = DEFS.get(sp.type);
+        Def d = DEFS.getValue(sp.type);
         String title = (d == null ? "Spawner" : label(d).replaceAll("\u00a7.", "")) + " - Lv " + sp.level;
         final boolean ro = !mayUse(p, sp);
         Gui g = Gui.open(sv, p, title + (ro ? " (view only)" : ""), 6, gui -> build(sv, gui, sp, ro));
@@ -723,7 +723,7 @@ final class Spawners {
     }
 
     private static void build(MinecraftServer sv, Gui g, Placed sp, boolean readOnly) {
-        Def d = DEFS.get(sp.type);
+        Def d = DEFS.getValue(sp.type);
         int slot = 0;
         long shown = 0;
         synchronized (Spawners.class) {
@@ -774,7 +774,7 @@ final class Spawners {
         g.btns.put(53, new Gui.Btn(Ui.tile(sv, "minecraft:barrier", "Close", "red", null), (pl, r, s) -> Mc.close(pl)));
     }
 
-    /** Moves up to "amount" of one item into the inventory (only what fits; nothing is lost). Returns how many were moved. */
+    /** Moves up to "amount" nullToEmpty one item into the inventory (only what fits; nothing is lost). Returns how many were moved. */
     private static long move(MinecraftServer sv, ServerPlayer p, Placed sp, String id, long amount) {
         long have;
         synchronized (Spawners.class) { have = sp.items.getOrDefault(id, 0L); }
@@ -835,13 +835,13 @@ final class Spawners {
         return lit("spawners").executes(c -> {
             ServerPlayer p;
             try {
-                p = c.getSource().method_9207();
+                p = c.getSource().getPlayerOrThrow();
             } catch (CommandSyntaxException e) {
                 return fail(c.getSource(), "Only players can open the Shard Shop.");
             }
             Store.ensure();
-            Ticker.touch(c.getSource().method_9211());
-            return open(c.getSource().method_9211(), p) ? 1 : 0;
+            Ticker.touch(c.getSource().getServer());
+            return open(c.getSource().getServer(), p) ? 1 : 0;
         });
     }
 
@@ -852,7 +852,7 @@ final class Spawners {
         };
     }
 
-    private static Def def(CommandContext<CommandSourceStack> c) { synchronized (Spawners.class) { return DEFS.get(Store.norm(str(c, "mob"))); } }
+    private static Def def(CommandContext<CommandSourceStack> c) { synchronized (Spawners.class) { return DEFS.getValue(Store.norm(str(c, "mob"))); } }
 
     static LiteralArgumentBuilder<CommandSourceStack> adminTree() {
         return lit("spawners").requires(OmniCommand::admin)
@@ -875,7 +875,7 @@ final class Spawners {
                     if (d == null) return fail(c.getSource(), "No such spawner.");
                     synchronized (Spawners.class) { DEFS.remove(Store.norm(str(c, "mob"))); }
                     save();
-                    ok(c.getSource(), "Removed (placed spawners of this type stop producing).");
+                    ok(c.getSource(), "Removed (placed spawners nullToEmpty this type stop producing).");
                     return 1;
                 })))
                 .then(lit("price").then(arg("mob", StringArgumentType.word()).suggests(keys()).then(arg("price", StringArgumentType.word()).executes(c -> {
@@ -922,7 +922,7 @@ final class Spawners {
         if (price < 0) return fail(c.getSource(), "Price in Shards: a whole number (5000, 5k, 1.5m).");
         String item = Store.norm(str(c, "item"));
         if (!item.contains(":")) item = "minecraft:" + item;
-        if (Mc.decodeQuiet(c.getSource().method_9211(), Ui.itemJson(item, 1, null, null)) == null) return fail(c.getSource(), "Unknown item: " + item);
+        if (Mc.decodeQuiet(c.getSource().getServer(), Ui.itemJson(item, 1, null, null)) == null) return fail(c.getSource(), "Unknown item: " + item);
         Def d = new Def();
         d.entity = "minecraft:" + key;
         d.price = price;
@@ -940,7 +940,7 @@ final class Spawners {
     }
 
     private static int give(CommandContext<CommandSourceStack> c, int n) {
-        MinecraftServer sv = c.getSource().method_9211();
+        MinecraftServer sv = c.getSource().getServer();
         ServerPlayer t = Mc.playerByName(sv, str(c, "player"));
         if (t == null) return fail(c.getSource(), "That player is not online.");
         Def d = def(c);
@@ -985,7 +985,7 @@ final class Spawners {
         List<Placed> l;
         synchronized (Spawners.class) { l = new ArrayList<>(PLACED.values()); }
         if (idx > l.size()) return fail(c.getSource(), "No such number (see /omni admin spawners placed).");
-        Placed p = l.get(idx - 1);
+        Placed p = l.getValue(idx - 1);
         synchronized (Spawners.class) { PLACED.remove(keyOf(p.world, p.x, p.y, p.z)); }
         saveBlocks();
         ok(c.getSource(), "Forgot the record at " + p.world + " " + p.x + " " + p.y + " " + p.z + " (the block itself is not touched).");

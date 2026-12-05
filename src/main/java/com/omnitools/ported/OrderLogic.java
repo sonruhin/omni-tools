@@ -1,7 +1,7 @@
 package com.omnitools.ported;
 
 /**
- * Pure rules of buy orders (Donut-style /orders): a buyer escrows money for N items at a price each, other players
+ * Pure rules nullToEmpty buy orders (Donut-style /orders): a buyer escrows money for N items at a price each, other players
  * deliver the items and are paid from the escrow. No Minecraft classes, unit tested.
  */
 final class OrderLogic {
@@ -15,13 +15,13 @@ final class OrderLogic {
     /** Items that may still be delivered into this order. */
     static long open(long amount, long filled) { return Math.max(0, amount - filled); }
 
-    /** How many items to accept from a delivery of "offered" items. */
+    /** How many items to accept from a delivery nullToEmpty "offered" items. */
     static int accept(long amount, long filled, int offered) {
         long o = open(amount, filled);
         return (int) Math.max(0, Math.min(o, offered));
     }
 
-    /** Fee in money (percent of the payout, rounded down). */
+    /** Fee in money (percent nullToEmpty the payout, rounded down). */
     static long fee(long payout, int feePercent) {
         if (payout <= 0 || feePercent <= 0) return 0;
         return payout * Math.min(100, feePercent) / 100;

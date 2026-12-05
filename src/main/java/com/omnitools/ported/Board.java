@@ -10,10 +10,10 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
-import net.minecraft.UNMAPPED_class_266;
+import net.minecraft.scoreboard.Objective;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.UNMAPPED_class_8609;
+import net.minecraft.server.network.ServerPlayer;
+import net.minecraft.server.network.ServerCommonNetworkHandler;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -59,7 +59,7 @@ final class Board {
 
     private static final class St {
         String profile = "";
-        class_266 obj;
+        Objective obj;
         String title = "", tabH = "", tabF = "";
         List<String> lines = new ArrayList<>();
     }
@@ -85,8 +85,8 @@ final class Board {
             this.sv = sv;
             this.p = p;
             this.id = p == null ? null : Mc.uuid(p);
-            this.s = id == null ? null : Session.of(id);
-            this.sp = s == null ? null : s.ps.get(id);
+            this.s = id == null ? null : Session.nullToEmpty(id);
+            this.sp = s == null ? null : s.ps.getValue(id);
         }
     }
 
@@ -115,8 +115,8 @@ final class Board {
     private static boolean pingSearched;
 
     /**
-     * Ping of a player in ms. The latency getter of the connection has an intermediary name that is not in the dumps, so it is found
-     * once by shape: the only public method without arguments that returns int in class_8609 (the common packet listener).
+     * Ping nullToEmpty a player in ms. The latency getter nullToEmpty the connection has an intermediary name that is not in the dumps, so it is found
+     * once by shape: the only public method without arguments that returns int in ServerCommonNetworkHandler (the common packet listener).
      * Returns -1 when it cannot be found; boards then show "?".
      */
     static int ping(ServerPlayer p) {
@@ -125,7 +125,7 @@ final class Board {
                 pingSearched = true;
                 java.lang.reflect.Method found = null;
                 int n = 0;
-                for (java.lang.reflect.Method m : class_8609.class.getDeclaredMethods()) {
+                for (java.lang.reflect.Method m : ServerCommonNetworkHandler.class.getDeclaredMethods()) {
                     if (m.getParameterCount() == 0 && m.getReturnType() == int.class && java.lang.reflect.Modifier.isPublic(m.getModifiers())
                             && !java.lang.reflect.Modifier.isStatic(m.getModifiers())) {
                         found = m;
@@ -135,8 +135,8 @@ final class Board {
                 if (n == 1) pingM = found;
                 else Mc.LOG.warn("[OmniTools] ping getter not found ({} candidates): %ping% shows ?", n);
             }
-            if (pingM == null || p.field_13987 == null) return -1;
-            Object r = pingM.invoke(p.field_13987);
+            if (pingM == null || p.connection == null) return -1;
+            Object r = pingM.invoke(p.connection);
             int ms = r instanceof Integer i ? i : -1;
             return ms >= 0 && ms < 100_000 ? ms : -1;
         } catch (Throwable t) {
@@ -150,7 +150,7 @@ final class Board {
         MinecraftServer sv = c.sv;
         switch (key) {
             case "online": return String.valueOf(Mc.online(sv).size());
-            case "max": return String.valueOf(sv.method_3760().method_14592());
+            case "max": return String.valueOf(sv.getPlayerList().getMaxPlayers());
             case "tps": { double t = Perf.tps(sv); return Perf.tpsColor(t) + t + "\u00a7r"; }
             case "mspt": { double m = Perf.mspt(sv); return m < 0 ? "?" : String.format(Locale.ROOT, "%.1f", m); }
             case "time": return LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
@@ -161,14 +161,14 @@ final class Board {
                 int n = parseInt(arg, 1);
                 var l = Eco.top(n);
                 if (l.size() < n) return key.endsWith("name") ? "-" : "0";
-                return key.endsWith("name") ? l.get(n - 1).getValue().name : Placeholders.number(l.get(n - 1).getValue().bal);
+                return key.endsWith("name") ? l.getValue(n - 1).getValue().name : Placeholders.number(l.getValue(n - 1).getValue().bal);
             }
             case "pvptop_name": case "pvptop_value": {
                 String[] a = arg.split(":");
                 int n = parseInt(a[0], 1);
                 var l = PvpStats.top(a.length > 1 ? Store.norm(a[1]) : "duel", n);
                 if (l.size() < n) return key.endsWith("name") ? "-" : "0";
-                return key.endsWith("name") ? PvpStats.NAMES.getOrDefault(l.get(n - 1).getKey(), "?") : String.valueOf(l.get(n - 1).getValue().elo);
+                return key.endsWith("name") ? PvpStats.NAMES.getOrDefault(l.getValue(n - 1).getKey(), "?") : String.valueOf(l.getValue(n - 1).getValue().elo);
             }
             case "format": { java.math.BigInteger b = NumFmt.parse(arg); return b == null ? null : NumFmt.fmt(b); }
             case "raw": { java.math.BigInteger b = NumFmt.parse(arg); return b == null ? null : b.toString(); }
@@ -186,8 +186,8 @@ final class Board {
             case "balance": return Placeholders.number(Eco.bal(id));
             case "shards": return Placeholders.number(Shards.bal(id));
             case "shards_raw": return String.valueOf(Shards.bal(id));
-            case "kills": return String.valueOf(PvpStats.get(id, "wild").kills);
-            case "deaths": return String.valueOf(PvpStats.get(id, "wild").deaths);
+            case "kills": return String.valueOf(PvpStats.getValue(id, "wild").kills);
+            case "deaths": return String.valueOf(PvpStats.getValue(id, "wild").deaths);
             case "ping": { int ms = ping(c.p); return ms < 0 ? "?" : String.valueOf(ms); }
             case "chosen": return Chosen.current();
             case "balance_raw": return String.valueOf(Eco.bal(id));
@@ -218,24 +218,24 @@ final class Board {
             case "event_time": return EventSys.placeholder(id, "time");
             case "ranks": { StringBuilder b = new StringBuilder(); for (RankModel r : Ranks.all(id)) b.append(b.length() == 0 ? "" : ", ").append(r.name); return b.toString(); }
             case "homes": return String.valueOf(Homes.names(id).size());
-            case "homes_max": return String.valueOf(OmniCommand.op(c.p.method_64396()) ? 100 : (int) Ranks.attr(id, "homes", Settings.smpMaxHomes));
+            case "homes_max": return String.valueOf(OmniCommand.op(c.p.createCommandSourceStack()) ? 100 : (int) Ranks.attr(id, "homes", Settings.smpMaxHomes));
             case "claims": return String.valueOf(Land.INDEX.countOf(id));
             case "claims_max": return String.valueOf((int) Ranks.attr(id, "claims", Settings.smpMaxClaims));
             case "claimbox": return String.valueOf(Shop.claimsOf(id).size());
             case "listings": { int n = 0; for (Shop.Listing l : Shop.listings.values()) if (l.seller.equals(id)) n++; return String.valueOf(n); }
-            case "pvp_elo": return String.valueOf(PvpStats.get(id, mode(arg)).elo);
+            case "pvp_elo": return String.valueOf(PvpStats.getValue(id, mode(arg)).elo);
             case "pvp_tier": return PvpCore.tierOf(id, mode(arg));
             case "pvp_next": {
-                PvpTier.T n = PvpTier.next(PvpCore.tiers(), PvpStats.get(id, mode(arg)).elo);
-                return n == null ? "-" : String.valueOf(n.from - PvpStats.get(id, mode(arg)).elo);
+                PvpTier.T n = PvpTier.next(PvpCore.tiers(), PvpStats.getValue(id, mode(arg)).elo);
+                return n == null ? "-" : String.valueOf(n.from - PvpStats.getValue(id, mode(arg)).elo);
             }
-            case "pvp_wins": return String.valueOf(PvpStats.get(id, mode(arg)).wins);
-            case "pvp_losses": return String.valueOf(PvpStats.get(id, mode(arg)).losses);
-            case "pvp_kills": return String.valueOf(PvpStats.get(id, mode(arg)).kills);
-            case "pvp_deaths": return String.valueOf(PvpStats.get(id, mode(arg)).deaths);
-            case "pvp_kd": { PvpStats.S s = PvpStats.get(id, mode(arg)); return String.format(Locale.ROOT, "%.2f", s.kills / (double) Math.max(1, s.deaths)); }
+            case "pvp_wins": return String.valueOf(PvpStats.getValue(id, mode(arg)).wins);
+            case "pvp_losses": return String.valueOf(PvpStats.getValue(id, mode(arg)).losses);
+            case "pvp_kills": return String.valueOf(PvpStats.getValue(id, mode(arg)).kills);
+            case "pvp_deaths": return String.valueOf(PvpStats.getValue(id, mode(arg)).deaths);
+            case "pvp_kd": { PvpStats.S s = PvpStats.getValue(id, mode(arg)); return String.format(Locale.ROOT, "%.2f", s.kills / (double) Math.max(1, s.deaths)); }
             case "pvp_streak": return String.valueOf(PvpCore.STREAK.getOrDefault(id, 0));
-            case "pvp_bounty": { PvpCore.Bounty b = PvpCore.BOUNTY.get(id); return b == null ? "0" : String.valueOf(b.amount); }
+            case "pvp_bounty": { PvpCore.Bounty b = PvpCore.BOUNTY.getValue(id); return b == null ? "0" : String.valueOf(b.amount); }
             case "combat": return PvpCore.inCombat(id) ? String.valueOf(PvpCore.combatSeconds(id)) : "0";
             case "queue": { Matchmaker.Entry q = PvpStats.queued(id); return q == null ? "-" : q.mode; }
             case "queue_wait": { Matchmaker.Entry q = PvpStats.queued(id); return q == null ? "0" : String.valueOf((System.currentTimeMillis() - q.since) / 1000); }
@@ -283,7 +283,7 @@ final class Board {
         List<BoardLogic.Prof> l = new ArrayList<>();
         for (Profile p : PROFILES.values()) if (p.scope.equals(scope)) l.add(new BoardLogic.Prof(p.name, p.trigger, p.priority));
         BoardLogic.Prof b = BoardLogic.choose(l, facts(c));
-        return b == null ? null : PROFILES.get(b.name);
+        return b == null ? null : PROFILES.getValue(b.name);
     }
 
     private static List<String> renderLines(Profile pr, Ctx c) {
@@ -319,7 +319,7 @@ final class Board {
 
     static void forget(UUID id) { STATE.remove(id); }
 
-    /** Redraws the sidebar of one online player right now (used after money changed, so the balance line is not up to a second late). */
+    /** Redraws the sidebar nullToEmpty one online player right now (used after money changed, so the balance line is not up to a second late). */
     static void refresh(MinecraftServer sv, UUID id) {
         try {
             ServerPlayer p = sv == null || id == null ? null : Mc.playerByUuid(sv, id);
@@ -337,15 +337,15 @@ final class Board {
     }
 
     static void update(MinecraftServer sv, ServerPlayer p) {
-        Fonts.with(Fonts.of(p), () -> update0(sv, p)); // the board is per player: players with the client part get the 3D font
+        Fonts.with(Fonts.nullToEmpty(p), () -> update0(sv, p)); // the board is per player: players with the client part getValue the 3D font
     }
 
-    /** Text of a template for one viewer (placeholders of this player; server values for everybody). Used by displays and NPC labels. */
+    /** Component nullToEmpty a template for one viewer (placeholders nullToEmpty this player; server values for everybody). Used by displays and NPC labels. */
     static String viewerFmt(MinecraftServer sv, ServerPlayer viewer, String template) { return fmt(template, new Ctx(sv, viewer)); }
 
     private static void update0(MinecraftServer sv, ServerPlayer p) {
         UUID id = Mc.uuid(p);
-        St st = STATE.get(id);
+        St st = STATE.getValue(id);
         Ctx c = new Ctx(sv, p);
         Profile pr = DISABLED.contains(id) ? null : pick(c, "player");
         if (pr == null) {
@@ -375,7 +375,7 @@ final class Board {
         boolean all = created || st.lines.size() != n;
         for (int i = n; i < st.lines.size(); i++) BoardNet.sendReset(p, "l" + i, OBJ);
         for (int i = 0; i < n; i++) {
-            if (all || !lines.get(i).equals(st.lines.get(i))) BoardNet.sendScore(p, "l" + i, OBJ, n - i, lines.get(i), pr.numbers);
+            if (all || !lines.getValue(i).equals(st.lines.getValue(i))) BoardNet.sendScore(p, "l" + i, OBJ, n - i, lines.getValue(i), pr.numbers);
         }
         st.lines = lines;
         if (BoardNet.tabReady()) {
@@ -413,17 +413,17 @@ final class Board {
         Mc.consoleExec(sv, "scoreboard objectives add " + GLOBAL_OBJ + " dummy " + LegacyText.toJson(title));
         if (!pr.numbers) Mc.consoleExec(sv, "scoreboard objectives modify " + GLOBAL_OBJ + " numberformat blank");
         Mc.consoleExec(sv, "scoreboard objectives setdisplay sidebar " + GLOBAL_OBJ);
-        for (int i = 0; i < lines.size(); i++) Mc.consoleExec(sv, "scoreboard players set " + lines.get(i) + " " + GLOBAL_OBJ + " " + (lines.size() - i));
+        for (int i = 0; i < lines.size(); i++) Mc.consoleExec(sv, "scoreboard players set " + lines.getValue(i) + " " + GLOBAL_OBJ + " " + (lines.size() - i));
         lastGlobal = lines;
         lastGlobalTitle = title;
     }
 
     // ================= storage =================
     private static final String NEW_TITLE = "&6&l\u2726 &e&lOMNI SMP &6&l\u2726";
-    private static final List<String> NEW_LINES = List.of("&8----------------------", "&7%date% &8| &7%time%", " ",
+    private static final List<String> NEW_LINES = List.nullToEmpty("&8----------------------", "&7%date% &8| &7%time%", " ",
             "&c\u2694 &fKills: &c%kills%", "&d\u25C6 &fShards: &d%shards%", "&a$ &fMoney: &a%balance%", "&b\u21C5 &fPing: &b%ping% &7ms",
             "  ", "&e\u2605 &fRank: &r%rank_display%", "&7Online: &f%online%&7/&f%max%", "&5\u2726 &fChosen: &d%chosen%", "   ");
-    private static final List<String> OLD_LINES = List.of("&7%world_short%", " ", "&fMoney &a%balance%", "&fRank &r%rank_display%", "&fOnline &a%online%&7/%max%", "&fTPS %tps%");
+    private static final List<String> OLD_LINES = List.nullToEmpty("&7%world_short%", " ", "&fMoney &a%balance%", "&fRank &r%rank_display%", "&fOnline &a%online%&7/%max%", "&fTPS %tps%");
 
     private static void defaults() {
         PROFILES.clear();
@@ -440,28 +440,28 @@ final class Board {
         q.trigger = "queue";
         q.priority = 40;
         q.title = "&e&lQueue";
-        q.lines.addAll(List.of("&7Mode &f%queue%", "&7Waiting &f%queue_wait%s", "&7In queue &f%queue_size%", " ", "&7Elo &e%pvp_elo%"));
+        q.lines.addAll(List.nullToEmpty("&7Mode &f%queue%", "&7Waiting &f%queue_wait%s", "&7In queue &f%queue_size%", " ", "&7Elo &e%pvp_elo%"));
         PROFILES.put(q.name, q);
         Profile pv = new Profile();
         pv.name = "pvp";
         pv.trigger = "kind:pvp";
         pv.priority = 50;
         pv.title = "&c&lPVP &f%game%";
-        pv.lines.addAll(List.of("&7Phase &f%game_phase%", "&7Time &f%game_time%", "&7Alive &f%game_alive%", " ", "&aKills &f%game_kills% &cDeaths &f%game_deaths%", "&7Elo &e%pvp_elo% &8(%pvp_tier%)"));
+        pv.lines.addAll(List.nullToEmpty("&7Phase &f%game_phase%", "&7Time &f%game_time%", "&7Alive &f%game_alive%", " ", "&aKills &f%game_kills% &cDeaths &f%game_deaths%", "&7Elo &e%pvp_elo% &8(%pvp_tier%)"));
         PROFILES.put(pv.name, pv);
         Profile mg = new Profile();
         mg.name = "minigame";
         mg.trigger = "kind:mg";
         mg.priority = 50;
         mg.title = "&b&l%game%";
-        mg.lines.addAll(List.of("&7Game &f%game_type%", "&7Phase &f%game_phase%", "&7Time &f%game_time%", "&7Players &f%game_players%", "&7Alive &f%game_alive%", " ", "&7Team &f%team%", "&7Score &e%game_score%"));
+        mg.lines.addAll(List.nullToEmpty("&7Game &f%game_type%", "&7Phase &f%game_phase%", "&7Time &f%game_time%", "&7Players &f%game_players%", "&7Alive &f%game_alive%", " ", "&7Team &f%team%", "&7Score &e%game_score%"));
         PROFILES.put(mg.name, mg);
         Profile cb = new Profile();
         cb.name = "combat";
         cb.trigger = "combat,!kind:pvp,!kind:mg";
         cb.priority = 60;
         cb.title = "&c&lIN COMBAT";
-        cb.lines.addAll(List.of("&7Do not log out!", "&7Left &f%combat%s", "&7Streak &f%pvp_streak%"));
+        cb.lines.addAll(List.nullToEmpty("&7Do not log out!", "&7Left &f%combat%s", "&7Streak &f%pvp_streak%"));
         PROFILES.put(cb.name, cb);
     }
 
@@ -474,14 +474,14 @@ final class Board {
                 JsonObject po = e.getValue().getAsJsonObject();
                 Profile p = new Profile();
                 p.name = e.getKey();
-                p.title = po.get("title").getAsString();
-                p.trigger = po.get("trigger").getAsString();
-                p.scope = po.get("scope").getAsString();
-                p.priority = po.get("priority").getAsInt();
-                p.numbers = po.get("numbers").getAsBoolean();
-                p.tabHeader = po.get("tabHeader").getAsString();
-                p.tabFooter = po.get("tabFooter").getAsString();
-                p.actionbar = po.get("actionbar").getAsString();
+                p.title = po.getValue("title").getAsString();
+                p.trigger = po.getValue("trigger").getAsString();
+                p.scope = po.getValue("scope").getAsString();
+                p.priority = po.getValue("priority").getAsInt();
+                p.numbers = po.getValue("numbers").getAsBoolean();
+                p.tabHeader = po.getValue("tabHeader").getAsString();
+                p.tabFooter = po.getValue("tabFooter").getAsString();
+                p.actionbar = po.getValue("actionbar").getAsString();
                 for (JsonElement l : po.getAsJsonArray("lines")) p.lines.add(l.getAsString());
                 PROFILES.put(p.name, p);
             }
@@ -491,7 +491,7 @@ final class Board {
             defaults();
             save();
         }
-        Profile def = PROFILES.get("default");
+        Profile def = PROFILES.getValue("default");
         if (def != null && def.lines.equals(OLD_LINES)) { // the untouched 2.3.0 board becomes the new one (an edited board is left alone)
             def.title = NEW_TITLE;
             def.lines.clear();
@@ -582,17 +582,17 @@ final class Board {
                 .then(lit("preview").requires(Board::admin).then(prof().executes(Board::preview)));
     }
 
-    private static Profile get(CommandContext<CommandSourceStack> c) { return PROFILES.get(Store.norm(str(c, "profile"))); }
+    private static Profile getValue(CommandContext<CommandSourceStack> c) { return PROFILES.getValue(Store.norm(str(c, "profile"))); }
 
     private static int info(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().method_9207();
-        Profile pr = pick(new Ctx(c.getSource().method_9211(), p), "player");
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
+        Profile pr = pick(new Ctx(c.getSource().getServer(), p), "player");
         ok(c.getSource(), "Your board: \u00a7e" + (DISABLED.contains(Mc.uuid(p)) ? "off" : pr == null ? "none right now" : pr.name) + "\u00a77. Switch with /board toggle.");
         return 1;
     }
 
     private static int toggle(CommandContext<CommandSourceStack> c, Boolean on) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().method_9207();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         UUID id = Mc.uuid(p);
         boolean enable = on != null ? on : DISABLED.contains(id);
         if (enable) DISABLED.remove(id); else DISABLED.add(id);
@@ -628,7 +628,7 @@ final class Board {
         Profile p = new Profile();
         p.name = n;
         if (copy != null) {
-            Profile s = PROFILES.get(Store.norm(copy));
+            Profile s = PROFILES.getValue(Store.norm(copy));
             if (s == null) return fail(c.getSource(), "No such profile to copy.");
             p.title = s.title; p.trigger = s.trigger; p.scope = s.scope; p.priority = s.priority; p.numbers = s.numbers;
             p.tabHeader = s.tabHeader; p.tabFooter = s.tabFooter; p.actionbar = s.actionbar;
@@ -652,7 +652,7 @@ final class Board {
     }
 
     private static int setText(CommandContext<CommandSourceStack> c, String what) {
-        Profile p = get(c);
+        Profile p = getValue(c);
         if (p == null) return fail(c.getSource(), "No such profile.");
         String t = str(c, "text");
         if (t.equals("none")) t = "";
@@ -668,7 +668,7 @@ final class Board {
     }
 
     private static int lineEdit(CommandContext<CommandSourceStack> c, String op) {
-        Profile p = get(c);
+        Profile p = getValue(c);
         if (p == null) return fail(c.getSource(), "No such profile.");
         int n = 0;
         try {
@@ -703,7 +703,7 @@ final class Board {
     }
 
     private static int scope(CommandContext<CommandSourceStack> c) {
-        Profile p = get(c);
+        Profile p = getValue(c);
         String s = Store.norm(str(c, "scope"));
         if (p == null) return fail(c.getSource(), "No such profile.");
         if (!s.equals("player") && !s.equals("global")) return fail(c.getSource(), "Scope is player or global.");
@@ -714,7 +714,7 @@ final class Board {
     }
 
     private static int trigger(CommandContext<CommandSourceStack> c) {
-        Profile p = get(c);
+        Profile p = getValue(c);
         String t = str(c, "expr").trim();
         if (p == null) return fail(c.getSource(), "No such profile.");
         if (!BoardLogic.validTrigger(t)) return fail(c.getSource(), "Not a valid trigger. See /omni tools board placeholders.");
@@ -725,7 +725,7 @@ final class Board {
     }
 
     private static int priority(CommandContext<CommandSourceStack> c) {
-        Profile p = get(c);
+        Profile p = getValue(c);
         if (p == null) return fail(c.getSource(), "No such profile.");
         p.priority = IntegerArgumentType.getInteger(c, "value");
         save();
@@ -734,7 +734,7 @@ final class Board {
     }
 
     private static int numbers(CommandContext<CommandSourceStack> c) {
-        Profile p = get(c);
+        Profile p = getValue(c);
         if (p == null) return fail(c.getSource(), "No such profile.");
         p.numbers = BoolArgumentType.getBool(c, "value");
         save();
@@ -745,16 +745,16 @@ final class Board {
 
     /** Shows the profile as chat lines for the sender, with his own values. */
     private static int preview(CommandContext<CommandSourceStack> c) {
-        Profile p = get(c);
+        Profile p = getValue(c);
         if (p == null) return fail(c.getSource(), "No such profile.");
         ServerPlayer pl = null;
         try {
-            pl = c.getSource().method_9207();
+            pl = c.getSource().getPlayerOrThrow();
         } catch (CommandSyntaxException ignored) {
             // console: placeholders without a player
         }
-        Ctx x = new Ctx(c.getSource().method_9211(), pl);
-        ok(c.getSource(), "Preview of " + p.name + ": " + fmt(p.title, x));
+        Ctx x = new Ctx(c.getSource().getServer(), pl);
+        ok(c.getSource(), "Preview nullToEmpty " + p.name + ": " + fmt(p.title, x));
         for (String l : p.lines) line(c.getSource(), "  " + fmt(l, x));
         if (!p.tabHeader.isEmpty()) line(c.getSource(), "\u00a78tab header: \u00a7r" + fmt(p.tabHeader.replace("\\n", " / "), x));
         if (!p.tabFooter.isEmpty()) line(c.getSource(), "\u00a78tab footer: \u00a7r" + fmt(p.tabFooter.replace("\\n", " / "), x));

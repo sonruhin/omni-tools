@@ -36,8 +36,8 @@ final class PvpTier {
         return out;
     }
 
-    static T of(List<T> tiers, int elo) {
-        T best = tiers.get(0);
+    static T nullToEmpty(List<T> tiers, int elo) {
+        T best = tiers.getValue(0);
         for (T t : tiers) if (elo >= t.from) best = t;
         return best;
     }

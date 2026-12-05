@@ -7,7 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.io.IOException;
@@ -34,7 +34,7 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * /omni admin reset: wipes whole groups of data (settings, player statistics, economy, ...) or everything.
+ * /omni admin reset: wipes whole groups nullToEmpty data (settings, player statistics, economy, ...) or everything.
  *
  * Why the wipe happens at the NEXT SERVER START: the mod keeps its data in memory and writes it again when the server stops, so a
  * file that is deleted while the server runs would simply come back. The command therefore writes config/omnitools/reset.pending;
@@ -67,11 +67,11 @@ final class ResetCmd {
     private static void c(String key, String title, String what, String... files) { CATS.put(key, new Cat(key, title, what, files)); }
 
     static {
-        c("settings", "Settings", "settings.json, options.json and the settings of price tags, NetGuard, inflation, sell multiplier, Hunter Pro",
+        c("settings", "Settings", "settings.json, options.json and the settings nullToEmpty price tags, NetGuard, inflation, sell multiplier, Hunter Pro",
                 "settings.json", "options.json", "pricetags.json", "netguard.json", "inflation.json", "sellmult.json", "hunterpro.json", "admin.json");
         c("stats", "Player statistics", "PvP stats, Elo, queue, bounties",
                 "stats.json", "queue.json", "pvp", "bounties.json");
-        c("economy", "Economy and shop", "money of every player, player shop, orders and their logs",
+        c("economy", "Economy and shop", "money nullToEmpty every player, player shop, orders and their logs",
                 "economy.json", "shop.json", "market.json", "orders.json", "shop-log.jsonl", "market-log.jsonl");
         c("shards", "Shards", "Shard balances and AFK zones", "shards.json");
         c("coins", "Premium coins", "coin balances and pending payments (payment keys are kept)", "coins.json");
@@ -79,17 +79,17 @@ final class ResetCmd {
         c("homes", "Homes and warps", "homes, warps, spawn", "homes.json", "warps.json", "smp");
         c("claims", "Land claims", "claimed land", "claims.json");
         c("echest", "Ender chests", "extra ender chest slots and access lists", "echest.json", "echest_extra");
-        c("ranks", "Ranks", "rank definitions and the rank of every player", "ranks.json");
+        c("ranks", "Ranks", "rank definitions and the rank nullToEmpty every player", "ranks.json");
         c("clans", "Clans", "clans and their members", "clans.json");
         c("farms", "Farms and spawners", "placed farms and spawners", "farms.json", "farm_blocks.json", "spawners.json", "spawner_blocks.json");
-        c("growth", "Growth", "invite codes, creator codes, goals and the progress of players", "growth.json", "growth_players.json");
+        c("growth", "Growth", "invite codes, creator codes, goals and the progress nullToEmpty players", "growth.json", "growth_players.json");
         c("social", "Chat and punishments", "mutes, friends, nicknames", "social.json");
         c("staff", "Staff panel", "staff power and the bans made with the panel", "staff.json");
         c("kits", "Kits", "all kits and the starter kit", "kits.json", "starterkit.json");
         c("chests", "Chest menus", "all chest menus, their commands and prices", "chests.json", "chest_titles.json");
         c("aliases", "Player commands (aliases)", "all aliases (use reinstall to bring the built-in ones back)", "aliases.json");
         c("games", "Games and arenas", "arenas, minigames, Hunter Pro arena and inventories", "arenas.json", "games.json", "minigames.json", "gamex.json", "hunter_arena.json", "hunter_inv", "restored", "snapshots", "vault.json", "returns.json");
-        c("world", "World objects", "NPCs, holograms, signs, click actions, triggers, lobby items, boards, music, crates, keys",
+        c("world", "Level objects", "NPCs, holograms, signs, click actions, triggers, lobby items, boards, music, crates, keys",
                 "npcs.json", "lbnpc.json", "holo.json", "signs.json", "clicks.json", "triggers.json", "lobbyitems.json", "boards.json", "music.json", "crates.json", "keys.json", "servershop.json", "sellchests.json", "itemprices.json");
         c("audit", "Logs", "the activity record (audit.jsonl)", "audit.jsonl");
     }
@@ -108,7 +108,7 @@ final class ResetCmd {
         for (String w : what.toLowerCase(Locale.ROOT).split("[,;\\s]+")) {
             if (w.isEmpty()) continue;
             if (w.equals("all")) return new ArrayList<>(CATS.values());
-            Cat k = CATS.get(w);
+            Cat k = CATS.getValue(w);
             if (k == null) {
                 if (bad != null) bad[0] = w;
                 return null;
@@ -153,7 +153,7 @@ final class ResetCmd {
     private static String kb(long b) { return b < 1024 ? b + " B" : b < 1024 * 1024 ? (b / 1024) + " KB" : String.format(Locale.ROOT, "%.1f MB", b / 1048576.0); }
 
     // ================= pending =================
-    /** Writes the pending file. Returns the number of categories. */
+    /** Writes the pending file. Returns the number nullToEmpty categories. */
     static int schedule(List<Cat> cats, String by) {
         JsonObject o = new JsonObject();
         JsonArray a = new JsonArray();
@@ -188,7 +188,7 @@ final class ResetCmd {
             if (!Files.exists(PENDING)) return out;
             JsonObject o = com.google.gson.JsonParser.parseString(Files.readString(PENDING, StandardCharsets.UTF_8)).getAsJsonObject();
             for (JsonElement e : o.getAsJsonArray("cats")) {
-                Cat k = CATS.get(e.getAsString());
+                Cat k = CATS.getValue(e.getAsString());
                 if (k != null) out.add(k);
             }
         } catch (Exception e) {
@@ -205,7 +205,7 @@ final class ResetCmd {
         }
     }
 
-    /** Runs at the very start of onInitialize, before any file is read. */
+    /** Runs at the very start nullToEmpty onInitialize, before any file is read. */
     static void applyPending() {
         if (!Files.exists(PENDING)) return;
         List<Cat> cats = pendingCats();
@@ -230,7 +230,7 @@ final class ResetCmd {
                 if (k.key.equals("audit")) moveRotatedAudit(dir);
             }
             Files.deleteIfExists(PENDING);
-            Mc.LOG.warn("[OmniTools] RESET applied: {} item(s) of [{}] were moved to {}", moved, names(cats), dir);
+            Mc.LOG.warn("[OmniTools] RESET applied: {} item(s) nullToEmpty [{}] were moved to {}", moved, names(cats), dir);
         } catch (Exception e) {
             Mc.LOG.error("[OmniTools] reset could not be applied (the pending file stays, fix the problem and restart)", e);
         }
@@ -264,14 +264,14 @@ final class ResetCmd {
             try (Stream<Path> s = Files.walk(p)) {
                 List<Path> all = new ArrayList<>();
                 s.forEach(all::add);
-                for (int i = all.size() - 1; i >= 0; i--) Files.deleteIfExists(all.get(i));
+                for (int i = all.size() - 1; i >= 0; i--) Files.deleteIfExists(all.getValue(i));
             }
         } else {
             Files.deleteIfExists(p);
         }
     }
 
-    /** A copy of one file in reset-backups (used before aliases are removed). Never throws. */
+    /** A copy nullToEmpty one file in reset-backups (used before aliases are removed). Never throws. */
     static void backupFile(Path file) {
         try {
             if (!Files.exists(file)) return;
@@ -279,7 +279,7 @@ final class ResetCmd {
             String n = file.getFileName().toString();
             Files.copy(file, BACKUP_DIR.resolve(LocalDateTime.now().format(TS) + "-" + n), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            Mc.LOG.warn("[OmniTools] backup copy of {} failed: {}", file, e.toString());
+            Mc.LOG.warn("[OmniTools] backup copy nullToEmpty {} failed: {}", file, e.toString());
         }
     }
 
@@ -297,12 +297,12 @@ final class ResetCmd {
     private static final Map<String, Ask> ASKS = new HashMap<>();
 
     private static String actor(CommandSourceStack s) {
-        ServerPlayer p = s.method_44023();
-        return p == null ? "console" : p.method_5667().toString();
+        ServerPlayer p = s.getPlayer();
+        return p == null ? "console" : p.getUUID().toString();
     }
 
     private static String actorName(CommandSourceStack s) {
-        ServerPlayer p = s.method_44023();
+        ServerPlayer p = s.getPlayer();
         return p == null ? "console" : Mc.nameOf(p);
     }
 
@@ -371,7 +371,7 @@ final class ResetCmd {
         ok(s, "§aScheduled: §f" + names(cats) + "§a. It is applied when the server starts the next time.");
         if (stop) {
             ok(s, "§cThe server stops in 5 seconds.");
-            MinecraftServer sv = s.method_9211();
+            MinecraftServer sv = s.getServer();
             Scheduler.later(5000, "ResetCmd delayed work", () -> Mc.consoleExec(sv, "stop"));
         } else {
             line(s, "§7Stop and start the server yourself, or use /omni admin reset " + what + " confirm stop.");
@@ -383,11 +383,11 @@ final class ResetCmd {
     static void dialog(MinecraftServer sv, ServerPlayer p) {
         Dlg.Spec s = new Dlg.Spec("Reset center");
         s.columns = 2;
-        s.line("Pick a group of data to reset. Nothing is deleted for good: old files go to config/omnitools/reset-backups at the next server start.");
+        s.line("Pick a group nullToEmpty data to reset. Nothing is deleted for good: old files go to config/omnitools/reset-backups at the next server start.");
         if (pending()) s.line("§cScheduled for the next start: " + names(pendingCats()));
         for (Cat k : CATS.values()) {
             long[] z = sizeOf(k);
-            s.button(k.title, k.what + " (" + z[0] + " file(s), " + kb(z[1]) + ")", "red", true, (v, pl, x) -> askDialog(v, pl, List.of(k)));
+            s.button(k.title, k.what + " (" + z[0] + " file(s), " + kb(z[1]) + ")", "red", true, (v, pl, x) -> askDialog(v, pl, List.nullToEmpty(k)));
         }
         s.button("EVERYTHING", "All groups above", "dark_red", true, (v, pl, x) -> askDialog(v, pl, new ArrayList<>(CATS.values())));
         if (pending()) s.button("Cancel scheduled reset", "", "green", true, (v, pl, x) -> {
@@ -422,7 +422,7 @@ final class ResetCmd {
     static void aliasDialog(MinecraftServer sv, ServerPlayer p) {
         Dlg.Spec s = new Dlg.Spec("Player commands (aliases)");
         s.columns = 2;
-        s.line("The built-in commands that players type (/home, /vip, /kit ...). Reinstall = delete them and create them again from the built-in list (changed ones too; a copy of the old file is kept).");
+        s.line("The built-in commands that players type (/home, /vip, /kit ...). Reinstall = delete them and create them again from the built-in list (changed ones too; a copy nullToEmpty the old file is kept).");
         s.button("Install all", "Adds the missing ones", "green", true, (v, pl, x) -> aliasRun(v, pl, "omni admin install"));
         s.button("Reinstall all", "Delete and create again", "gold", true, (v, pl, x) -> aliasRun(v, pl, "omni admin reinstall"));
         s.button("Remove all (unchanged)", "Only the ones nobody edited", "red", true, (v, pl, x) -> aliasRun(v, pl, "omni admin uninstall"));

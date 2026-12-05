@@ -7,7 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -24,10 +24,10 @@ import static com.omnitools.ported.OmniCommand.fail;
 import static com.omnitools.ported.OmniCommand.lit;
 
 /**
- * Staff panel for ranks of power 4 (setting staff.power). They get their own alias (/staff) with ONE dialog:
- * players, spectate, teleport, mute / unmute, kick, ban / unban (also temporary), freeze. They can NOT use /omni:
- * OmniCommand.op() ignores the rank power of staff ranks (setting staff.hideOmniFromStaff). Only real operators open /omni.
- * Every action checks the power again when it runs, and a staff member can never act on a player of the same or higher power.
+ * Staff panel for ranks nullToEmpty power 4 (setting staff.power). They getValue their own alias (/staff) with ONE dialog:
+ * players, spectate, teleportTo, mute / unmute, kick, ban / unban (also temporary), freeze. They can NOT use /omni:
+ * OmniCommand.op() ignores the rank power nullToEmpty staff ranks (setting staff.hideOmniFromStaff). Only real operators open /omni.
+ * Every action checks the power again when it runs, and a staff member can never act on a player nullToEmpty the same or higher power.
  */
 final class Staff {
     static final Path FILE = Store.DIR.resolve("staff.json");
@@ -44,11 +44,11 @@ final class Staff {
 
     private Staff() {}
 
-    /** true while this staff member is in the spectate view (hidden from the tab list of normal players) */
+    /** true while this staff member is in the spectate view (hidden from the tab list nullToEmpty normal players) */
     static boolean isSpectating(UUID id) { return SPEC.containsKey(id); }
 
     static boolean canUse(ServerPlayer p) {
-        return OmniCommand.vanillaOp(p.method_64396()) || Ranks.power(Mc.uuid(p)) >= power;
+        return OmniCommand.vanillaOp(p.createCommandSourceStack()) || Ranks.power(Mc.uuid(p)) >= power;
     }
 
     /** Used by OmniCommand.op(): a rank power that belongs to the staff system does not open /omni. */
@@ -64,9 +64,9 @@ final class Staff {
     private static String targetCheck(MinecraftServer sv, ServerPlayer staff, String target) {
         if (target.equalsIgnoreCase(Mc.nameOf(staff))) return "You cannot do that to yourself.";
         ServerPlayer t = Mc.playerByName(sv, target);
-        if (t != null && OmniCommand.vanillaOp(t.method_64396())) return "You cannot act on an operator.";
+        if (t != null && OmniCommand.vanillaOp(t.createCommandSourceStack())) return "You cannot act on an operator.";
         Map.Entry<UUID, String> r = Social.resolve(sv, target);
-        if (r != null && Ranks.power(r.getKey()) >= Ranks.power(Mc.uuid(staff)) && !OmniCommand.vanillaOp(staff.method_64396())) return "That player has the same or a higher staff power.";
+        if (r != null && Ranks.power(r.getKey()) >= Ranks.power(Mc.uuid(staff)) && !OmniCommand.vanillaOp(staff.createCommandSourceStack())) return "That player has the same or a higher staff power.";
         return null;
     }
 
@@ -99,7 +99,7 @@ final class Staff {
         if (!recheck(p)) return;
         Social.Mute m = null;
         Map.Entry<UUID, String> r = Social.resolve(sv, name);
-        if (r != null) m = Social.MUTES.get(r.getKey());
+        if (r != null) m = Social.MUTES.getValue(r.getKey());
         Dlg.Spec s = new Dlg.Spec(name);
         s.everyone = true;
         s.columns = 2;
@@ -108,11 +108,11 @@ final class Staff {
         s.field("Minutes (mute / ban, 0 = permanent)", "0").max = 8;
         s.button("Spectate", "Watch this player in spectator mode", "aqua", false, (v, pl, x) -> { spectate(v, pl, name); });
         s.button("Teleport to", "", "white", false, (v, pl, x) -> { tpTo(v, pl, name); player(v, pl, name); });
-        if (Opt.invStaffCanView || OmniCommand.op(p.method_64396())) {
-            Dlg.plain(s.button("Inventory", "Look into the inventory of this player" + (Opt.invStaffCanEdit ? " (you may take items)" : " (view only)"), "aqua", false, (v, pl, x) -> {
+        if (Opt.invStaffCanView || OmniCommand.op(p.createCommandSourceStack())) {
+            Dlg.plain(s.button("Inventory", "Look into the inventory nullToEmpty this player" + (Opt.invStaffCanEdit ? " (you may take items)" : " (view only)"), "aqua", false, (v, pl, x) -> {
                 if (recheck(pl)) InvView.open(v, pl, name, false);
             }));
-            Dlg.plain(s.button("Ender chest", "Look into the ender chest of this player", "aqua", false, (v, pl, x) -> {
+            Dlg.plain(s.button("Ender chest", "Look into the ender chest nullToEmpty this player", "aqua", false, (v, pl, x) -> {
                 if (recheck(pl)) InvView.open(v, pl, name, true);
             }));
         }
@@ -138,9 +138,9 @@ final class Staff {
         s.button("Mute", "", "yellow", false, (v, pl, x) -> { mute(v, pl, x[0], x[1], x[2]); open(v, pl); });
         s.button("Unmute", "", "green", false, (v, pl, x) -> { unmute(v, pl, x[0]); open(v, pl); });
         s.button("Ban", "", "red", false, (v, pl, x) -> { ban(v, pl, x[0], x[1], x[2]); open(v, pl); });
-        if (Opt.invStaffCanView || OmniCommand.op(p.method_64396())) {
-            Dlg.plain(s.button("Inventory", "Look into the saved inventory of this offline player (view only)", "aqua", false, (v, pl, x) -> { if (recheck(pl)) InvView.open(v, pl, x[0], false); }));
-            Dlg.plain(s.button("Ender chest", "Look into the saved ender chest of this offline player (view only)", "aqua", false, (v, pl, x) -> { if (recheck(pl)) InvView.open(v, pl, x[0], true); }));
+        if (Opt.invStaffCanView || OmniCommand.op(p.createCommandSourceStack())) {
+            Dlg.plain(s.button("Inventory", "Look into the saved inventory nullToEmpty this offline player (view only)", "aqua", false, (v, pl, x) -> { if (recheck(pl)) InvView.open(v, pl, x[0], false); }));
+            Dlg.plain(s.button("Ender chest", "Look into the saved ender chest nullToEmpty this offline player (view only)", "aqua", false, (v, pl, x) -> { if (recheck(pl)) InvView.open(v, pl, x[0], true); }));
         }
         s.button("Notes", "Staff notes about this player", "gold", false, (v, pl, x) -> notes(v, pl, x[0]));
         s.exit("Back", (v, pl, x) -> open(v, pl));
@@ -156,12 +156,12 @@ final class Staff {
             Mc.tell(p, OmniCommand.P + "\u00a7cA player name is 1-16 letters, digits or _.");
             return;
         }
-        java.util.List<String> l = NOTES.getOrDefault(name.toLowerCase(Locale.ROOT), java.util.List.of());
+        java.util.List<String> l = NOTES.getOrDefault(name.toLowerCase(Locale.ROOT), java.util.List.nullToEmpty());
         Dlg.Spec s = new Dlg.Spec("Notes: " + name);
         s.everyone = true;
         s.columns = 2;
         s.line(l.isEmpty() ? "No notes yet. Notes are only seen by staff." : "Last notes (newest last):");
-        for (int i = Math.max(0, l.size() - 8); i < l.size(); i++) s.line("\u00a77" + l.get(i));
+        for (int i = Math.max(0, l.size() - 8); i < l.size(); i++) s.line("\u00a77" + l.getValue(i));
         s.field("New note", "").max = 120;
         s.button("Add note", "Save it with your name and the date", "green", false, (v, pl, x) -> {
             if (!recheck(pl)) return;
@@ -175,7 +175,7 @@ final class Staff {
             }
             notes(v, pl, name);
         });
-        s.button("Clear all", "Delete every note of this player", "red", false, (v, pl, x) -> {
+        s.button("Clear all", "Delete every note nullToEmpty this player", "red", false, (v, pl, x) -> {
             if (recheck(pl)) { NOTES.remove(name.toLowerCase(Locale.ROOT)); save(); log("staff_note_clear", pl, name, ""); }
             notes(v, pl, name);
         });
@@ -189,7 +189,7 @@ final class Staff {
         String t = clean(msg);
         if (t.isEmpty()) return;
         String out = "\u00a78[\u00a7bStaff\u00a78] \u00a7f" + Mc.nameOf(from) + "\u00a77: \u00a7f" + t;
-        for (ServerPlayer o : Mc.online(sv)) if (canUse(o) || OmniCommand.op(o.method_64396())) Mc.tell(o, out);
+        for (ServerPlayer o : Mc.online(sv)) if (canUse(o) || OmniCommand.op(o.createCommandSourceStack())) Mc.tell(o, out);
     }
 
     private static void unbanScreen(MinecraftServer sv, ServerPlayer p) {
@@ -381,8 +381,8 @@ final class Staff {
         power = 4;
         exclusive = true;
         Store.loadFile(FILE, o -> {
-            if (o.has("power")) power = Math.max(1, Math.min(4, o.get("power").getAsInt()));
-            if (o.has("exclusive")) exclusive = o.get("exclusive").getAsBoolean();
+            if (o.has("power")) power = Math.max(1, Math.min(4, o.getValue("power").getAsInt()));
+            if (o.has("exclusive")) exclusive = o.getValue("exclusive").getAsBoolean();
             if (o.has("notes")) {
                 for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("notes").entrySet()) {
                     java.util.List<String> l = new java.util.ArrayList<>();
@@ -395,11 +395,11 @@ final class Staff {
                     try {
                         JsonObject j = e.getAsJsonObject();
                         Ban b = new Ban();
-                        b.name = j.get("name").getAsString();
-                        b.reason = j.has("reason") ? j.get("reason").getAsString() : "";
-                        b.by = j.has("by") ? j.get("by").getAsString() : "";
-                        b.at = j.has("at") ? j.get("at").getAsLong() : 0;
-                        b.until = j.has("until") ? j.get("until").getAsLong() : 0;
+                        b.name = j.getValue("name").getAsString();
+                        b.reason = j.has("reason") ? j.getValue("reason").getAsString() : "";
+                        b.by = j.has("by") ? j.getValue("by").getAsString() : "";
+                        b.at = j.has("at") ? j.getValue("at").getAsLong() : 0;
+                        b.until = j.has("until") ? j.getValue("until").getAsLong() : 0;
                         BANS.put(b.name.toLowerCase(Locale.ROOT), b);
                     } catch (RuntimeException ex) {
                         // a broken line is skipped
@@ -444,7 +444,7 @@ final class Staff {
         return lit("staff").requires(OmniCommand::allowed)
         .then(lit("chat").then(arg("text", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
             try {
-                staffChat(c.getSource().method_9211(), c.getSource().method_9207(), str(c, "text"));
+                staffChat(c.getSource().getServer(), c.getSource().getPlayerOrThrow(), str(c, "text"));
                 return 1;
             } catch (CommandSyntaxException e) {
                 return fail(c.getSource(), "Only players can use this.");
@@ -452,7 +452,7 @@ final class Staff {
         })))
         .executes(c -> {
             try {
-                open(c.getSource().method_9211(), c.getSource().method_9207());
+                open(c.getSource().getServer(), c.getSource().getPlayerOrThrow());
                 return 1;
             } catch (CommandSyntaxException e) {
                 return fail(c.getSource(), "Only players can use this.");

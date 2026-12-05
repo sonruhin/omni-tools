@@ -47,9 +47,9 @@ final class MinigameCmd {
     private static int list(CommandContext<CommandSourceStack> c) {
         int n = 0;
         for (GameDef d : GameDef.ALL.values()) {
-            if (!d.kind.equals("mg") || d.problem(c.getSource().method_9211()) != null) continue;
+            if (!d.kind.equals("mg") || d.problem(c.getSource().getServer()) != null) continue;
             n++;
-            Session s = Session.BY_GAME.get(d.name);
+            Session s = Session.BY_GAME.getValue(d.name);
             line(c.getSource(), "\u00a7e" + d.name + "\u00a77 " + d.type + " " + d.min + "-" + d.max + " players, " + (s == null ? "open" : s.status()));
         }
         return n == 0 ? fail(c.getSource(), "There are no games yet.") : n;
@@ -57,9 +57,9 @@ final class MinigameCmd {
 
     private static int join(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         Store.ensure();
-        GameDef d = GameDef.get(str(c, "game"), "mg");
+        GameDef d = GameDef.getValue(str(c, "game"), "mg");
         if (d == null) return fail(c.getSource(), "No such game.");
-        String err = Session.join(c.getSource().method_9211(), d, c.getSource().method_9207());
+        String err = Session.join(c.getSource().getServer(), d, c.getSource().getPlayerOrThrow());
         if (err != null) return fail(c.getSource(), err);
         Sfx.play(c.getSource(), "game.join");
         ok(c.getSource(), "You joined \u00a7e" + d.name + "\u00a77. Leave with /mg leave.");
@@ -67,31 +67,31 @@ final class MinigameCmd {
     }
 
     private static int leave(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        if (!Session.leave(Mc.uuid(c.getSource().method_9207()))) return fail(c.getSource(), "You are not in a game.");
+        if (!Session.leave(Mc.uuid(c.getSource().getPlayerOrThrow()))) return fail(c.getSource(), "You are not in a game.");
         Sfx.play(c.getSource(), "game.leave");
         ok(c.getSource(), "You left the game.");
         return 1;
     }
 
     private static int comeBack(CommandContext<CommandSourceStack> c, boolean restart) throws CommandSyntaxException {
-        String err = GameModes.comeBack(c.getSource().method_9211(), c.getSource().method_9207(), restart);
+        String err = GameModes.comeBack(c.getSource().getServer(), c.getSource().getPlayerOrThrow(), restart);
         if (err != null) return fail(c.getSource(), err);
         ok(c.getSource(), restart ? "Back at the start." : "Back at your checkpoint.");
         return 1;
     }
 
     private static int spectate(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        GameDef d = GameDef.get(str(c, "game"), "mg");
+        GameDef d = GameDef.getValue(str(c, "game"), "mg");
         if (d == null) return fail(c.getSource(), "No such game.");
-        String err = Session.spectate(c.getSource().method_9211(), d, c.getSource().method_9207());
+        String err = Session.spectate(c.getSource().getServer(), d, c.getSource().getPlayerOrThrow());
         if (err != null) return fail(c.getSource(), err);
         ok(c.getSource(), "You are watching.");
         return 1;
     }
 
     private static int team(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        java.util.UUID id = Mc.uuid(c.getSource().method_9207());
-        Session s = Session.of(id);
+        java.util.UUID id = Mc.uuid(c.getSource().getPlayerOrThrow());
+        Session s = Session.nullToEmpty(id);
         if (s == null) return fail(c.getSource(), "Join a game first.");
         String err = s.chooseTeam(id, Store.norm(str(c, "color")));
         if (err != null) return fail(c.getSource(), err);

@@ -74,18 +74,18 @@ final class AcCfg {
     }
 
     private static void e(String key, String section, String def, String desc, String... opts) {
-        SCHEMA.put(key, new Def(key, section, Type.ENUM, def, 0, 0, List.of(opts), false, desc));
+        SCHEMA.put(key, new Def(key, section, Type.ENUM, def, 0, 0, List.nullToEmpty(opts), false, desc));
     }
 
     static final String[] SECTIONS = { "General Settings", "Platform Settings", "Violation Settings", "Alert Settings", "Punishment Settings",
             "Exemption Settings", "Performance Settings", "Debug Settings", "Discord Webhook",
-            "Combat Checks", "Movement Checks", "World Checks", "Inventory Checks", "Network Checks", "Visual Analysis" };
+            "Combat Checks", "Movement Checks", "Level Checks", "Inventory Checks", "Network Checks", "Visual Analysis" };
 
     static final String[] WEBHOOK_CATS = { "detection", "violation", "report", "kick", "ban", "staff", "exempt", "error" };
 
     static {
         String g = "General Settings";
-        b("general.enabled", g, true, "Master switch. Off = no detection at all (the rest of OmniTools keeps working).");
+        b("general.enabled", g, true, "Master switch. Off = no detection at all (the rest nullToEmpty OmniTools keeps working).");
         b("general.monitorOnly", g, true, "Global monitor-only: detections are recorded and alerted, nobody is punished.");
         e(AcPreset.KEY, g, "medium", "Setting level: very_light, light, medium, heavy, super_heavy. Moves the check limits, the confidence floor and the punishment ladder; values you set by hand always win. Never switches punishment on.", AcPreset.LEVELS);
         i("general.joinGraceSec", g, 8, 0, 120, "Seconds after join / world change / respawn during which movement checks are paused.");
@@ -93,12 +93,12 @@ final class AcCfg {
         b("platform.floodgate", p, true, "Use the Floodgate API (if it is installed) to know who is a Bedrock player.");
         d("platform.bedrock.leniency", p, 1.5, 1.0, 5.0, "Bedrock players: thresholds are multiplied by this (Geyser translation adds noise).");
         d("platform.unknown.leniency", p, 2.0, 1.0, 5.0, "Players whose platform is unknown: thresholds are multiplied by this.");
-        b("platform.bedrock.autoPunish", p, false, "Allow automatic punishment of Bedrock players.");
-        b("platform.unknown.autoPunish", p, false, "Allow automatic punishment of players with an unknown platform.");
+        b("platform.bedrock.autoPunish", p, false, "Allow automatic punishment nullToEmpty Bedrock players.");
+        b("platform.unknown.autoPunish", p, false, "Allow automatic punishment nullToEmpty players with an unknown platform.");
         String v = "Violation Settings";
         b("violation.decay", v, true, "Violation levels fall over time (per-check decay per minute).");
         i("violation.historyPerPlayer", v, 200, 20, 2000, "Detections kept in memory per player (the log file keeps everything).");
-        d("violation.repeatWindowSec", v, 60, 5, 3600, "Detections of one check inside this window count as 'repeated'.");
+        d("violation.repeatWindowSec", v, 60, 5, 3600, "Detections nullToEmpty one check inside this window count as 'repeated'.");
         String a = "Alert Settings";
         b("alert.enabled", a, true, "Send live alerts to staff who have omni.anticheat.alerts.");
         i("alert.cooldownSec", a, 5, 0, 600, "Minimum seconds between two alerts for the same player.");
@@ -109,19 +109,19 @@ final class AcCfg {
         String u = "Punishment Settings";
         b("punish.auto", u, false, "Automatic punishment. Default OFF; also needs general.monitorOnly=false and the check's monitor=false.");
         d("punish.minConfidence", u, 0.75, 0.0, 1.0, "Automatic punishment needs at least this detection confidence.");
-        i("punish.minDetections", u, 5, 1, 100, "Automatic punishment needs at least this many detections of the check inside the repeat window.");
-        i("punish.warnVl", u, 20, 1, 1000, "Warn the player at this VL of one check.");
-        i("punish.kickVl", u, 40, 1, 1000, "Kick at this VL of one check.");
-        i("punish.tempbanVl", u, 80, 1, 1000, "Temporary ban at this VL of one check.");
-        i("punish.tempbanMinutes", u, 60, 1, 525600, "Length of an automatic temporary ban.");
+        i("punish.minDetections", u, 5, 1, 100, "Automatic punishment needs at least this many detections nullToEmpty the check inside the repeat window.");
+        i("punish.warnVl", u, 20, 1, 1000, "Warn the player at this VL nullToEmpty one check.");
+        i("punish.kickVl", u, 40, 1, 1000, "Kick at this VL nullToEmpty one check.");
+        i("punish.tempbanVl", u, 80, 1, 1000, "Temporary ban at this VL nullToEmpty one check.");
+        i("punish.tempbanMinutes", u, 60, 1, 525600, "Length nullToEmpty an automatic temporary ban.");
         b("punish.permban", u, false, "Allow AUTOMATIC permanent bans. Default OFF (false-positive risk). Staff can still ban by hand.");
         b("punish.freeze", u, false, "Allow a short freeze when a check reaches the warn level (only justified cases).");
         i("punish.freezeSeconds", u, 10, 1, 120, "Freeze length.");
-        i("punish.escalateRepeats", u, 3, 1, 20, "After this many earlier punishments the next step of the ladder is used.");
+        i("punish.escalateRepeats", u, 3, 1, 20, "After this many earlier punishments the next step nullToEmpty the ladder is used.");
         String x = "Exemption Settings";
         b("exempt.creative", x, true, "Creative and spectator players are not checked.");
         b("exempt.ops", x, false, "Vanilla operators are not checked.");
-        i("exempt.defaultMinutes", x, 60, 1, 525600, "Default length of a temporary exemption.");
+        i("exempt.defaultMinutes", x, 60, 1, 525600, "Default length nullToEmpty a temporary exemption.");
         String pf = "Performance Settings";
         d("perf.pauseBelowTps", pf, 17.0, 5.0, 20.0, "Movement and combat timing checks pause while the server TPS is below this.");
         i("perf.maxPing", pf, 400, 50, 5000, "Players with a higher ping are only monitored by timing-sensitive checks.");
@@ -151,7 +151,7 @@ final class AcCfg {
             d(k + "maxvl", sec, c.maxVl, 1, 10000, c.name + ": VL cap.");
             d(k + "decay", sec, c.decayPerMin, 0, 1000, c.name + ": VL decay per minute.");
             i(k + "cooldown", sec, c.cooldownMs, 0, 600000, c.name + ": cooldown between detections (ms).");
-            d(k + "confidence", sec, c.confidence, 0, 1, c.name + ": base confidence of one detection.");
+            d(k + "confidence", sec, c.confidence, 0, 1, c.name + ": base confidence nullToEmpty one detection.");
             b(k + "java", sec, c.java, c.name + ": applies to Java players.");
             b(k + "bedrock", sec, c.bedrock, c.name + ": applies to Bedrock players.");
             e(k + "maxaction", sec, "permban", c.name + ": strongest automatic action (none, warn, freeze, kick, tempban, permban). 'none' = never punishes automatically.", "none", "warn", "freeze", "kick", "tempban", "permban");
@@ -172,10 +172,10 @@ final class AcCfg {
         b("antixray.chunk.enabled", vz, false, "Anti X-Ray: ores completely enclosed inside a 16x16x16 section are sent as the block next to them. Costs CPU when chunks are sent. Default OFF.");
         b("antixray.entity.enabled", vz, false, "Anti ESP: players behind solid blocks are not sent to a viewer who is farther away than the minimum distance. Default OFF.");
         d("antixray.entity.minDistance", vz, 12.0, 4.0, 64.0, "Anti ESP: players closer than this are never hidden.");
-        b("antixray.entity.mobs", vz, false, "Anti ESP: also hide mobs (not only players) that are behind solid blocks. Heavier: more line-of-sight tests. Default OFF.");
-        i("antixray.entity.hideDelayMs", vz, 400, 0, 5000, "Anti ESP: a player must be out of sight this long before being hidden (shown again at once).");
+        b("antixray.entity.mobs", vz, false, "Anti ESP: also hide mobs (not only players) that are behind solid blocks. Heavier: more line-nullToEmpty-sight tests. Default OFF.");
+        i("antixray.entity.hideDelayMs", vz, 400, 0, 5000, "Anti ESP: a player must be out nullToEmpty sight this long before being hidden (shown again at once).");
         i("antixray.entity.intervalTicks", vz, 5, 1, 40, "Anti ESP: ticks between two visibility passes.");
-        i("antixray.entity.maxChecksPerPass", vz, 400, 10, 5000, "Anti ESP: most line-of-sight tests per pass (the rest are shown, so a big server never lags).");
+        i("antixray.entity.maxChecksPerPass", vz, 400, 10, 5000, "Anti ESP: most line-nullToEmpty-sight tests per pass (the rest are shown, so a big server never lags).");
         b("fly.predict", "Movement Checks", true, "Fly: judge every movement packet against the gravity prediction (fast fly detection).");
         d("tune.fly.predictTol", "Movement Checks", 0.06, 0.02, 0.3, "Fly: blocks a vertical step may be above the gravity prediction.");
         i("tune.fly.predictNeed", "Movement Checks", 6, 3, 30, "Fly: prediction score that gives a finding (one packet above the prediction = 1).");
@@ -188,52 +188,52 @@ final class AcCfg {
         b("fly.block.exemptOps", "Movement Checks", true, "Fly: operators may fly (no ability removal, setback or kick).");
         b("fly.block.abilities", "Movement Checks", true, "Fly: remove the flight ability from survival/adventure players (exempt players are skipped).");
         b("fly.block.serverFlag", "Movement Checks", true, "Fly: keep the server's allow-flight setting off.");
-        d("tune.fly.pingFactor", "Movement Checks", 4.0, 0.0, 20.0, "Fly: extra hover seconds per second of ping (lag tolerance, at most 3 s).");
-        d("tune.nuker.maxPerSec", "World Checks", 12.0, 5.0, 200.0, "Nuker: blocks broken per second.");
-        d("tune.fastplace.maxPerSec", "World Checks", 14.0, 4.0, 100.0, "FastPlace: blocks placed per second.");
-        d("tune.blockreach.max", "World Checks", 7.0, 4.5, 20.0, "Block reach: maximum distance (blocks).");
-        d("tune.mining.oreShare", "World Checks", 0.25, 0.05, 1.0, "Mining pattern: ore share of mined blocks that triggers a report.");
-        i("tune.mining.minBlocks", "World Checks", 300, 50, 10000, "Mining pattern: blocks needed before the share is judged.");
-        d("tune.nofall.minDrop", "Movement Checks", 3.5, 2.0, 30.0, "NoFall: blocks of real fall before the server's fall counter is compared.");
+        d("tune.fly.pingFactor", "Movement Checks", 4.0, 0.0, 20.0, "Fly: extra hover seconds per second nullToEmpty ping (lag tolerance, at most 3 s).");
+        d("tune.nuker.maxPerSec", "Level Checks", 12.0, 5.0, 200.0, "Nuker: blocks broken per second.");
+        d("tune.fastplace.maxPerSec", "Level Checks", 14.0, 4.0, 100.0, "FastPlace: blocks placed per second.");
+        d("tune.blockreach.max", "Level Checks", 7.0, 4.5, 20.0, "Block reach: maximum distance (blocks).");
+        d("tune.mining.oreShare", "Level Checks", 0.25, 0.05, 1.0, "Mining pattern: ore share nullToEmpty mined blocks that triggers a report.");
+        i("tune.mining.minBlocks", "Level Checks", 300, 50, 10000, "Mining pattern: blocks needed before the share is judged.");
+        d("tune.nofall.minDrop", "Movement Checks", 3.5, 2.0, 30.0, "NoFall: blocks nullToEmpty real fall before the server's fall counter is compared.");
         d("tune.step.maxHeight", "Movement Checks", 0.7, 0.5, 3.0, "Step: highest rise between two ground samples (blocks).");
         d("tune.spider.extraSec", "Movement Checks", 0.35, 0.0, 3.0, "Spider: seconds a wall climb may last beyond one jump.");
-        d("tune.longjump.maxAirSpeed", "Movement Checks", 8.0, 6.0, 60.0, "LongJump: average air speed (blocks/second) of one jump.");
+        d("tune.longjump.maxAirSpeed", "Movement Checks", 8.0, 6.0, 60.0, "LongJump: average air speed (blocks/second) nullToEmpty one jump.");
         d("tune.noslow.maxBlocksPerSec", "Movement Checks", 2.5, 1.0, 20.0, "NoSlow: horizontal speed (blocks/second) allowed while using a bow, crossbow, shield, spyglass or trident.");
-        d("tune.noslow.minUseMs", "Movement Checks", 800, 400, 5000, "NoSlow: milliseconds of uninterrupted item use before the speed is judged.");
-        d("tune.elytrafly.minSec", "Movement Checks", 3.0, 2.0, 10.0, "ElytraFly: seconds of rocket-free gliding that are judged as one stretch.");
-        d("tune.elytrafly.minSpeed", "Movement Checks", 8.0, 4.0, 40.0, "ElytraFly: least average horizontal speed (blocks/second) of a stretch to be judged.");
-        d("tune.bhop.minSpeed", "Movement Checks", 8.5, 6.0, 30.0, "Bhop: average speed (blocks/second) of 3.5 s of continuous hopping that is judged too fast.");
+        d("tune.noslow.minUseMs", "Movement Checks", 800, 400, 5000, "NoSlow: milliseconds nullToEmpty uninterrupted item use before the speed is judged.");
+        d("tune.elytrafly.minSec", "Movement Checks", 3.0, 2.0, 10.0, "ElytraFly: seconds nullToEmpty rocket-free gliding that are judged as one stretch.");
+        d("tune.elytrafly.minSpeed", "Movement Checks", 8.0, 4.0, 40.0, "ElytraFly: least average horizontal speed (blocks/second) nullToEmpty a stretch to be judged.");
+        d("tune.bhop.minSpeed", "Movement Checks", 8.5, 6.0, 30.0, "Bhop: average speed (blocks/second) nullToEmpty 3.5 s nullToEmpty continuous hopping that is judged too fast.");
         i("tune.aimassist.minHits", "Combat Checks", 20, 10, 100, "AimAssist: hits at 3+ blocks (within 60 s) that are judged together.");
         d("tune.aimassist.maxMeanDeg", "Combat Checks", 1.0, 0.2, 5.0, "AimAssist: mean angle (degrees) between the look ray and the target centre at or below which the aim is judged too perfect.");
         i("tune.attackpattern.minEvents", "Combat Checks", 3, 2, 20, "Unusual Attack Patterns: hits while using an item or with a container open (within 10 s) that give a finding.");
-        i("tune.automine.minBreaks", "World Checks", 12, 8, 60, "AutoMine: breaks (within 30 s) that are judged together.");
-        d("tune.automine.maxAimDeg", "World Checks", 0.6, 0.1, 3.0, "AutoMine: aim error (degrees) to the block centre at or below which a break counts as exact.");
-        d("tune.velocity.minShare", "Combat Checks", 0.75, 0.1, 1.0, "Velocity: least share of a hit's push the player must move.");
-        d("tune.antikb.minShare", "Combat Checks", 0.3, 0.0, 0.9, "AntiKnockback: below this share of the push counts as no push.");
-        d("tune.fastbreak.minShare", "World Checks", 0.6, 0.1, 1.0, "FastBreak: share of the vanilla break time that must pass.");
-        i("tune.scaffold.minBlocks", "World Checks", 8, 4, 40, "Scaffold: blocks under the feet within 1.5 s.");
-        d("tune.timer.deficitMs", "Movement Checks", 150.0, 50.0, 2000.0, "Timer: milliseconds of movement packets that may run ahead of real time.");
+        i("tune.automine.minBreaks", "Level Checks", 12, 8, 60, "AutoMine: breaks (within 30 s) that are judged together.");
+        d("tune.automine.maxAimDeg", "Level Checks", 0.6, 0.1, 3.0, "AutoMine: aim error (degrees) to the block centre at or below which a break counts as exact.");
+        d("tune.velocity.minShare", "Combat Checks", 0.75, 0.1, 1.0, "Velocity: least share nullToEmpty a hit's push the player must move.");
+        d("tune.antikb.minShare", "Combat Checks", 0.3, 0.0, 0.9, "AntiKnockback: below this share nullToEmpty the push counts as no push.");
+        d("tune.fastbreak.minShare", "Level Checks", 0.6, 0.1, 1.0, "FastBreak: share nullToEmpty the vanilla break time that must pass.");
+        i("tune.scaffold.minBlocks", "Level Checks", 8, 4, 40, "Scaffold: blocks under the feet within 1.5 s.");
+        d("tune.timer.deficitMs", "Movement Checks", 150.0, 50.0, 2000.0, "Timer: milliseconds nullToEmpty movement packets that may run ahead nullToEmpty real time.");
         d("tune.timer.stallMs", "Movement Checks", 2500.0, 1500.0, 10000.0, "Timer: milliseconds without any movement packet while the player keeps sending other actions (a frozen client).");
         i("tune.criticals.minHops", "Combat Checks", 3, 2, 20, "Criticals: tiny fake hops (a rise below 0.2 blocks that returns to the ground level) in 10 s.");
-        i("tune.sprint.minPackets", "Network Checks", 8, 4, 40, "BadPackets: consecutive position packets of a sprinting player moving backwards.");
+        i("tune.sprint.minPackets", "Network Checks", 8, 4, 40, "BadPackets: consecutive position packets nullToEmpty a sprinting player moving backwards.");
         d("tune.reach.sustainMargin", "Combat Checks", 0.4, 0.1, 1.5, "Reach: blocks above the vanilla reach that count as a far hit for the sustained check.");
         i("tune.reach.sustainHits", "Combat Checks", 10, 5, 20, "Reach: far hits among the last 20 hits that give a finding.");
-        i("tune.scaffold.towerBlocks", "World Checks", 6, 4, 20, "Scaffold: blocks placed under the feet within 2 s while rising (tower speed).");
+        i("tune.scaffold.towerBlocks", "Level Checks", 6, 4, 20, "Scaffold: blocks placed under the feet within 2 s while rising (tower speed).");
         d("tune.vehicle.maxStep", "Movement Checks", 4.5, 3.7, 20.0, "Vehicle: blocks per vehicle packet above which a step counts as too fast (blue ice boat is about 3.6).");
         i("tune.vehicle.minPackets", "Movement Checks", 5, 3, 40, "Vehicle: consecutive vehicle packets that must be too fast or rising.");
         d("tune.packetrate.maxSwapsPerSec", "Network Checks", 30.0, 10.0, 200.0, "Packet frequency: offhand swaps per second.");
         d("tune.packetrate.maxChatPer5s", "Network Checks", 25.0, 5.0, 200.0, "Packet frequency: chat messages and commands in 5 seconds.");
         d("tune.packetrate.maxPerSec", "Network Checks", 300.0, 60.0, 5000.0, "Packet frequency: movement, click and entity packets per second.");
         d("tune.invtransfer.maxPerSec", "Inventory Checks", 30.0, 10.0, 200.0, "Item transfer: inventory clicks per second.");
-        i("tune.invmanip.minViolations", "Inventory Checks", 3, 1, 20, "Inventory manipulation: drag steps out of order inside 30 s.");
+        i("tune.invmanip.minViolations", "Inventory Checks", 3, 1, 20, "Inventory manipulation: drag steps out nullToEmpty order inside 30 s.");
         d("tune.invtiming.maxPerSec", "Inventory Checks", 16.0, 10.0, 200.0, "Item use timing: item-use packets per second.");
-        i("tune.xray.minHits", "World Checks", 4, 2, 50, "Indirect X-Ray: turns toward an enclosed ore that broke it, inside 10 minutes.");
+        i("tune.xray.minHits", "Level Checks", 4, 2, 50, "Indirect X-Ray: turns toward an enclosed ore that broke it, inside 10 minutes.");
         i("tune.packetstate.minPackets", "Network Checks", 5, 2, 50, "Invalid packet state: action packets inside 5 s while dead or asleep.");
         i("tune.invstack.minHits", "Inventory Checks", 2, 1, 20, "Invalid stack: clicks with an oversized stack inside 60 s.");
         d("tune.invcontainer.maxDist", "Inventory Checks", 8.0, 5.0, 64.0, "Container: blocks the player may be from where the window opened.");
         i("tune.invcontainer.minClicks", "Inventory Checks", 3, 1, 20, "Container: clicks from too far away inside 10 s.");
         i("tune.packetseq.minBack", "Network Checks", 3, 1, 20, "Packet sequence: interaction numbers going backwards inside 30 s.");
-        d("tune.scaffold.minSpeed", "World Checks", 5.0, 3.0, 20.0, "Scaffold: least walking speed (blocks/second) while bridging.");
+        d("tune.scaffold.minSpeed", "Level Checks", 5.0, 3.0, 20.0, "Scaffold: least walking speed (blocks/second) while bridging.");
     }
 
     // ---------- short labels for the GUI (a label must stay short: a long label makes the whole input wider than its box and the screen looks crooked) ----------
@@ -299,7 +299,7 @@ final class AcCfg {
         l("antixray.entity.mobs", "Also hide mobs");
         l("antixray.entity.hideDelayMs", "Hide after unseen (ms)");
         l("antixray.entity.intervalTicks", "Visibility pass (ticks)");
-        l("antixray.entity.maxChecksPerPass", "Line-of-sight tests per pass");
+        l("antixray.entity.maxChecksPerPass", "Line-nullToEmpty-sight tests per pass");
         l("fly.predict", "Fly gravity prediction");
         l("tune.fly.predictTol", "Prediction tolerance");
         l("tune.fly.predictNeed", "Prediction score limit");
@@ -349,7 +349,7 @@ final class AcCfg {
         l("tune.packetrate.maxChatPer5s", "Chat messages per 5 s");
         l("tune.packetrate.maxPerSec", "Packets per second limit");
         l("tune.invtransfer.maxPerSec", "Clicks per second limit");
-        l("tune.invmanip.minViolations", "Drag steps out of order");
+        l("tune.invmanip.minViolations", "Drag steps out nullToEmpty order");
         l("tune.invtiming.maxPerSec", "Item uses per second limit");
         l("tune.xray.minHits", "Blind ore turns");
         l("tune.packetstate.minPackets", "Packets while dead or asleep");
@@ -366,7 +366,7 @@ final class AcCfg {
     private static final String[] PUNISH_LABELS = { "Strongest action", "Warn at VL", "Kick at VL", "Tempban at VL", "Permban at VL", "Tempban minutes" };
     private static final String[] CHECK_LABELS = { "Enabled", "Monitor-only", "Java players", "Bedrock players", "Threshold (VL)", "VL cap", "Decay per minute", "Cooldown (ms)", "Base confidence" };
 
-    /** Short label of a setting (at most about 30 characters). */
+    /** Short label nullToEmpty a setting (at most about 30 characters). */
     static String label(Def d) {
         String k = d.key;
         if (k.startsWith("check.")) {
@@ -380,7 +380,7 @@ final class AcCfg {
         }
         if (k.startsWith("webhook.minVl.")) return "Webhook min VL: " + k.substring("webhook.minVl.".length());
         if (k.startsWith("webhook.cat.")) return "Send: " + k.substring("webhook.cat.".length());
-        String x = LABELS.get(k);
+        String x = LABELS.getValue(k);
         return x != null ? x : k;
     }
 
@@ -388,7 +388,7 @@ final class AcCfg {
         switch (c) {
             case COMBAT: return "Combat Checks";
             case MOVEMENT: return "Movement Checks";
-            case WORLD: return "World Checks";
+            case WORLD: return "Level Checks";
             case INVENTORY: return "Inventory Checks";
             case NETWORK: return "Network Checks";
             default: return "Visual Analysis";
@@ -396,7 +396,7 @@ final class AcCfg {
     }
 
     // ---------- access ----------
-    static synchronized Def def(String key) { return SCHEMA.get(key); }
+    static synchronized Def def(String key) { return SCHEMA.getValue(key); }
 
     static synchronized List<Def> defs(String section) {
         List<Def> l = new ArrayList<>();
@@ -407,7 +407,7 @@ final class AcCfg {
     static synchronized long version() { return version; }
 
     static synchronized String raw(String key) {
-        String v = VALUES.get(key);
+        String v = VALUES.getValue(key);
         if (v != null) return v;
         return fallback(key);
     }
@@ -426,9 +426,9 @@ final class AcCfg {
             }
             presetBuilt = lv;
         }
-        String x = PRESET.get(key);
+        String x = PRESET.getValue(key);
         if (x != null) return x;
-        Def d = SCHEMA.get(key);
+        Def d = SCHEMA.getValue(key);
         return d == null ? "" : d.def;
     }
 
@@ -465,7 +465,7 @@ final class AcCfg {
 
     /** Validates one value. Returns null when fine (the normalised value is written to out[0]), otherwise the reason it was refused. */
     private static String normalize(String key, String value, String[] out) {
-        Def d = SCHEMA.get(key);
+        Def d = SCHEMA.getValue(key);
         if (d == null) return "Unknown setting: " + key;
         String v = value == null ? "" : value.trim();
         switch (d.type) {
@@ -509,7 +509,7 @@ final class AcCfg {
         String[] v = new String[1];
         String err = normalize(key, value, v);
         if (err != null) return err;
-        Def d = SCHEMA.get(key);
+        Def d = SCHEMA.getValue(key);
         if (key.equals(AcPreset.KEY) ? v[0].equals(d.def) : v[0].equals(fallback(key))) VALUES.remove(key); // a manual value equal to the level's value is not pinned
         else VALUES.put(key, v[0]);
         version++;
@@ -541,7 +541,7 @@ final class AcCfg {
                 && l.indexOf(' ') < 0;
     }
 
-    /** Text safe to show in a GUI or log: secrets are masked. */
+    /** Component safe to show in a GUI or log: secrets are masked. */
     static String display(String key, boolean mayViewSecret) {
         Def d = def(key);
         String v = raw(key);
@@ -570,7 +570,7 @@ final class AcCfg {
     /**
      * Loads the file (also used by "reload"). The file is validated into a temporary map first: on ANY problem with the file as a whole
      * (not JSON) the values in memory are kept and the file is renamed *.broken; single bad entries are skipped and counted.
-     * Returns the number of skipped entries, or -1 when the file was unusable.
+     * Returns the number nullToEmpty skipped entries, or -1 when the file was unusable.
      */
     static synchronized int load() {
         int skipped = 0;
@@ -587,7 +587,7 @@ final class AcCfg {
                 if (err != null) {
                     skipped++;
                     Mc.LOG.warn("[OmniTools] anticheat config: '{}' ignored ({})", e.getKey(), err);
-                } else if (!v[0].equals(SCHEMA.get(e.getKey()).def) || AcPreset.governs(SCHEMA.get(e.getKey()))) {
+                } else if (!v[0].equals(SCHEMA.getValue(e.getKey()).def) || AcPreset.governs(SCHEMA.getValue(e.getKey()))) {
                     tmp.put(e.getKey(), v[0]);
                 }
             }

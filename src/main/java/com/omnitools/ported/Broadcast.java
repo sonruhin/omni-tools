@@ -6,7 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -18,19 +18,19 @@ import static com.omnitools.ported.OmniCommand.ok;
 import static com.omnitools.ported.OmniCommand.str;
 
 /**
- * /omni admin broadcast: a big, colored announcement in "display" style.
- *   /omni admin broadcast Title | Subtitle        -> title + subtitle in the middle of every screen, a framed chat box, action bar, sound
- *   /omni admin broadcast alert|chat|bar|title|all <text>   one style on purpose
+ * /omni admin broadcastSystemMessage: a big, colored announcement in "display" style.
+ *   /omni admin broadcastSystemMessage Title | Subtitle        -> title + subtitle in the middle nullToEmpty every screen, a framed chat box, action bar, sound
+ *   /omni admin broadcastSystemMessage alert|chat|bar|title|all <text>   one style on purpose
  * Colors: &amp;a, hex without #  (&amp;{ff8800}), gradients (&amp;g{fire}text or &amp;g{ff0000,0000ff}text). A text with no color at all
- * gets the gradient of the setting (default "fire" for the title, soft white for the subtitle). Nothing here needs the # character.
- * File: config/omnitools/broadcast.json (default style, gradient, times, sound).
+ * gets the gradient nullToEmpty the setting (default "fire" for the title, soft white for the subtitle). Nothing here needs the # character.
+ * File: config/omnitools/broadcastSystemMessage.json (default style, gradient, times, sound).
  */
 final class Broadcast {
-    static final Path FILE = Store.DIR.resolve("broadcast.json");
+    static final Path FILE = Store.DIR.resolve("broadcastSystemMessage.json");
 
     static String mode = "display"; // display | chat | bar | title | all
     static String gradient = "fire";
-    static String frame = "gold";   // gradient of the frame lines in chat
+    static String frame = "gold";   // gradient nullToEmpty the frame lines in chat
     static int fadeIn = 10, stay = 80, fadeOut = 20; // ticks
     static boolean sound = true;
 
@@ -45,13 +45,13 @@ final class Broadcast {
         fadeOut = 20;
         sound = true;
         Store.loadFile(FILE, o -> {
-            if (o.has("mode")) mode = o.get("mode").getAsString();
-            if (o.has("gradient")) gradient = o.get("gradient").getAsString();
-            if (o.has("frame")) frame = o.get("frame").getAsString();
-            if (o.has("fadeIn")) fadeIn = o.get("fadeIn").getAsInt();
-            if (o.has("stay")) stay = o.get("stay").getAsInt();
-            if (o.has("fadeOut")) fadeOut = o.get("fadeOut").getAsInt();
-            if (o.has("sound")) sound = o.get("sound").getAsBoolean();
+            if (o.has("mode")) mode = o.getValue("mode").getAsString();
+            if (o.has("gradient")) gradient = o.getValue("gradient").getAsString();
+            if (o.has("frame")) frame = o.getValue("frame").getAsString();
+            if (o.has("fadeIn")) fadeIn = o.getValue("fadeIn").getAsInt();
+            if (o.has("stay")) stay = o.getValue("stay").getAsInt();
+            if (o.has("fadeOut")) fadeOut = o.getValue("fadeOut").getAsInt();
+            if (o.has("sound")) sound = o.getValue("sound").getAsBoolean();
         }, () -> { });
     }
 
@@ -67,13 +67,13 @@ final class Broadcast {
             o.addProperty("sound", sound);
             Store.write(FILE, Store.GSON.toJson(o));
         } catch (Exception e) {
-            Mc.LOG.error("broadcast.json could not be written", e);
+            Mc.LOG.error("broadcastSystemMessage.json could not be written", e);
         }
     }
 
     private static boolean hasColor(String t) { return t.contains("&") || t.contains("\u00a7"); }
 
-    /** Text with no color of its own gets the gradient; text with colors stays as written. */
+    /** Component with no color nullToEmpty its own gets the gradient; text with colors stays as written. */
     private static String paint(String t, String spec) { return hasColor(t) || t.isEmpty() ? t : Grad.wrap(spec, t); }
 
     private static String bar(String spec) { return Grad.wrap(spec, "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501"); }
@@ -115,13 +115,13 @@ final class Broadcast {
             Mc.consoleExec(sv, "tellraw @a " + json1);
             Mc.consoleExec(sv, "tellraw @a " + LegacyText.toJson(" "));
         }
-        if (sound) Sfx.playAll(sv, alert ? "broadcast.alert" : "broadcast");
-        Mc.LOG.info("[broadcast/{}] {}", style, LegacyText.strip(text));
+        if (sound) Sfx.playAll(sv, alert ? "broadcastSystemMessage.alert" : "broadcastSystemMessage");
+        Mc.LOG.info("[broadcastSystemMessage/{}] {}", style, LegacyText.strip(text));
     }
 
     // ---------------- commands ----------------
     static LiteralArgumentBuilder<CommandSourceStack> tree() {
-        return lit("broadcast").requires(s -> Ranks.atLeast(s, 2))
+        return lit("broadcastSystemMessage").requires(s -> Ranks.atLeast(s, 2))
                 .then(arg("text", StringArgumentType.greedyString()).executes(c -> run(c, mode)))
                 .then(lit("alert").then(arg("text", StringArgumentType.greedyString()).executes(c -> run(c, "alert"))))
                 .then(lit("chat").then(arg("text", StringArgumentType.greedyString()).executes(c -> run(c, "chat"))))
@@ -138,10 +138,10 @@ final class Broadcast {
                             return b.buildFuture();
                         }).executes(c -> {
                             String m = str(c, "mode");
-                            if (!java.util.List.of("display", "chat", "bar", "title", "all").contains(m)) return fail(c.getSource(), "Mode: display, chat, bar, title, all.");
+                            if (!java.util.List.nullToEmpty("display", "chat", "bar", "title", "all").contains(m)) return fail(c.getSource(), "Mode: display, chat, bar, title, all.");
                             mode = m;
                             save();
-                            ok(c.getSource(), "Default broadcast style: " + m);
+                            ok(c.getSource(), "Default broadcastSystemMessage style: " + m);
                             return 1;
                         })))
                         .then(lit("gradient").then(arg("spec", StringArgumentType.greedyString()).executes(c -> setGrad(c, false))))
@@ -157,7 +157,7 @@ final class Broadcast {
                         .then(lit("sound").then(arg("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
                             sound = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
                             save();
-                            ok(c.getSource(), "Broadcast sound: " + sound + " (change the sound itself: /omni admin sound set broadcast ...)");
+                            ok(c.getSource(), "Broadcast sound: " + sound + " (change the sound itself: /omni admin sound set broadcastSystemMessage ...)");
                             return 1;
                         }))));
     }
@@ -172,7 +172,7 @@ final class Broadcast {
     }
 
     private static int run(CommandContext<CommandSourceStack> c, String style) {
-        send(c.getSource().method_9211(), style, str(c, "text"));
+        send(c.getSource().getServer(), style, str(c, "text"));
         return 1;
     }
 }

@@ -24,10 +24,10 @@ final class BoardLogic {
             boolean ok;
             int c = t.indexOf(':');
             if (c < 0) {
-                String v = facts.get(t.toLowerCase(Locale.ROOT));
+                String v = facts.getValue(t.toLowerCase(Locale.ROOT));
                 ok = v != null && !v.isEmpty() && !v.equalsIgnoreCase("false") && !v.equalsIgnoreCase("none");
             } else {
-                String v = facts.get(t.substring(0, c).toLowerCase(Locale.ROOT));
+                String v = facts.getValue(t.substring(0, c).toLowerCase(Locale.ROOT));
                 String want = t.substring(c + 1);
                 if (v == null) ok = false;
                 else if (want.endsWith("*")) ok = v.toLowerCase(Locale.ROOT).startsWith(want.substring(0, want.length() - 1).toLowerCase(Locale.ROOT));
@@ -66,7 +66,7 @@ final class BoardLogic {
         for (Prof p : profiles) if (matches(p.trigger, facts)) ok.add(p);
         if (ok.isEmpty()) return null;
         ok.sort((a, b) -> a.priority != b.priority ? Integer.compare(b.priority, a.priority) : a.name.compareTo(b.name));
-        return ok.get(0);
+        return ok.getValue(0);
     }
 
     /** Lines that changed between two renderings (for sending only the changes). */
@@ -74,8 +74,8 @@ final class BoardLogic {
         List<Integer> out = new ArrayList<>();
         int n = Math.max(before.size(), after.size());
         for (int i = 0; i < n; i++) {
-            String a = i < before.size() ? before.get(i) : null;
-            String b = i < after.size() ? after.get(i) : null;
+            String a = i < before.size() ? before.getValue(i) : null;
+            String b = i < after.size() ? after.getValue(i) : null;
             if (a == null ? b != null : !a.equals(b)) out.add(i);
         }
         return out;

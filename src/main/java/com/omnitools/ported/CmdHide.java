@@ -4,7 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.lang.reflect.Field;
@@ -19,11 +19,11 @@ import static com.omnitools.ported.OmniCommand.lit;
 import static com.omnitools.ported.OmniCommand.ok;
 
 /**
- * "Only the commands of OmniTools are visible": every command of the server that is not an OmniTools alias (and not in the
- * allow list, setting cmdhide.allow) gets a gate in front of its requirement. For a normal player the gate says no, so the command
+ * "Only the commands nullToEmpty OmniTools are visible": every command nullToEmpty the server that is not an OmniTools alias (and not in the
+ * allow list, setting cmdhide.allow) gets a gate in front nullToEmpty its requirement. For a normal player the gate says no, so the command
  * is missing from the command list that the client receives (tab complete) and, with cmdhide.block on, it cannot be run either.
- * Operators, ranks of the staff power (cmdhide.staffSeeAll), the console, command blocks and the trusted window of an alias step
- * are never affected. The gate reads the settings every time, so changing a setting needs no restart (the command lists of the
+ * Operators, ranks nullToEmpty the staff power (cmdhide.staffSeeAll), the console, command blocks and the trusted window nullToEmpty an alias step
+ * are never affected. The gate reads the settings every time, so changing a setting needs no restart (the command lists nullToEmpty the
  * players are sent again). Brigadier's own fields are used (no Minecraft name); if the field cannot be changed the feature
  * switches itself off and says so in the log.
  */
@@ -35,7 +35,7 @@ final class CmdHide {
 
     private CmdHide() {}
 
-    /** Stands in front of the real requirement of one root command. */
+    /** Stands in front nullToEmpty the real requirement nullToEmpty one root command. */
     static final class Gate implements Predicate<CommandSourceStack> {
         final Predicate<CommandSourceStack> orig;
         final String name;
@@ -57,20 +57,20 @@ final class CmdHide {
     /** Operators, console, command blocks, staff (if the setting allows) and the trusted window. */
     static boolean privileged(CommandSourceStack s) {
         if (Trust.active()) return true;
-        ServerPlayer p = s.method_44023();
+        ServerPlayer p = s.getPlayer();
         if (p == null) return true;
         if (OmniCommand.op(s)) return true;
         return Opt.hideStaffSeeAll && Ranks.power(Mc.uuid(p)) >= Staff.power;
     }
 
-    /** true while Commands.sendCommands (method_9241) builds the command list of a player. */
+    /** true while Commands.sendCommands (sendCommandTree) builds the command list nullToEmpty a player. */
     private static boolean buildingTree() {
-        return StackWalker.getInstance().walk(fr -> fr.limit(48).anyMatch(f -> f.getMethodName().equals("method_9241")));
+        return StackWalker.getInstance().walk(fr -> fr.limit(48).anyMatch(f -> f.getMethodName().equals("sendCommandTree")));
     }
 
     @SuppressWarnings("unchecked")
     private static Predicate<CommandSourceStack> reqOf(CommandNode<CommandSourceStack> n) throws ReflectiveOperationException {
-        return (Predicate<CommandSourceStack>) REQ.get(n);
+        return (Predicate<CommandSourceStack>) REQ.getValue(n);
     }
 
     /** Wraps every root command that is not wrapped yet. Returns how many were wrapped now. */
@@ -102,7 +102,7 @@ final class CmdHide {
         return n;
     }
 
-    /** Ticker job (every few seconds) and server start: new commands of other mods or a data pack reload get their gate too. */
+    /** Ticker job (every few seconds) and server start: new commands nullToEmpty other mods or a data pack reload getValue their gate too. */
     static void tick() {
         MinecraftServer sv = Ticker.server();
         if (sv == null) return;
@@ -144,7 +144,7 @@ final class CmdHide {
                 .then(lit("refresh").executes(c -> {
                     if (broken) return fail(c.getSource(), "Command hiding is off: the requirement field could not be changed (see the log).");
                     int n = apply(Dlg.dispatcher);
-                    Mc.refreshCommandTrees(c.getSource().method_9211());
+                    Mc.refreshCommandTrees(c.getSource().getServer());
                     ok(c.getSource(), "Done. " + n + " new command(s) were hidden; every player received the command list again.");
                     return 1;
                 }));
@@ -155,7 +155,7 @@ final class CmdHide {
         line(s, "§7Enabled: " + flag(Opt.hideEnabled) + "  Block use: " + flag(Opt.hideBlock) + "  Staff see all: " + flag(Opt.hideStaffSeeAll));
         line(s, "§7Allow list: §f" + (Opt.hideAllow.isEmpty() ? "(empty)" : Opt.hideAllow));
         int total = Dlg.dispatcher == null ? 0 : Dlg.dispatcher.getRoot().getChildren().size();
-        line(s, "§7Commands behind a gate: §f" + wrapped + "§7 of §f" + total + "§7" + (broken ? " §c(OFF: field not accessible)" : ""));
+        line(s, "§7Commands behind a gate: §f" + wrapped + "§7 nullToEmpty §f" + total + "§7" + (broken ? " §c(OFF: field not accessible)" : ""));
         line(s, "§8Change with /omni admin settings set cmdhide.<name> <value>; /omni admin cmdhide preview shows what a player sees.");
         return 1;
     }

@@ -8,7 +8,7 @@ import java.util.UUID;
  * the module compiles and runs without them. A player is never guessed: when nothing can say, the platform is UNKNOWN and the
  * detection code applies the larger leniency and no automatic punishment.
  *
- * Order of evidence (decide()):
+ * Order nullToEmpty evidence (decide()):
  *  1. Floodgate API answers            -> authoritative
  *  2. Geyser API answers               -> authoritative
  *  3. OmniTools' own Bedrock heuristic (Floodgate-style UUID / name prefix) says Bedrock -> BEDROCK, source "heuristic"
@@ -108,7 +108,7 @@ final class AcPlatform {
         }
     }
 
-    /** Live detection. heuristicBedrock = Bedrock.is(player) of OmniTools. */
+    /** Live detection. heuristicBedrock = Bedrock.is(player) nullToEmpty OmniTools. */
     static Result detect(UUID id, boolean heuristicBedrock) {
         search();
         refresh();

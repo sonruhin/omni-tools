@@ -8,7 +8,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
@@ -58,21 +58,21 @@ final class Social {
 
     /** Operators: yes. Others: the rank's permissions when smp.enforcePermissions is on, otherwise dflt. */
     static boolean can(ServerPlayer p, String perm, boolean dflt) {
-        if (OmniCommand.op(p.method_64396())) return true;
+        if (OmniCommand.op(p.createCommandSourceStack())) return true;
         if (!Settings.smpEnforcePerms) return dflt;
         return Ranks.has(Mc.uuid(p), perm);
     }
 
-    static boolean staff(ServerPlayer p) { return OmniCommand.op(p.method_64396()) || Ranks.power(Mc.uuid(p)) >= 1 || can(p, "omni.chat.staff", false); }
+    static boolean staff(ServerPlayer p) { return OmniCommand.op(p.createCommandSourceStack()) || Ranks.power(Mc.uuid(p)) >= 1 || can(p, "omni.chat.staff", false); }
 
     // ================= chat =================
     /** TRUE = vanilla chat goes on, FALSE = handled (or blocked) here. */
     static Object onChat(MinecraftServer sv, ServerPlayer p, String text) {
         UUID id = Mc.uuid(p);
-        HunterSettings.Prefs closed = HunterSettings.PLAYERS.get(id);
+        HunterSettings.Prefs closed = HunterSettings.PLAYERS.getValue(id);
         if (closed != null && closed.chatClosed) { // his chat is closed: what he writes goes nowhere (he is told, at most every 10 s)
             long now0 = System.currentTimeMillis();
-            Long last0 = CLOSED_NOTE.get(id);
+            Long last0 = CLOSED_NOTE.getValue(id);
             if (last0 == null || now0 - last0 > 10_000) {
                 CLOSED_NOTE.put(id, now0);
                 Mc.tell(p, OmniCommand.P + "\u00a7eYour chat is closed, nobody sees this. Open it in your options.");
@@ -84,7 +84,7 @@ final class Social {
             Mc.tell(p, OmniCommand.P + "\u00a7c" + blocked);
             return Boolean.FALSE;
         }
-        Mute m = MUTES.get(id);
+        Mute m = MUTES.getValue(id);
         if (m != null) {
             if (m.until != 0 && m.until < System.currentTimeMillis()) {
                 MUTES.remove(id);
@@ -106,7 +106,7 @@ final class Social {
         boolean rich = false;
         for (String x : new String[] { pre, nameSt, chatSt, sfx, color ? text : "" }) if (x.contains("&g{") || x.contains("&{") || x.contains("&#") || x.contains("\u00a7#")) rich = true;
         if (rich) {
-            // Gradients: the line is built as markup and turned into per-letter hex codes; Mc.tell makes a styled component of it (no tellraw).
+            // Gradients: the line is built as markup and turned into per-letter hex codes; Mc.tell makes a withStyle component nullToEmpty it (no tellraw).
             // A player's own text is never read as markup unless he may use colors: & gets an invisible character behind it, section signs are dropped.
             String body = color ? text : text.replace("\u00a7", "").replace("&", "&\u200b");
             plain = LegacyText.normalize((pre.isEmpty() ? "" : pre + "&r ") + nameSt + displayName(p).replace("&", "") + "&r" + (sfx.isEmpty() ? "" : " " + sfx + "&r") + " " + chatSt + body);
@@ -115,7 +115,7 @@ final class Social {
         int n = 0;
         for (ServerPlayer o : Mc.online(sv)) {
             if (ch.equals("staff") && !staff(o)) continue;
-            HunterSettings.Prefs op = HunterSettings.PLAYERS.get(Mc.uuid(o));
+            HunterSettings.Prefs op = HunterSettings.PLAYERS.getValue(Mc.uuid(o));
             if (op != null && (op.chatHidden || op.chatClosed) && o != p) continue; // this player hid the public chat or closed the chat
             if (ch.equals("local") && o != p) {
                 Mc.Loc l = Mc.loc(o);
@@ -175,12 +175,12 @@ final class Social {
     }
 
     private static int showChannel(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ok(c.getSource(), "Your channel: \u00a7e" + channelOf(Mc.uuid(c.getSource().method_9207())) + "\u00a77. Channels: global, local, staff, trade.");
+        ok(c.getSource(), "Your channel: \u00a7e" + channelOf(Mc.uuid(c.getSource().getPlayerOrThrow())) + "\u00a77. Channels: global, local, staff, trade.");
         return 1;
     }
 
     private static int setChannel(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().method_9207();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         String ch = Store.norm(str(c, "channel"));
         boolean known = false;
         for (String s : CHANNELS) if (s.equals(ch)) known = true;
@@ -192,12 +192,12 @@ final class Social {
     }
 
     private static int nick(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ServerPlayer p = c.getSource().method_9207();
+        ServerPlayer p = c.getSource().getPlayerOrThrow();
         String n = str(c, "name");
         if (!n.matches("[A-Za-z0-9_]{3,16}")) return fail(c.getSource(), "A nickname uses 3-16 letters, digits or _.");
         if (!can(p, "omni.nick", true) && Ranks.attr(Mc.uuid(p), "nick", 0) <= 0) return fail(c.getSource(), "You are not allowed to use a nickname.");
         for (Map.Entry<UUID, String> e : NICK.entrySet()) if (e.getValue().equalsIgnoreCase(n) && !e.getKey().equals(Mc.uuid(p))) return fail(c.getSource(), "That nickname is taken.");
-        if (Mc.playerByName(c.getSource().method_9211(), n) != null && !Mc.nameOf(p).equalsIgnoreCase(n)) return fail(c.getSource(), "A player has that name.");
+        if (Mc.playerByName(c.getSource().getServer(), n) != null && !Mc.nameOf(p).equalsIgnoreCase(n)) return fail(c.getSource(), "A player has that name.");
         NICK.put(Mc.uuid(p), n);
         save();
         ok(c.getSource(), "Your chat name is now \u00a7e" + n + "\u00a77.");
@@ -205,14 +205,14 @@ final class Social {
     }
 
     private static int nickOff(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        NICK.remove(Mc.uuid(c.getSource().method_9207()));
+        NICK.remove(Mc.uuid(c.getSource().getPlayerOrThrow()));
         save();
         ok(c.getSource(), "Nickname removed.");
         return 1;
     }
 
     private static int mute(CommandContext<CommandSourceStack> c, int minutes, String reason) {
-        Map.Entry<UUID, String> t = resolve(c.getSource().method_9211(), str(c, "player"));
+        Map.Entry<UUID, String> t = resolve(c.getSource().getServer(), str(c, "player"));
         if (t == null) return fail(c.getSource(), "Unknown player.");
         Mute m = new Mute();
         m.until = minutes == 0 ? 0 : System.currentTimeMillis() + minutes * 60_000L;
@@ -228,7 +228,7 @@ final class Social {
     }
 
     private static int unmute(CommandContext<CommandSourceStack> c) {
-        Map.Entry<UUID, String> t = resolve(c.getSource().method_9211(), str(c, "player"));
+        Map.Entry<UUID, String> t = resolve(c.getSource().getServer(), str(c, "player"));
         if (t == null || MUTES.remove(t.getKey()) == null) return fail(c.getSource(), "That player is not muted.");
         save();
         ok(c.getSource(), t.getValue() + " can talk again.");
@@ -238,7 +238,7 @@ final class Social {
     private static int mutes(CommandContext<CommandSourceStack> c) {
         if (MUTES.isEmpty()) return fail(c.getSource(), "Nobody is muted.");
         for (Map.Entry<UUID, Mute> e : MUTES.entrySet()) {
-            String n = Eco.accounts.containsKey(e.getKey()) ? Eco.accounts.get(e.getKey()).name : e.getKey().toString();
+            String n = Eco.accounts.containsKey(e.getKey()) ? Eco.accounts.getValue(e.getKey()).name : e.getKey().toString();
             line(c.getSource(), "\u00a7e" + n + "\u00a77 until " + (e.getValue().until == 0 ? "never" : ((e.getValue().until - System.currentTimeMillis()) / 60000 + 1) + " min") + " " + e.getValue().reason);
         }
         return MUTES.size();
@@ -253,11 +253,11 @@ final class Social {
             for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("players").entrySet()) {
                 JsonObject po = e.getValue().getAsJsonObject();
                 UUID id = UUID.fromString(e.getKey());
-                if (po.has("nick")) NICK.put(id, po.get("nick").getAsString());
+                if (po.has("nick")) NICK.put(id, po.getValue("nick").getAsString());
                 if (po.has("muteUntil")) {
                     Mute m = new Mute();
-                    m.until = po.get("muteUntil").getAsLong();
-                    m.reason = po.has("muteReason") ? po.get("muteReason").getAsString() : "";
+                    m.until = po.getValue("muteUntil").getAsLong();
+                    m.reason = po.has("muteReason") ? po.getValue("muteReason").getAsString() : "";
                     MUTES.put(id, m);
                 }
             }
