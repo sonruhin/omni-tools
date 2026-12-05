@@ -150,6 +150,55 @@ public final class Msg {
         }
     }
 
+    /**
+     * Flattens a component back into the '&' codes {@link #c(String)} understands, so text can make
+     * a round trip through the network without depending on the chat serializers.
+     */
+    public static String legacy(Component component) {
+        if (component == null) return "";
+        StringBuilder out = new StringBuilder();
+        component.visit((style, text) -> {
+            if (text.isEmpty()) return java.util.Optional.empty();
+            if (out.length() > 0) out.append("&r");
+            TextColor color = style.getColor();
+            if (color != null) {
+                String code = colorCode(color.getValue());
+                if (code != null) out.append('&').append(code);
+                else out.append("&#").append(String.format(Locale.ROOT, "%06X", color.getValue() & 0xFFFFFF));
+            }
+            if (style.isBold()) out.append("&l");
+            if (style.isItalic()) out.append("&o");
+            if (style.isUnderlined()) out.append("&n");
+            if (style.isStrikethrough()) out.append("&m");
+            if (style.isObfuscated()) out.append("&k");
+            out.append(text.replace('§', '&'));
+            return java.util.Optional.empty();
+        }, Style.EMPTY);
+        return out.toString();
+    }
+
+    private static String colorCode(int rgb) {
+        return switch (rgb & 0xFFFFFF) {
+            case 0x000000 -> "0";
+            case 0x0000AA -> "1";
+            case 0x00AA00 -> "2";
+            case 0x00AAAA -> "3";
+            case 0xAA0000 -> "4";
+            case 0xAA00AA -> "5";
+            case 0xFFAA00 -> "6";
+            case 0xAAAAAA -> "7";
+            case 0x555555 -> "8";
+            case 0x5555FF -> "9";
+            case 0x55FF55 -> "a";
+            case 0x55FFFF -> "b";
+            case 0xFF5555 -> "c";
+            case 0xFF55FF -> "d";
+            case 0xFFFF55 -> "e";
+            case 0xFFFFFF -> "f";
+            default -> null;
+        };
+    }
+
     public static ChatFormatting byCode(char c) {
         return switch (c) {
             case '0' -> ChatFormatting.BLACK;

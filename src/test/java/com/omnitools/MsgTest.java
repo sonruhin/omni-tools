@@ -24,4 +24,13 @@ class MsgTest {
         assertEquals("Steve 3/20 1.5K",
                 Msg.placeholders("%player% %online%/%max% %coins%", "Steve", 3, 20, 1500));
     }
+
+    @Test
+    void legacyRoundTripKeepsTextAndColours() {
+        String raw = "&f&lOMNITOOLS &8» &bMain Menu";
+        String wire = Msg.legacy(Msg.c(raw));
+        assertEquals(Msg.strip(raw), Msg.strip(wire));
+        assertEquals("Hello there", Msg.strip(Msg.legacy(Msg.c("&7Hello &athere"))));
+        assertEquals("", Msg.legacy(null));
+    }
 }

@@ -20,6 +20,15 @@ jobs:
         run: gradle test --no-daemon --stacktrace
       - name: Build
         run: gradle build -x test --no-daemon --stacktrace
+      - name: Dump Minecraft API hints
+        if: failure()
+        run: |
+          JAR=$(find ~/.gradle/caches/fabric-loom -name "*.jar" | grep -Ei "1\.21\.11" | head -1)
+          echo "mapped jar: $JAR"
+          for C in net.minecraft.client.gui.GuiGraphics net.minecraft.client.gui.screens.Screen net.minecraft.world.item.ItemStack net.minecraft.network.FriendlyByteBuf net.minecraft.core.registries.BuiltInRegistries net.minecraft.world.item.component.CustomModelData net.minecraft.resources.Identifier net.minecraft.network.chat.Component; do
+            echo "===== $C"
+            javap -classpath "$JAR" "$C" 2>&1 | head -160
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

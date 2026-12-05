@@ -1,17 +1,31 @@
 package com.omnitools.client;
 
 import com.omnitools.core.Log;
+import com.omnitools.net.Net;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /**
- * Optional companion. Its only job is registering the OmniTools channel so the server can detect
- * the mod; every feature still works for 100% vanilla clients thanks to the auto resource pack.
+ * Client companion: draws the real OmniTools screen and answers its clicks.
+ *
+ * <p>Players without it keep working through the chest fallback, so the mod stays optional on the
+ * client side.</p>
  */
 public final class OmniToolsClient implements ClientModInitializer {
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
 
     @Override
     public void onInitializeClient() {
-        Log.info("OmniTools client companion ready");
+        ClientPlayNetworking.registerGlobalReceiver(Net.OpenPanel.TYPE, (payload, context) ->
+                context.client().execute(() -> context.client().setScreen(new OmniScreen(payload))));
+
+        ClientPlayNetworking.registerGlobalReceiver(Net.ClosePanel.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    if (context.client().screen instanceof OmniScreen) {
+                        context.client().setScreen(null);
+                    }
+                }));
+
+        Log.info("OmniTools client GUI ready (" + VERSION + ")");
     }
 }
