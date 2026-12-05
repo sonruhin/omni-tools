@@ -285,11 +285,11 @@ public final class AdminUi {
         Panel panel = Panel.of("&8&lOmniTools &8» &7Players", 6);
         panel.fill(Icons.filler());
         int slot = 10;
-        for (ServerPlayer t : p.getServer().getPlayerList().getPlayers()) {
+        for (ServerPlayer t : p.level().getServer().getPlayerList().getPlayers()) {
             if (slot > 43) break;
             panel.put(slot++, Icons.playerHead(t, "&f" + t.getName().getString(),
                             "&7Ping: &f" + t.latency + "ms",
-                            "&7World: &f" + t.level().dimension().location(),
+                            "&7World: &f" + t.level().dimension().identifier(),
                             "&7Position: &f" + (int) t.getX() + ", " + (int) t.getY() + ", " + (int) t.getZ(),
                             "&8Left-click: teleport to them",
                             "&8Right-click: kick"),
@@ -326,7 +326,7 @@ public final class AdminUi {
     private static Panel perf(ServerPlayer p) {
         Panel panel = Panel.of("&8&lOmniTools &8» &7Performance", 5);
         panel.fill(Icons.filler());
-        MinecraftServer server = p.getServer();
+        MinecraftServer server = p.level().getServer();
         Runtime rt = Runtime.getRuntime();
         long used = (rt.totalMemory() - rt.freeMemory()) / 1024 / 1024;
         long max = rt.maxMemory() / 1024 / 1024;

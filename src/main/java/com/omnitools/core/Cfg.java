@@ -29,7 +29,7 @@ public final class Cfg {
     public Social social = new Social();
     public Combat combat = new Combat();
     public Progression progression = new Progression();
-    public final AntiCheat anticheat = new AntiCheat();
+    public AntiCheat anticheat = new AntiCheat();
     public Perf perf = new Perf();
 
     public static final class Modules {
@@ -177,8 +177,8 @@ public final class Cfg {
         public int netherRoofY = 128;
         public boolean separateXp = true;
         public boolean voidTeleportToSpawn = true;
-        public final Map<String, DimRules> rules = new LinkedHashMap<>();
-        public final List<ResetJob> resets = new ArrayList<>();
+        public Map<String, DimRules> rules = new LinkedHashMap<>();
+        public List<ResetJob> resets = new ArrayList<>();
     }
 
     public static final class DimRules {
@@ -241,6 +241,8 @@ public final class Cfg {
         public boolean fireworksAtMidnight = true;
         public int adventDays = 25;
         public boolean snowballArena = true;
+        public String arenaWorld = "";
+        public double arenaX = 0.5, arenaY = 80, arenaZ = 0.5;
         public Map<String, Long> adventRewards = new LinkedHashMap<>();
         {
             adventRewards.put("coins", 500L);

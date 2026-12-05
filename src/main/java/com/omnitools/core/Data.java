@@ -33,6 +33,8 @@ public final class Data {
         public int battlePassXp = 0;
         public int battlePassLevel = 0;
         public boolean premiumPass = false;
+        public List<Integer> bpClaimed = new ArrayList<>();
+        public String questDay = "";
         public int adventDay = 0;
         public long adventClaimedAt = 0;
         public boolean payEnabled = true;
@@ -45,7 +47,8 @@ public final class Data {
         public Map<String, Long> crates = new LinkedHashMap<>();
         public List<String> friends = new ArrayList<>();
         public List<String> ignore = new ArrayList<>();
-        public Map<String, Long> mail = new LinkedHashMap<>();
+        public List<String> mail = new ArrayList<>();
+        public Map<String, String> dimData = new LinkedHashMap<>();
 
         public int skill(String id) { return skills.getOrDefault(id, 0); }
 

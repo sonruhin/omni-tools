@@ -122,17 +122,17 @@ public final class Lobby {
         try {
             var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION,
                     net.minecraft.resources.Identifier.parse(id));
-            ServerLevel lvl = p.getServer().getLevel(key);
+            ServerLevel lvl = p.level().getServer().getLevel(key);
             if (lvl != null) return lvl;
         } catch (Exception ignored) {
         }
-        return p.getServer().overworld();
+        return p.level().getServer().overworld();
     }
 
     public static boolean inLobbyWorld(ServerPlayer p) {
         Cfg.Lobby l = Cfg.get().lobby;
         return l.enabled && l.defaultWorld != null
-                && p.level().dimension().location().toString().equals(l.defaultWorld);
+                && p.level().dimension().identifier().toString().equals(l.defaultWorld);
     }
 
     /** Applies safe gamerules to the lobby world. Called on boot and reload. */
@@ -288,7 +288,7 @@ public final class Lobby {
         boolean next = !hidden;
         VISIBILITY.put(p.getUUID(), next ? 1L : 0L);
         if (next) {
-            for (ServerPlayer other : p.getServer().getPlayerList().getPlayers()) {
+            for (ServerPlayer other : p.level().getServer().getPlayerList().getPlayers()) {
                 if (other != p) p.sendSystemMessage(Msg.c(" "));
             }
             p.sendSystemMessage(Msg.c("&7Players are now &chidden&7."));

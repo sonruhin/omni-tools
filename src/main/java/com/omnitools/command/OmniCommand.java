@@ -54,6 +54,33 @@ public final class OmniCommand {
                             send(c.getSource(), "&bServer running: &f" + PackHttp.running());
                             return 1;
                         })))
+                .then(Commands.literal("admin").requires(Perm::admin).executes(c -> {
+                    com.omnitools.admin.AdminUi.open(c.getSource().getPlayerOrException());
+                    return 1;
+                }))
+                .then(Commands.literal("lobby").executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    if (Cfg.get().lobby.enabled) com.omnitools.lobby.Lobby.teleportSpawn(p);
+                    else send(c.getSource(), "&cLobby module is disabled.");
+                    return 1;
+                }))
+                .then(Commands.literal("econ").executes(c -> {
+                    com.omnitools.economy.Economy.openShop(c.getSource().getPlayerOrException());
+                    return 1;
+                }))
+                .then(Commands.literal("social").executes(c -> {
+                    com.omnitools.social.Clans.open(c.getSource().getPlayerOrException(), 0);
+                    return 1;
+                }))
+                .then(Commands.literal("duel").executes(c -> {
+                    com.omnitools.combat.Duels.open(c.getSource().getPlayerOrException());
+                    return 1;
+                }))
+                .then(Commands.literal("ac").requires(Perm::staff).executes(c -> {
+                    send(c.getSource(), "&4Anti-cheat &7enabled: &f" + Cfg.get().anticheat.enabled
+                            + " &8| preset: &f" + Cfg.get().anticheat.preset);
+                    return 1;
+                }))
                 .then(Commands.literal("font")
                         .executes(c -> {
                             ServerPlayer p = c.getSource().getPlayerOrException();
@@ -74,6 +101,8 @@ public final class OmniCommand {
                         })));
 
         dispatcher.register(root);
+        PlayerCommands.register(dispatcher);
+        AdminCommands.register(dispatcher);
     }
 
     private static int packStatus(CommandSourceStack src) {
