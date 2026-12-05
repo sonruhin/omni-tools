@@ -1,0 +1,85 @@
+package com.omnitools.ui;
+
+import com.omnitools.core.Msg;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** ItemStack building helpers shared by every GUI. */
+public final class Icons {
+    private Icons() {}
+
+    public static ItemStack of(Item item, String name, String... lore) {
+        return of(new ItemStack(item), name, lore);
+    }
+
+    public static ItemStack of(ItemStack stack, String name, String... lore) {
+        stack.set(DataComponents.CUSTOM_NAME, Msg.c(name));
+        if (lore.length > 0) {
+            List<Component> lines = new ArrayList<>();
+            for (String l : lore) lines.add(l == null ? Component.empty() : Msg.c(l));
+            stack.set(DataComponents.LORE, new ItemLore(lines));
+        }
+        return stack;
+    }
+
+    public static ItemStack glow(ItemStack stack) {
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        return stack;
+    }
+
+    public static ItemStack filler() {
+        return of(Items.GRAY_STAINED_GLASS_PANE, "&8", "&7");
+    }
+
+    public static ItemStack fillerColored(Item pane) {
+        return of(pane, "&8");
+    }
+
+    public static ItemStack back() {
+        return of(Items.ARROW, "&c&l✖ Back", "&7Click to go back");
+    }
+
+    public static ItemStack close() {
+        return of(Items.BARRIER, "&c&lClose", "&7Click to close");
+    }
+
+    public static ItemStack next() {
+        return of(Items.SPECTRAL_ARROW, "&a&lNext »", "&7Next page");
+    }
+
+    public static ItemStack prev() {
+        return of(Items.ARROW, "&a&l« Previous", "&7Previous page");
+    }
+
+    public static ItemStack info(String title, String... lore) {
+        return of(Items.PAPER, title, lore);
+    }
+
+    public static ItemStack stat(String name, String value) {
+        return of(Items.BOOK, "&b" + name, "&f" + value);
+    }
+
+    public static ItemStack toggle(String name, boolean on, String... extra) {
+        ItemStack s = of(on ? Items.LIME_DYE : Items.RED_DYE, name, prepend(extra, on ? "&aEnabled" : "&cDisabled"));
+        return on ? glow(s) : s;
+    }
+
+    public static ItemStack playerHead(ServerPlayer p, String name, String... lore) {
+        return of(Items.PLAYER_HEAD, name, prepend(lore, "&8" + p.getUUID()));
+    }
+
+    private static String[] prepend(String[] arr, String first) {
+        String[] out = new String[arr.length + 1];
+        out[0] = first;
+        System.arraycopy(arr, 0, out, 1, arr.length);
+        return out;
+    }
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "omnitools",
+  "version": "${version}",
+  "name": "OmniTools",
+  "description": "OmniTools v3: all-in-one Fabric server suite - auto resource pack, acoustic admin UI, lobby, worlds, economy, social, combat, progression, anti-cheat and performance.",
+  "authors": ["SONRUHIN"],
+  "contact": {"homepage": "https://github.com/sonruhin/omni-tools"},
+  "license": "MIT",
+  "icon": "assets/omnitools/icon_128.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.omnitools.OmniTools"],
+    "client": ["com.omnitools.client.OmniToolsClient"]
+  },
+  "mixins": [
+    {"config": "omnitools.mixins.json", "environment": "*"}
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
