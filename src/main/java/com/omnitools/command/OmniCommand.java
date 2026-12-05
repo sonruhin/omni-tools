@@ -146,6 +146,7 @@ public final class OmniCommand {
         }));
         PlayerCommands.register(dispatcher);
         AdminCommands.register(dispatcher);
+        Essentials.register(dispatcher);
     }
 
     private static int packStatus(CommandSourceStack src) {

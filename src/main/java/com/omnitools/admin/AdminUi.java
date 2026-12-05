@@ -107,6 +107,22 @@ public final class AdminUi {
                         "&7Preset: &f" + Cfg.get().anticheat.preset,
                         "&7Punish: &f" + Cfg.get().anticheat.punishLadder),
                 p2 -> UiService.open(p2, anticheat(p2)));
+        panel.put(28, Icons.icon("world", "&2&lWorlds",
+                        "&7Dimensions: &f" + Cfg.get().worlds.dimensions.size(),
+                        "&7Resets: &f" + Cfg.get().worlds.resets.size()),
+                p2 -> UiService.open(p2, worlds(p2)));
+        panel.put(29, Icons.icon("map", "&b&lLobby",
+                        "&7Enabled: " + onOff(Cfg.get().lobby.enabled),
+                        "&7Spawn set: " + onOff(Cfg.get().lobby.spawnSet)),
+                p2 -> UiService.open(p2, lobby(p2)));
+        panel.put(30, Icons.icon("gift", "&d&lHoliday",
+                        "&7Enabled: " + onOff(Cfg.get().holiday.enabled),
+                        "&7New Year: " + onOff(Cfg.get().holiday.newYear)),
+                p2 -> UiService.open(p2, holiday(p2)));
+        panel.put(31, Icons.icon("tag", "&6&lClaims / Bounties",
+                        "&7Land claims & bounties",
+                        "&7Manage player systems"),
+                p2 -> UiService.open(p2, claimsBounties(p2)));
         panel.put(26, Icons.icon("reload", "&6&lReload Config",
                         "&7Re-read config.json live"),
                 p2 -> {
@@ -577,6 +593,128 @@ public final class AdminUi {
         }
         panel.put(45, Icons.back(), p2 -> UiService.open(p2, home(p2)));
         panel.put(53, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel worlds(ServerPlayer p) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &2Worlds", 5);
+        panel.fill(Icons.filler());
+        var worlds = Cfg.get().worlds;
+        panel.put(10, Icons.info("&2&lWorld Manager",
+                "&7Dimensions: &f" + worlds.dimensions.size(),
+                "&7Resets: &f" + worlds.resets.size(),
+                "&7Use /omni admin for config"));
+        int slot = 19;
+        for (var dim : worlds.dimensions) {
+            if (slot > 25) break;
+            panel.put(slot++, Icons.of(net.minecraft.world.item.Items.GRASS_BLOCK,
+                    "&a" + dim.name,
+                    "&7ID: &f" + dim.id,
+                    "&7Type: &f" + dim.type,
+                    "&7Spawn: &f" + (int) dim.spawnX + " " + (int) dim.spawnY + " " + (int) dim.spawnZ));
+        }
+        panel.put(28, Icons.of(net.minecraft.world.item.Items.CLOCK, "&e&lRun reset now",
+                        "&7Runs first configured reset job"),
+                p2 -> {
+                    if (worlds.resets.isEmpty()) {
+                        p2.sendSystemMessage(Msg.c("&cNo reset jobs configured in config.json."));
+                    } else {
+                        com.omnitools.world.WorldReset.start(worlds.resets.get(0));
+                        p2.sendSystemMessage(Msg.c("&aReset started: &f" + worlds.resets.get(0).id));
+                        Audit.log(p2.getName().getString(), "world-reset", worlds.resets.get(0).id);
+                    }
+                    UiService.open(p2, worlds(p2));
+                });
+        panel.put(36, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(44, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel lobby(ServerPlayer p) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bLobby", 5);
+        panel.fill(Icons.filler());
+        var l = Cfg.get().lobby;
+        panel.put(10, Icons.toggle("&b&lLobby enabled", l.enabled), p2 -> {
+            l.enabled = !l.enabled; Cfg.save(); UiService.open(p2, lobby(p2));
+        });
+        panel.put(11, Icons.of(net.minecraft.world.item.Items.COMPASS, "&a&lSet spawn here",
+                        "&7Saves your position as lobby spawn"),
+                p2 -> {
+                    l.spawnSet = true;
+                    l.world = p2.level().dimension().identifier().toString();
+                    l.spawnX = p2.getX(); l.spawnY = p2.getY(); l.spawnZ = p2.getZ();
+                    l.spawnYaw = p2.getYRot(); l.spawnPitch = p2.getXRot();
+                    Cfg.save();
+                    Audit.log(p2.getName().getString(), "lobby-spawn", l.world);
+                    p2.sendSystemMessage(Msg.c("&aLobby spawn set."));
+                    UiService.open(p2, lobby(p2));
+                });
+        panel.put(12, Icons.of(net.minecraft.world.item.Items.ENDER_PEARL, "&b&lTeleport to spawn",
+                        "&7Go to lobby spawn now"),
+                p2 -> {
+                    com.omnitools.lobby.Lobby.teleportSpawn(p2);
+                    p2.sendSystemMessage(Msg.c("&aTeleported to lobby spawn."));
+                });
+        panel.put(13, Icons.toggle("&e&lVoid rescue", l.voidRescue,
+                "&7Teleport from void below Y " + (int) l.voidY), p2 -> {
+            l.voidRescue = !l.voidRescue; Cfg.save(); UiService.open(p2, lobby(p2));
+        });
+        panel.put(14, Icons.toggle("&e&lProtect blocks", l.protectBlocks), p2 -> {
+            l.protectBlocks = !l.protectBlocks; Cfg.save(); UiService.open(p2, lobby(p2));
+        });
+        panel.put(15, Icons.toggle("&e&lHunger lock", l.hungerLock), p2 -> {
+            l.hungerLock = !l.hungerLock; Cfg.save(); UiService.open(p2, lobby(p2));
+        });
+        panel.put(16, Icons.toggle("&e&lDouble jump", l.doubleJump), p2 -> {
+            l.doubleJump = !l.doubleJump; Cfg.save(); UiService.open(p2, lobby(p2));
+        });
+        panel.put(19, Icons.of(net.minecraft.world.item.Items.NETHER_STAR, "&d&lHotbar items",
+                "&7Join items: &f" + l.joinItems.size(),
+                "&7Edit in config.json"), p2 -> UiService.open(p2, lobby(p2)));
+        panel.put(36, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(44, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel holiday(ServerPlayer p) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &dHoliday", 5);
+        panel.fill(Icons.filler());
+        var h = Cfg.get().holiday;
+        panel.put(10, Icons.toggle("&d&lHoliday enabled", h.enabled), p2 -> {
+            h.enabled = !h.enabled; Cfg.save(); UiService.open(p2, holiday(p2));
+        });
+        panel.put(11, Icons.toggle("&b&lNew Year mode", h.newYear), p2 -> {
+            h.newYear = !h.newYear; Cfg.save(); UiService.open(p2, holiday(p2));
+        });
+        panel.put(12, Icons.of(net.minecraft.world.item.Items.SNOWBALL, "&f&lSnowball arena",
+                        "&7Give snowball item now"),
+                p2 -> {
+                    p2.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SNOWBALL, 16));
+                    p2.sendSystemMessage(Msg.c("&aGave 16 snowballs."));
+                });
+        panel.put(13, Icons.of(net.minecraft.world.item.Items.FIREWORK_ROCKET, "&e&lFireworks",
+                        "&7Fireworks run at midnight",
+                        "&7when holiday.newYear is on"),
+                p2 -> p2.sendSystemMessage(Msg.c("&dFireworks are automatic at midnight (holiday.newYear=true).")));
+        panel.put(14, Icons.of(net.minecraft.world.item.Items.CHEST, "&6&lOpen Advent",
+                        "&7Open advent calendar"),
+                com.omnitools.holiday.Holiday::openAdvent);
+        panel.put(36, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(44, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel claimsBounties(ServerPlayer p) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &6Claims & Bounties", 4);
+        panel.fill(Icons.filler());
+        panel.put(10, Icons.of(net.minecraft.world.item.Items.GOLDEN_SHOVEL, "&6&lClaims",
+                "&7Open claims panel"), com.omnitools.social.Claims::open);
+        panel.put(12, Icons.of(net.minecraft.world.item.Items.IRON_SWORD, "&c&lBounties",
+                "&7Open bounties panel"), p2 -> com.omnitools.economy.Bounties.open(p2, 0));
+        panel.put(14, Icons.of(net.minecraft.world.item.Items.PLAYER_HEAD, "&e&lClans",
+                "&7Open clans panel"), p2 -> com.omnitools.social.Clans.open(p2, 0));
+        panel.put(27, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(35, Icons.close(), UiService::close);
         return panel;
     }
 
