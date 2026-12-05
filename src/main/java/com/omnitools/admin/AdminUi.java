@@ -681,9 +681,10 @@ public final class AdminUi {
         panel.put(20, Icons.toggle("&e&lDouble jump", l.doubleJump), p2 -> {
             l.doubleJump = !l.doubleJump; Cfg.save(); UiService.open(p2, lobby(p2));
         });
-        panel.put(21, Icons.of(net.minecraft.world.item.Items.NETHER_STAR, "&d&lHotbar items",
-                "&7Join items: &f" + l.joinItems.size(),
-                "&7Edit in config.json"), p2 -> UiService.open(p2, lobby(p2)));
+        panel.put(21, Icons.of(net.minecraft.world.item.Items.NETHER_STAR, "&d&lLobby info",
+                "&7World: &f" + l.spawnWorld,
+                "&7Title: &f" + com.omnitools.core.Msg.strip(l.title)),
+                p2 -> UiService.open(p2, lobby(p2)));
         panel.put(36, Icons.back(), p2 -> UiService.open(p2, home(p2)));
         panel.put(44, Icons.close(), UiService::close);
         return panel;
@@ -696,8 +697,8 @@ public final class AdminUi {
         panel.put(10, Icons.toggle("&d&lHoliday enabled", h.enabled), p2 -> {
             h.enabled = !h.enabled; Cfg.save(); UiService.open(p2, holiday(p2));
         });
-        panel.put(11, Icons.toggle("&b&lNew Year mode", h.newYear), p2 -> {
-            h.newYear = !h.newYear; Cfg.save(); UiService.open(p2, holiday(p2));
+        panel.put(11, Icons.toggle("&b&lFireworks at midnight", h.fireworksAtMidnight), p2 -> {
+            h.fireworksAtMidnight = !h.fireworksAtMidnight; Cfg.save(); UiService.open(p2, holiday(p2));
         });
         panel.put(12, Icons.of(net.minecraft.world.item.Items.SNOWBALL, "&f&lSnowball arena",
                         "&7Give snowball item now"),
