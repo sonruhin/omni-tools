@@ -123,6 +123,10 @@ public final class AdminUi {
                         "&7Land claims & bounties",
                         "&7Manage player systems"),
                 p2 -> UiService.open(p2, claimsBounties(p2)));
+        panel.put(32, Icons.of(Items.COMMAND_BLOCK, "&d&lMore Systems",
+                        "&7Ranks, Quests, Crates, Shop, Wheel, RTP, Homes...",
+                        "&7All modules & commands"),
+                p2 -> UiService.open(p2, moreSystems(p2)));
         panel.put(26, Icons.icon("reload", "&6&lReload Config",
                         "&7Re-read config.json live"),
                 p2 -> {
@@ -563,7 +567,8 @@ public final class AdminUi {
         Panel panel = Panel.of("&f&lOMNITOOLS &8» &bAnti-Cheat", 6);
         panel.fill(Icons.filler());
         Cfg.AntiCheat ac = Cfg.get().anticheat;
-        panel.put(10, Icons.toggle("&4&lEnabled", ac.enabled, "&7Preset: &f" + ac.preset), p2 -> {
+        panel.put(10, Icons.toggle("&4&lEnabled", ac.enabled, "&7Preset: &f" + ac.preset,
+                "&7Grim: &f" + com.omnitools.anticheat.GrimBridge.status()), p2 -> {
             ac.enabled = !ac.enabled;
             Cfg.save();
             UiService.open(p2, anticheat(p2));
@@ -732,6 +737,124 @@ public final class AdminUi {
         return panel;
     }
 
+
+    private static Panel moreSystems(ServerPlayer p) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &dMore Systems", 6);
+        panel.fill(Icons.filler());
+        panel.put(10, Icons.of(Items.BOOK, "&6&lQuests", "&7Open quests panel"), p2 -> com.omnitools.progression.Quests.open(p2));
+        panel.put(11, Icons.of(Items.EXPERIENCE_BOTTLE, "&a&lSkills", "&7Open skills panel"), p2 -> com.omnitools.progression.Skills.open(p2));
+        panel.put(12, Icons.of(Items.NETHER_STAR, "&d&lBattle Pass", "&7Open battle pass"), p2 -> com.omnitools.progression.BattlePass.open(p2));
+        panel.put(13, Icons.of(Items.RED_BED, "&b&lHomes", "&7Open homes panel"), p2 -> com.omnitools.progression.Homes.open(p2));
+        panel.put(14, Icons.of(Items.ENDER_EYE, "&5&lWarps", "&7Open warps panel"), p2 -> com.omnitools.progression.Warps.open(p2));
+        panel.put(15, Icons.of(Items.ENDER_PEARL, "&b&lRTP", "&7Random teleport now"), p2 -> { { String err=com.omnitools.progression.Rtp.random(p2); if(err!=null) p2.sendSystemMessage(Msg.c("&c"+err)); UiService.close(p2); } });
+        panel.put(16, Icons.of(Items.SUNFLOWER, "&e&lWheel", "&7Open reward wheel"), p2 -> com.omnitools.progression.Wheel.open(p2));
+        panel.put(19, Icons.of(Items.CHEST, "&6&lCrates", "&7Open crates"), p2 -> com.omnitools.progression.Crates.openMenu(p2));
+        panel.put(20, Icons.of(Items.EMERALD, "&a&lShop", "&7Open shop"), p2 -> { p2.sendSystemMessage(Msg.c("&eShop: &f/shop")); try{p2.getServer().getCommands().performPrefixedCommand(p2.createCommandSourceStack().withPermission(2), "shop");}catch(Throwable ignored){} UiService.close(p2); });
+        panel.put(21, Icons.of(Items.GOLD_INGOT, "&6&lAuction House", "&7Open auction"), p2 -> com.omnitools.economy.Auction.open(p2, 0));
+        panel.put(22, Icons.of(Items.IRON_SWORD, "&c&lDuels", "&7Open duels panel"), p2 -> com.omnitools.combat.Duels.open(p2));
+        panel.put(23, Icons.of(Items.DIAMOND_SWORD, "&c&lArenas", "&7List/create arenas (command)"), p2 -> { p2.sendSystemMessage(Msg.c("&eUse: &f/arenaadmin create <name>")); UiService.open(p2, moreSystems(p2)); });
+        panel.put(24, Icons.of(Items.SHIELD, "&b&lKits", "&7Open kits"), p2 -> com.omnitools.combat.Kits.open(p2));
+        panel.put(25, Icons.of(Items.BEACON, "&d&lKOTH", "&7Start/stop KOTH"), p2 -> { com.omnitools.combat.Koth.start(); p2.sendSystemMessage(Msg.c("&aKOTH started (if configured).")); UiService.open(p2, moreSystems(p2)); });
+        panel.put(28, Icons.of(Items.TNT, "&c&lSupply Drop", "&7Force a supply drop"), p2 -> { com.omnitools.combat.SupplyDrops.force(); p2.sendSystemMessage(Msg.c("&aSupply drop triggered.")); UiService.open(p2, moreSystems(p2)); });
+        panel.put(29, Icons.of(Items.WRITABLE_BOOK, "&e&lBroadcast", "&7Use /broadcast <msg>"), p2 -> { p2.sendSystemMessage(Msg.c("&eUse: &f/broadcast <message>")); UiService.open(p2, moreSystems(p2)); });
+        panel.put(30, Icons.of(Items.NAME_TAG, "&b&lRanks", "&7Ranks/permissions info"), p2 -> UiService.open(p2, ranksPanel(p2)));
+        panel.put(31, Icons.of(Items.OAK_SIGN, "&a&lSigns/Triggers", "&7Sign & trigger info"), p2 -> UiService.open(p2, triggersPanel(p2)));
+        panel.put(32, Icons.of(Items.VILLAGER_SPAWN_EGG, "&a&lNPCs/Holograms", "&7NPC & hologram info"), p2 -> UiService.open(p2, npcPanel(p2)));
+        panel.put(33, Icons.of(Items.MAP, "&e&lRegions/Claims", "&7Region & claim tools"), p2 -> com.omnitools.social.Claims.open(p2));
+        panel.put(34, Icons.of(Items.PLAYER_HEAD, "&d&lPremium/SMP", "&7Premium & SMP modules"), p2 -> UiService.open(p2, premiumPanel(p2)));
+        panel.put(37, Icons.of(Items.CLOCK, "&b&lSchedulers/Events", "&7Events & schedules"), p2 -> UiService.open(p2, eventsPanel(p2)));
+        panel.put(38, Icons.of(Items.COMMAND_BLOCK_MINECART, "&c&lAntiCheat (full)", "&7All AC checks"), p2 -> UiService.open(p2, anticheat(p2)));
+        panel.put(39, Icons.of(Items.GRASS_BLOCK, "&2&lWorlds/Reset", "&7World manager"), p2 -> UiService.open(p2, worlds(p2)));
+        panel.put(40, Icons.of(Items.BOOKSHELF, "&f&lReload All", "&7Reload config & modules"), p2 -> {
+            Cfg.load();
+            com.omnitools.resources.PackBuilder.build();
+            com.omnitools.resources.PackDistributor.startHttp();
+            Cfg.save();
+            Audit.log(p2.getName().getString(), "reload", "all");
+            p2.sendSystemMessage(Msg.c("&aReloaded config, pack, and modules."));
+            UiService.open(p2, moreSystems(p2));
+        });
+        panel.put(45, Icons.back(), p2 -> UiService.open(p2, home(p2)));
+        panel.put(53, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel ranksPanel(ServerPlayer p) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bRanks & Perms", 5);
+        panel.fill(Icons.filler());
+        panel.put(10, Icons.info("&b&lRanks",
+                "&7Ranks are configured in config.json (ranks).",
+                "&7Use LuckPerms for permissions (detected).",
+                "&7Commands:",
+                "&f/rank &7- show rank info",
+                "&f/omni-admin &7- admin panel"));
+        panel.put(12, Icons.of(Items.PAPER, "&e&lLuckPerms", "&7Open LuckPerms status"), p2 -> {
+            boolean lp = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("luckperms");
+            p2.sendSystemMessage(Msg.c(lp ? "&aLuckPerms is installed." : "&cLuckPerms not found."));
+            UiService.open(p2, ranksPanel(p2));
+        });
+        panel.put(36, Icons.back(), p2 -> UiService.open(p2, moreSystems(p2)));
+        panel.put(44, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel triggersPanel(ServerPlayer p) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &aSigns & Triggers", 4);
+        panel.fill(Icons.filler());
+        panel.put(10, Icons.info("&a&lTriggers/Signs",
+                "&7Click-signs, triggers and aliases are available",
+                "&7via commands/config (ported module set).",
+                "&f/omni alias &7- alias commands",
+                "&f/omni sign &7- sign actions"));
+        panel.put(27, Icons.back(), p2 -> UiService.open(p2, moreSystems(p2)));
+        panel.put(35, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel npcPanel(ServerPlayer p) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &aNPCs & Holograms", 4);
+        panel.fill(Icons.filler());
+        panel.put(10, Icons.info("&a&lNPCs / Holograms",
+                "&7NPC and hologram systems are ported modules.",
+                "&7Use commands to place/manage:",
+                "&f/omni npc &7- npc tools",
+                "&f/omni holo &7- hologram tools"));
+        panel.put(27, Icons.back(), p2 -> UiService.open(p2, moreSystems(p2)));
+        panel.put(35, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel premiumPanel(ServerPlayer p) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &dPremium / SMP", 4);
+        panel.fill(Icons.filler());
+        panel.put(10, Icons.info("&d&lPremium",
+                "&7Premium features & packs.",
+                "&7Configure in config.json premium section."));
+        panel.put(12, Icons.info("&b&lSMP",
+                "&7SMP utilities (homes/warps/rtp/tpa/claims).",
+                "&7All available in player menu & commands."));
+        panel.put(27, Icons.back(), p2 -> UiService.open(p2, moreSystems(p2)));
+        panel.put(35, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel eventsPanel(ServerPlayer p) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bEvents & Schedules", 4);
+        panel.fill(Icons.filler());
+        panel.put(10, Icons.info("&b&lEvents",
+                "&7World reset schedules: &f" + Cfg.get().worlds.resets.size(),
+                "&7Lag clear: " + onOff(Cfg.get().perf.lagClear),
+                "&7Use /worldreset <id> to run a reset."));
+        panel.put(12, Icons.of(Items.CLOCK, "&e&lRun first reset", "&7Trigger configured reset"), p2 -> {
+            var resets = Cfg.get().worlds.resets;
+            if (resets.isEmpty()) p2.sendSystemMessage(Msg.c("&cNo reset jobs configured."));
+            else { com.omnitools.world.WorldReset.start(resets.get(0)); p2.sendSystemMessage(Msg.c("&aReset started.")); }
+            UiService.open(p2, eventsPanel(p2));
+        });
+        panel.put(27, Icons.back(), p2 -> UiService.open(p2, moreSystems(p2)));
+        panel.put(35, Icons.close(), UiService::close);
+        return panel;
+    }
     // ---- helpers ----
     private static void homeRefresh(ServerPlayer p) {
         if (UiService.hasOpenPanel(p)) UiService.open(p, home(p));
