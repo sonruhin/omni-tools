@@ -12,6 +12,7 @@ import java.util.Map;
  */
 public final class Cfg {
     // ---- general ----
+    public int configVersion = 2;
     public String locale = "en";
     public String prefix = "<gradient:#7ef9ff:#a86bff>OmniTools</gradient> &8» &7";
     public boolean debug = false;
@@ -89,8 +90,8 @@ public final class Cfg {
         public boolean enabled = true;
         public int port = 25580;
         public String publicUrl = "";
-        public boolean force = false;
-        public String prompt = "&bOmniTools &7resources: &ffonts, UI icons, acoustic sounds and New Year visuals";
+        public boolean force = true;
+        public String prompt = "&b&lOmniTools &8» &7accept the server textures &f(resource pack)&7 to see the full UI";
         public int rebuildMinutes = 30;
     }
 
@@ -381,6 +382,11 @@ public final class Cfg {
     public static Cfg sanitize(Cfg c) {
         if (c.modules == null) c.modules = new Modules();
         if (c.pack == null) c.pack = new Pack();
+        if (c.configVersion < 2) {
+            // v3.0.1: the UI is a client resource pack, so every player must load it.
+            c.pack.force = true;
+            c.configVersion = 2;
+        }
         if (c.acoustic == null) c.acoustic = new Acoustic();
         if (c.fonts == null) c.fonts = new Fonts();
         if (c.fonts.surfaces == null || c.fonts.surfaces.isEmpty()) {

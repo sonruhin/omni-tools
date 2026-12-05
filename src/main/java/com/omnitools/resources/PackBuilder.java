@@ -48,7 +48,8 @@ public final class PackBuilder {
             "assets/omnitools/sounds/ui/close.ogg",
             "assets/omnitools/sounds/ui/toggle.ogg",
             "assets/omnitools/sounds/ui/success.ogg",
-            "assets/omnitools/lang/en_us.json"
+            "assets/omnitools/lang/en_us.json",
+            "assets/minecraft/textures/gui/container/generic_54.png"
     );
 
     private static final long FIXED_TIME = 315532800000L; // 1980-01-01
@@ -83,7 +84,7 @@ public final class PackBuilder {
                 "  \"pack\": {\n" +
                 "    \"pack_format\": 75,\n" +
                 "    \"supported_formats\": { \"min_inclusive\": 55, \"max_inclusive\": 120 },\n" +
-                "    \"description\": \"OmniTools v3 resources: fonts, UI icons, acoustic cues\"\n" +
+                "    \"description\": \"OmniTools UI: dark menus, smooth font, icons and acoustic cues\"\n" +
                 "  }\n" +
                 "}\n";
     }
@@ -94,12 +95,16 @@ public final class PackBuilder {
         int n = 0;
         try {
             if (Files.isDirectory(self)) {
-                try (Stream<Path> walk = Files.walk(self.resolve("assets/omnitools"))) {
-                    for (Path p : walk.toList()) {
-                        if (!Files.isRegularFile(p)) continue;
-                        String rel = self.relativize(p).toString().replace('\\', '/');
-                        entries.put(rel, Files.readAllBytes(p));
-                        n++;
+                for (String prefix : new String[]{"assets/omnitools", "assets/minecraft"}) {
+                    Path root = self.resolve(prefix);
+                    if (!Files.isDirectory(root)) continue;
+                    try (Stream<Path> walk = Files.walk(root)) {
+                        for (Path p : walk.toList()) {
+                            if (!Files.isRegularFile(p)) continue;
+                            String rel = self.relativize(p).toString().replace('\\', '/');
+                            entries.put(rel, Files.readAllBytes(p));
+                            n++;
+                        }
                     }
                 }
                 return n;
@@ -108,7 +113,9 @@ public final class PackBuilder {
                 var en = zip.entries();
                 while (en.hasMoreElements()) {
                     ZipEntry e = en.nextElement();
-                    if (e.isDirectory() || !e.getName().startsWith("assets/omnitools/")) continue;
+                    if (e.isDirectory()) continue;
+                    String name = e.getName();
+                    if (!name.startsWith("assets/omnitools/") && !name.startsWith("assets/minecraft/")) continue;
                     try (InputStream in = zip.getInputStream(e)) {
                         entries.put(e.getName(), in.readAllBytes());
                         n++;

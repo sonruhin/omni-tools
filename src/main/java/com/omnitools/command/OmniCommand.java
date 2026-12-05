@@ -1,6 +1,7 @@
 package com.omnitools.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.omnitools.OmniTools;
 import com.omnitools.core.Cfg;
@@ -49,6 +50,36 @@ public final class OmniCommand {
                             send(c.getSource(), "&aPack pushed to you.");
                             return 1;
                         }))
+                        .then(Commands.literal("pushall").requires(Perm::admin).executes(c -> {
+                            int n = 0;
+                            for (ServerPlayer p : c.getSource().getServer().getPlayerList().getPlayers()) {
+                                PackDistributor.push(p);
+                                n++;
+                            }
+                            send(c.getSource(), "&aPack pushed to &f" + n + " &aplayer(s).");
+                            return 1;
+                        }))
+                        .then(Commands.literal("url").requires(Perm::admin)
+                                .then(Commands.argument("address", StringArgumentType.greedyString()).executes(c -> {
+                                    Cfg.get().pack.publicUrl = StringArgumentType.getString(c, "address");
+                                    Cfg.save();
+                                    PackDistributor.rebuild();
+                                    send(c.getSource(), "&aPack address set to &f" + PackHttp.publicUrl());
+                                    return 1;
+                                })))
+                        .then(Commands.literal("force").requires(Perm::admin)
+                                .then(Commands.literal("on").executes(c -> {
+                                    Cfg.get().pack.force = true;
+                                    Cfg.save();
+                                    send(c.getSource(), "&aResource pack is now &lrequired&r&a for every player.");
+                                    return 1;
+                                }))
+                                .then(Commands.literal("off").executes(c -> {
+                                    Cfg.get().pack.force = false;
+                                    Cfg.save();
+                                    send(c.getSource(), "&eResource pack is now optional.");
+                                    return 1;
+                                })))
                         .then(Commands.literal("test").executes(c -> {
                             send(c.getSource(), "&bPack URL: &f" + PackHttp.publicUrl() + "/pack/" + PackDistributor.sha1() + ".zip");
                             send(c.getSource(), "&bServer running: &f" + PackHttp.running());

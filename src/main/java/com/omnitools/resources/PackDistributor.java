@@ -37,15 +37,19 @@ public final class PackDistributor {
     }
 
     public static void push(ServerPlayer player) {
-        if (built == null || !Cfg.get().pack.enabled) return;
+        if (!Cfg.get().pack.enabled) return;
+        if (built == null) rebuild();
+        if (built == null) return;
         STATES.put(player.getUUID(), null);
         String url = PackHttp.packUrl(built.sha1());
         Optional<net.minecraft.network.chat.Component> prompt = Cfg.get().pack.prompt.isBlank()
                 ? Optional.empty() : Optional.of(Msg.c(Cfg.get().pack.prompt));
+        // A loopback address can never be downloaded by another device: never hard-kick in that case.
+        boolean required = Cfg.get().pack.force && !url.contains("127.0.0.1") && !url.contains("localhost");
         ClientboundResourcePackPushPacket packet = new ClientboundResourcePackPushPacket(
-                built.id(), url, built.sha1(), Cfg.get().pack.force, prompt);
+                built.id(), url, built.sha1(), required, prompt);
         player.connection.send(packet);
-        Log.debug("Pushed pack to " + player.getName().getString() + " -> " + url);
+        Log.debug("Pushed pack to " + player.getName().getString() + " -> " + url + (required ? " (required)" : ""));
     }
 
     /** Called from the packet mixin for every resource pack status the client reports. */

@@ -4,6 +4,7 @@
   "package": "com.omnitools.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "PlayerAccessor",
     "ServerCommonPacketListenerMixin"
   ],
   "injectors": {

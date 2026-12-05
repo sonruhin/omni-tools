@@ -3,6 +3,7 @@ package com.omnitools.ui;
 import com.omnitools.core.Msg;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -14,17 +15,25 @@ import java.util.List;
 
 /** ItemStack building helpers shared by every GUI. */
 public final class Icons {
+    /** Smooth Poppins face shipped in the forced OmniTools pack. */
+    public static final Identifier UI_FONT = Identifier.fromNamespaceAndPath("omnitools", "smooth");
+
     private Icons() {}
+
+    /** Text styled with the pack's UI font (falls back to vanilla glyphs when the pack is absent). */
+    public static net.minecraft.network.chat.MutableComponent ui(String raw) {
+        return Msg.c(raw).withStyle(style -> style.withFont(UI_FONT));
+    }
 
     public static ItemStack of(Item item, String name, String... lore) {
         return of(new ItemStack(item), name, lore);
     }
 
     public static ItemStack of(ItemStack stack, String name, String... lore) {
-        stack.set(DataComponents.CUSTOM_NAME, Msg.c(name));
+        stack.set(DataComponents.CUSTOM_NAME, ui(name));
         if (lore.length > 0) {
             List<Component> lines = new ArrayList<>();
-            for (String l : lore) lines.add(l == null ? Component.empty() : Msg.c(l));
+            for (String l : lore) lines.add(l == null ? Component.empty() : ui(l));
             stack.set(DataComponents.LORE, new ItemLore(lines));
         }
         return stack;
@@ -36,7 +45,7 @@ public final class Icons {
     }
 
     public static ItemStack filler() {
-        return of(Items.GRAY_STAINED_GLASS_PANE, "&8", "&7");
+        return of(Items.BLACK_STAINED_GLASS_PANE, "&8 ");
     }
 
     public static ItemStack fillerColored(Item pane) {
