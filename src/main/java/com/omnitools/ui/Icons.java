@@ -3,9 +3,6 @@ package com.omnitools.ui;
 import com.omnitools.core.Msg;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FontDescription;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -17,14 +14,11 @@ import java.util.List;
 
 /** ItemStack building helpers shared by every GUI. */
 public final class Icons {
-    /** Smooth Poppins face shipped in the forced OmniTools pack. */
-    public static final Identifier UI_FONT = Identifier.fromNamespaceAndPath("omnitools", "smooth");
-
     private Icons() {}
 
-    /** Text styled with the pack's UI font (falls back to vanilla glyphs when the pack is absent). */
+    /** Text for every OmniTools surface, on the vanilla font: the pack faces never box out glyphs. */
     public static net.minecraft.network.chat.MutableComponent ui(String raw) {
-        return Msg.c(raw).withStyle(style -> style.withFont(new FontDescription.Resource(UI_FONT)));
+        return Msg.c(raw);
     }
 
     public static ItemStack of(Item item, String name, String... lore) {
@@ -57,8 +51,9 @@ public final class Icons {
         return stack;
     }
 
+    /** Invisible grid filler: empty cells stay clean so the dark wells of the new design show through. */
     public static ItemStack filler() {
-        return of(Items.BLACK_STAINED_GLASS_PANE, "&8 ");
+        return net.minecraft.world.item.ItemStack.EMPTY;
     }
 
     public static ItemStack fillerColored(Item pane) {

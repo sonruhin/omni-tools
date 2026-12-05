@@ -107,20 +107,20 @@ public final class Cfg {
         public boolean enabled = true;
         public Map<String, String> surfaces = new LinkedHashMap<>();
         public Fonts() {
-            surfaces.put("chat", "omnitools:smooth");
-            surfaces.put("scoreboard", "omnitools:pixel_clean");
-            surfaces.put("tablist", "omnitools:smooth");
-            surfaces.put("bossbar", "omnitools:smooth3d");
-            surfaces.put("actionbar", "omnitools:pixel_clean");
-            surfaces.put("holograms", "omnitools:smooth");
-            surfaces.put("npcs", "omnitools:smooth");
-            surfaces.put("chestTitles", "omnitools:smooth");
-            surfaces.put("dialogs", "omnitools:smooth");
-            surfaces.put("itemLore", "omnitools:smooth");
-            surfaces.put("titles", "omnitools:festive");
+            surfaces.put("chat", "minecraft:default");
+            surfaces.put("scoreboard", "minecraft:default");
+            surfaces.put("tablist", "minecraft:default");
+            surfaces.put("bossbar", "minecraft:default");
+            surfaces.put("actionbar", "minecraft:default");
+            surfaces.put("holograms", "minecraft:default");
+            surfaces.put("npcs", "minecraft:default");
+            surfaces.put("chestTitles", "minecraft:default");
+            surfaces.put("dialogs", "minecraft:default");
+            surfaces.put("itemLore", "minecraft:default");
+            surfaces.put("titles", "minecraft:default");
         }
         public String forSurface(String surface) {
-            return surfaces.getOrDefault(surface, "omnitools:smooth");
+            return surfaces.getOrDefault(surface, "minecraft:default");
         }
     }
 
