@@ -371,7 +371,8 @@ public final class PlayerCommands {
         }));
     }
 
-    private static int challenge(CommandSourceStack src, ServerPlayer target, double wager) {
+    private static int challenge(CommandSourceStack src, ServerPlayer target, double wager)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer from = src.getPlayerOrException();
         String err = Duels.challenge(from, target, wager);
         send(src, err == null ? "&aChallenge sent." : "&c" + err);
