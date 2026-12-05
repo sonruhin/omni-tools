@@ -14,7 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 public final class Net {
     public record ClientHello(int version) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<ClientHello> TYPE =
-                CustomPacketPayload.createType("omnitools:hello");
+                new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("omnitools", "hello"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ClientHello> CODEC = CustomPacketPayload.codec(
                 (ClientHello value, RegistryFriendlyByteBuf buf) -> buf.writeVarInt(value.version()),
                 (RegistryFriendlyByteBuf buf) -> new ClientHello(buf.readVarInt()));
