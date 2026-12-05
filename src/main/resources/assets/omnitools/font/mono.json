@@ -2,7 +2,7 @@
  "providers": [
   {
    "type": "ttf",
-   "file": "omnitools:font/poppins-medium.ttf",
+   "file": "poppins-medium.ttf",
    "shift": [
     0.0,
     0.0
