@@ -148,8 +148,10 @@ public final class Net {
         PayloadTypeRegistry.playS2C().register(ClosePanel.TYPE, ClosePanel.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(PanelClick.TYPE, (payload, context) ->
-                context.server().execute(() ->
-                        com.omnitools.ui.UiService.handleClick(context.player(), payload.slot())));
+                context.server().execute(() -> {
+                    com.omnitools.core.Log.info("PanelClick from " + context.player().getName().getString() + " slot=" + payload.slot());
+                    com.omnitools.ui.UiService.handleClick(context.player(), payload.slot());
+                }));
 
         ServerPlayNetworking.registerGlobalReceiver(PanelClosed.TYPE, (payload, context) ->
                 context.server().execute(() ->

@@ -60,7 +60,10 @@ public final class UiService {
     /** Entry point for a click that arrived from the client screen. */
     public static void handleClick(ServerPlayer player, int slot) {
         Session session = SESSIONS.get(player.getUUID());
-        if (session == null) return;
+        if (session == null) {
+            com.omnitools.core.Log.info("PanelClick ignored: no session for " + player.getName().getString());
+            return;
+        }
         dispatch(player, session, slot);
     }
 
@@ -78,6 +81,7 @@ public final class UiService {
         }
         Panel.Btn btn = session.panel().btn(slot);
         if (btn != null) {
+            Log.info("PanelClick dispatch slot=" + slot + " title=" + session.panel().title());
             try {
                 btn.action().accept(player);
             } catch (Throwable t) {
@@ -85,6 +89,7 @@ public final class UiService {
                 Acoustic.play(player, Acoustic.Cue.ERROR);
             }
         } else {
+            Log.info("PanelClick no button at slot=" + slot + " title=" + session.panel().title());
             Acoustic.play(player, Acoustic.Cue.SLIDER_TICK);
         }
     }
