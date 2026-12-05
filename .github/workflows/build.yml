@@ -24,15 +24,16 @@ jobs:
         if: failure()
         run: |
           set +e
-          CACHE=$(ls -d ~/.gradle/caches/fabric-loom/1.21.11 2>/dev/null || ls -d ~/.gradle/caches/fabric-loom/* | head -1)
-          echo "cache: $CACHE"
-          ls -la "$CACHE"
-          CLIENT=$(ls "$CACHE"/*.jar 2>/dev/null | head -1)
-          echo "jar: $CLIENT"
-          unzip -l "$CLIENT" | grep -iE "MouseButtonEvent|client/input|gui/screens/Screen\.class" | head -40
-          for C in net.minecraft.client.gui.screens.Screen net.minecraft.client.input.MouseButtonEvent net.minecraft.client.input.KeyEvent net.minecraft.client.gui.components.events.ContainerEventHandler; do
+          MAPPED=""
+          for J in $(find ~/.gradle/caches/fabric-loom -name "*.jar"); do
+            if unzip -l "$J" 2>/dev/null | grep -q "net/minecraft/client/gui/screens/Screen.class"; then
+              MAPPED="$J"; break
+            fi
+          done
+          echo "mapped jar: $MAPPED"
+          for C in net.minecraft.client.gui.screens.Screen net.minecraft.client.input.MouseButtonEvent net.minecraft.client.gui.GuiGraphics net.minecraft.world.item.ItemStack net.minecraft.core.registries.BuiltInRegistries net.minecraft.network.chat.Component; do
             echo "===== $C"
-            javap -classpath "$CLIENT" "$C" 2>&1 | head -90
+            javap -classpath "$MAPPED" "$C" 2>&1 | head -140
           done
       - uses: actions/upload-artifact@v4
         if: always()
