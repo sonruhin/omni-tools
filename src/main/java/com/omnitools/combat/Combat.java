@@ -71,9 +71,9 @@ public final class Combat {
 
         Cfg.Combat c = Cfg.get().combat;
         if (c.elo && !Duels.inDuel(killer.getUUID())) {
-            int expected = (int) Math.round(1.0 / (1.0 + Math.pow(10, (vd.elo - kd.elo) / 400.0)) * 32);
-            kd.elo += Math.max(1, expected);
-            vd.elo = Math.max(0, vd.elo - Math.max(1, expected / 2));
+            int gain = eloGain(kd.elo, vd.elo);
+            kd.elo += gain;
+            vd.elo = Math.max(0, vd.elo - Math.max(1, gain / 2));
         }
         double reward = 25 + Math.min(250, kd.streak * 5);
         com.omnitools.economy.Economy.give(kd, reward);
@@ -106,6 +106,12 @@ public final class Combat {
             }
         }
         Data.markDirty();
+    }
+
+    /** Pure Elo gain for the winner; used by the kill handler and covered by unit tests. */
+    public static int eloGain(int winnerElo, int loserElo) {
+        double expected = 1.0 / (1.0 + Math.pow(10, (loserElo - winnerElo) / 400.0));
+        return Math.max(1, (int) Math.round((1.0 - expected) * 32));
     }
 
     public static void tag(ServerPlayer p) {
