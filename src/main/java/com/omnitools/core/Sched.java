@@ -1,7 +1,9 @@
 package com.omnitools.core;
 
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
@@ -27,34 +29,53 @@ public final class Sched {
 
     public record TickTask(Runnable run, int periodTicks, long nextTick, String name) {}
 
+    private static boolean open() {
+        return !POOL.isShutdown() && !POOL.isTerminated();
+    }
+
     public static void async(Runnable r) {
-        POOL.execute(() -> {
-            try {
-                r.run();
-            } catch (Throwable t) {
-                Log.error("Async task failed", t);
-            }
-        });
+        if (!open()) return;
+        try {
+            POOL.execute(() -> {
+                try {
+                    r.run();
+                } catch (Throwable t) {
+                    Log.error("Async task failed", t);
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            // scheduler is shutting down: nothing to schedule onto
+        }
     }
 
     public static ScheduledFuture<?> later(Runnable r, long ms) {
-        return POOL.schedule(() -> {
-            try {
-                r.run();
-            } catch (Throwable t) {
-                Log.error("Delayed task failed", t);
-            }
-        }, ms, TimeUnit.MILLISECONDS);
+        if (!open()) return null;
+        try {
+            return POOL.schedule(() -> {
+                try {
+                    r.run();
+                } catch (Throwable t) {
+                    Log.error("Delayed task failed", t);
+                }
+            }, ms, TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException ignored) {
+            return null;
+        }
     }
 
     public static void everySeconds(Runnable r, long seconds) {
-        POOL.scheduleAtFixedRate(() -> {
-            try {
-                r.run();
-            } catch (Throwable t) {
-                Log.error("Periodic task failed", t);
-            }
-        }, seconds, seconds, TimeUnit.SECONDS);
+        if (!open()) return;
+        try {
+            POOL.scheduleAtFixedRate(() -> {
+                try {
+                    r.run();
+                } catch (Throwable t) {
+                    Log.error("Periodic task failed", t);
+                }
+            }, seconds, seconds, TimeUnit.SECONDS);
+        } catch (RejectedExecutionException ignored) {
+            // scheduler is shutting down: nothing to schedule onto
+        }
     }
 
     /** Run on the next server tick (main thread). */
