@@ -30,7 +30,7 @@ public final class Essentials {
         d.register(Commands.literal("spawn").executes(c -> {
             ServerPlayer p = c.getSource().getPlayerOrException();
             rememberBack(p);
-            if (Cfg.get().lobby.enabled && Cfg.get().lobby.spawnSet) Lobby.teleportSpawn(p);
+            if (Cfg.get().lobby.enabled) Lobby.teleportSpawn(p);
             else {
                 var ov = c.getSource().getServer().overworld();
                 var pos = ov.getRespawnData().pos();

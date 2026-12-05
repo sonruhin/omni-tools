@@ -108,16 +108,16 @@ public final class AdminUi {
                         "&7Punish: &f" + Cfg.get().anticheat.punishLadder),
                 p2 -> UiService.open(p2, anticheat(p2)));
         panel.put(28, Icons.icon("world", "&2&lWorlds",
-                        "&7Dimensions: &f" + Cfg.get().worlds.dimensions.size(),
+                        "&7Rules: &f" + Cfg.get().worlds.rules.size(),
                         "&7Resets: &f" + Cfg.get().worlds.resets.size()),
                 p2 -> UiService.open(p2, worlds(p2)));
         panel.put(29, Icons.icon("map", "&b&lLobby",
                         "&7Enabled: " + onOff(Cfg.get().lobby.enabled),
-                        "&7Spawn set: " + onOff(Cfg.get().lobby.spawnSet)),
+                        "&7Spawn: &f" + (int) Cfg.get().lobby.spawnX + " " + (int) Cfg.get().lobby.spawnY + " " + (int) Cfg.get().lobby.spawnZ),
                 p2 -> UiService.open(p2, lobby(p2)));
         panel.put(30, Icons.icon("gift", "&d&lHoliday",
                         "&7Enabled: " + onOff(Cfg.get().holiday.enabled),
-                        "&7New Year: " + onOff(Cfg.get().holiday.newYear)),
+                        "&7Fireworks: " + onOff(Cfg.get().holiday.fireworksAtMidnight)),
                 p2 -> UiService.open(p2, holiday(p2)));
         panel.put(31, Icons.icon("tag", "&6&lClaims / Bounties",
                         "&7Land claims & bounties",
@@ -601,17 +601,25 @@ public final class AdminUi {
         panel.fill(Icons.filler());
         var worlds = Cfg.get().worlds;
         panel.put(10, Icons.info("&2&lWorld Manager",
-                "&7Dimensions: &f" + worlds.dimensions.size(),
+                "&7Rule sets: &f" + worlds.rules.size(),
                 "&7Resets: &f" + worlds.resets.size(),
-                "&7Use /omni admin for config"));
+                "&7Per-dim inventory: " + onOff(worlds.perDimensionInventory),
+                "&7Nether roof protect: " + onOff(worlds.protectNetherRoof)));
         int slot = 19;
-        for (var dim : worlds.dimensions) {
+        for (var e : worlds.rules.entrySet()) {
             if (slot > 25) break;
             panel.put(slot++, Icons.of(net.minecraft.world.item.Items.GRASS_BLOCK,
-                    "&a" + dim.name,
-                    "&7ID: &f" + dim.id,
-                    "&7Type: &f" + dim.type,
-                    "&7Spawn: &f" + (int) dim.spawnX + " " + (int) dim.spawnY + " " + (int) dim.spawnZ));
+                    "&a" + e.getKey(),
+                    "&7Custom rules configured",
+                    "&8Edit in config.json"));
+        }
+        for (var job : worlds.resets) {
+            if (slot > 34) break;
+            panel.put(slot++, Icons.of(net.minecraft.world.item.Items.CLOCK,
+                    "&eReset: " + job.id,
+                    "&7World: &f" + job.world,
+                    "&7Every: &f" + job.everyMinutes + " min",
+                    "&7Enabled: " + onOff(job.enabled)));
         }
         panel.put(28, Icons.of(net.minecraft.world.item.Items.CLOCK, "&e&lRun reset now",
                         "&7Runs first configured reset job"),
@@ -640,12 +648,11 @@ public final class AdminUi {
         panel.put(11, Icons.of(net.minecraft.world.item.Items.COMPASS, "&a&lSet spawn here",
                         "&7Saves your position as lobby spawn"),
                 p2 -> {
-                    l.spawnSet = true;
-                    l.world = p2.level().dimension().identifier().toString();
+                    l.spawnWorld = p2.level().dimension().identifier().toString();
                     l.spawnX = p2.getX(); l.spawnY = p2.getY(); l.spawnZ = p2.getZ();
-                    l.spawnYaw = p2.getYRot(); l.spawnPitch = p2.getXRot();
+                    l.spawnYaw = p2.getYRot();
                     Cfg.save();
-                    Audit.log(p2.getName().getString(), "lobby-spawn", l.world);
+                    Audit.log(p2.getName().getString(), "lobby-spawn", l.spawnWorld);
                     p2.sendSystemMessage(Msg.c("&aLobby spawn set."));
                     UiService.open(p2, lobby(p2));
                 });
@@ -659,16 +666,22 @@ public final class AdminUi {
                 "&7Teleport from void below Y " + (int) l.voidY), p2 -> {
             l.voidRescue = !l.voidRescue; Cfg.save(); UiService.open(p2, lobby(p2));
         });
-        panel.put(14, Icons.toggle("&e&lProtect blocks", l.protectBlocks), p2 -> {
-            l.protectBlocks = !l.protectBlocks; Cfg.save(); UiService.open(p2, lobby(p2));
+        panel.put(14, Icons.toggle("&e&lNo block break", l.noBlockBreak), p2 -> {
+            l.noBlockBreak = !l.noBlockBreak; Cfg.save(); UiService.open(p2, lobby(p2));
         });
-        panel.put(15, Icons.toggle("&e&lHunger lock", l.hungerLock), p2 -> {
-            l.hungerLock = !l.hungerLock; Cfg.save(); UiService.open(p2, lobby(p2));
+        panel.put(15, Icons.toggle("&e&lNo block place", l.noBlockPlace), p2 -> {
+            l.noBlockPlace = !l.noBlockPlace; Cfg.save(); UiService.open(p2, lobby(p2));
         });
-        panel.put(16, Icons.toggle("&e&lDouble jump", l.doubleJump), p2 -> {
+        panel.put(16, Icons.toggle("&e&lNo hunger", l.noHunger), p2 -> {
+            l.noHunger = !l.noHunger; Cfg.save(); UiService.open(p2, lobby(p2));
+        });
+        panel.put(19, Icons.toggle("&e&lNo PvP", l.noPvp), p2 -> {
+            l.noPvp = !l.noPvp; Cfg.save(); UiService.open(p2, lobby(p2));
+        });
+        panel.put(20, Icons.toggle("&e&lDouble jump", l.doubleJump), p2 -> {
             l.doubleJump = !l.doubleJump; Cfg.save(); UiService.open(p2, lobby(p2));
         });
-        panel.put(19, Icons.of(net.minecraft.world.item.Items.NETHER_STAR, "&d&lHotbar items",
+        panel.put(21, Icons.of(net.minecraft.world.item.Items.NETHER_STAR, "&d&lHotbar items",
                 "&7Join items: &f" + l.joinItems.size(),
                 "&7Edit in config.json"), p2 -> UiService.open(p2, lobby(p2)));
         panel.put(36, Icons.back(), p2 -> UiService.open(p2, home(p2)));
