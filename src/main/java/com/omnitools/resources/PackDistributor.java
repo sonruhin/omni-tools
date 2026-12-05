@@ -51,13 +51,25 @@ public final class PackDistributor {
         String url = PackHttp.packUrl(built.sha1());
         Optional<net.minecraft.network.chat.Component> prompt = Cfg.get().pack.prompt.isBlank()
                 ? Optional.empty() : Optional.of(Msg.c(Cfg.get().pack.prompt));
-        // A loopback address can never be downloaded by another device: never hard-kick in that case.
-        boolean required = Cfg.get().pack.force && !url.contains("127.0.0.1") && !url.contains("localhost");
+        // A loopback URL can never be downloaded by another device, and the host of a single-player/LAN
+        // world must never be locked out of their own world: only real remote joiners get a required pack.
+        boolean loopbackUrl = url.contains("127.0.0.1") || url.contains("localhost");
+        boolean required = Cfg.get().pack.force && !loopbackUrl && !isLocalPlayer(player);
         // A fresh id per push: the client ignores a repeated push that uses the same id.
         ClientboundResourcePackPushPacket packet = new ClientboundResourcePackPushPacket(
                 UUID.randomUUID(), url, built.sha1(), required, prompt);
         player.connection.send(packet);
         Log.debug("Pushed pack to " + player.getName().getString() + " -> " + url + (required ? " (required)" : ""));
+    }
+
+    /** True for the integrated server's own player (single-player or the LAN host). */
+    private static boolean isLocalPlayer(ServerPlayer player) {
+        try {
+            String ip = player.getIpAddress();
+            return ip == null || ip.isBlank() || ip.startsWith("127.") || ip.equals("::1") || ip.equals("0:0:0:0:0:0:0:1");
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** Called from the packet mixin for every resource pack status the client reports. */
