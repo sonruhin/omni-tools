@@ -3,39 +3,23 @@
   "id": "omnitools",
   "version": "${version}",
   "name": "OmniTools",
-  "description": "Kits, chest menus, aliases, economy, market, PvP, minigames, scoreboards and dimensions for Fabric servers.",
-  "authors": [
-    "@sonruhin"
-  ],
-  "contact": {},
+  "description": "OmniTools v3: all-in-one Fabric server suite - auto resource pack, acoustic admin UI, lobby, worlds, economy, social, combat, progression, anti-cheat and performance.",
+  "authors": ["SONRUHIN"],
+  "contact": {"homepage": "https://github.com/sonruhin/omni-tools"},
   "license": "MIT",
-  "icon": {
-    "128": "assets/omnitools/icon_128.png",
-    "512": "assets/omnitools/icon_512.png"
-  },
+  "icon": "assets/omnitools/icon_128.png",
   "environment": "*",
-  "mixins": [
-    "omnitools.mixins.json"
-  ],
   "entrypoints": {
-    "main": [
-      "com.example.omni_tools.OmniTools"
-    ],
-    "client": [
-      "com.example.omni_tools.OmniToolsClient"
-    ]
+    "main": ["com.omnitools.OmniTools"],
+    "client": ["com.omnitools.client.OmniToolsClient"]
   },
+  "mixins": [
+    {"config": "omnitools.mixins.json", "environment": "*"}
+  ],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.11",
     "java": ">=21",
     "fabric-api": "*"
-  },
-  "breaks": {
-    "kitmod": "*"
-  },
-  "custom": {
-    "omnitools:build-id": "44d99c14-c90d-4717-88d5-01d0e75d419a",
-    "omnitools:build-number": 22
   }
 }

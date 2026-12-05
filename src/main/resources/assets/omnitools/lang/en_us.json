@@ -1,0 +1,12 @@
+{
+  "omnitools.prefix": "OmniTools",
+  "omnitools.generic.yes": "Yes",
+  "omnitools.generic.no": "No",
+  "omnitools.generic.back": "Back",
+  "omnitools.generic.close": "Close",
+  "omnitools.generic.next": "Next",
+  "omnitools.generic.prev": "Previous",
+  "omnitools.pack.prompt": "OmniTools resources: fonts, UI icons, acoustic cues",
+  "omnitools.econ.balance": "Balance",
+  "omnitools.lobby.welcome": "Welcome, %player%!"
+}

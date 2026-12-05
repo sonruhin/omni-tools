@@ -1,4 +1,0 @@
-The bundled font "Poppins Medium" (assets/omnitools/font/poppins-medium.ttf) and the letter shapes of
-assets/omnitools/textures/font/smooth3d.png are derived from Poppins, Copyright 2020 The Poppins Project Authors
-(https://github.com/itfoundry/Poppins), licensed under the SIL Open Font License, Version 1.1
-(https://openfontlicense.org). The font is redistributed unmodified (the atlas is a rendering of it).

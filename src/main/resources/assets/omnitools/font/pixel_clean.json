@@ -1,0 +1,25 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": { " ": 4, "\u00a0": 4 }
+    },
+    {
+      "type": "bitmap",
+      "file": "omnitools:font/pixel_clean.png",
+      "ascent": 9,
+      "height": 12,
+      "chars": [
+        "!\"#$%&'()*+,-./0",
+        "123456789:;<=>?@",
+        "ABCDEFGHIJKLMNOP",
+        "QRSTUVWXYZ[\\]^_`",
+        "abcdefghijklmnop",
+        "qrstuvwxyz{|}~\u00e7\u00c7",
+        "\u011f\u011e\u0131\u0130\u00f6\u00d6\u015f\u015e\u00fc\u00dc\u0259\u018f\u2013\u2014\u2022\u00b7",
+        "\u2026\u00ab\u00bb\u00b0\u00d7\u00e9\u00e4\u00c4\u00df\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+      ]
+    },
+    { "type": "reference", "id": "minecraft:default" }
+  ]
+}
