@@ -287,21 +287,108 @@ public final class AdminUi {
         int slot = 10;
         for (ServerPlayer t : p.level().getServer().getPlayerList().getPlayers()) {
             if (slot > 43) break;
+            final java.util.UUID tid = t.getUUID();
             panel.put(slot++, Icons.playerHead(t, "&f" + t.getName().getString(),
                             "&7Ping: &f" + t.connection.latency() + "ms",
                             "&7World: &f" + t.level().dimension().identifier(),
                             "&7Position: &f" + (int) t.getX() + ", " + (int) t.getY() + ", " + (int) t.getZ(),
-                            "&8Left-click: teleport to them",
-                            "&8Right-click: kick"),
+                            "&8Click: manage player"),
                     p2 -> {
-                        p2.teleportTo(t.level(), t.getX(), t.getY(), t.getZ(), java.util.Set.of(), t.getYRot(), t.getXRot(), false);
-                        Audit.log(p2.getName().getString(), "teleport", "to " + t.getName().getString());
-                        Acoustic.play(p2, Acoustic.Cue.ACTION_SUCCESS);
-                        UiService.close(p2);
+                        ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
+                        if (target == null) {
+                            p2.sendSystemMessage(Msg.c("&cPlayer is offline."));
+                            UiService.open(p2, players(p2));
+                            return;
+                        }
+                        UiService.open(p2, playerDetail(p2, target));
                     });
         }
         panel.put(45, Icons.back(), p2 -> UiService.open(p2, home(p2)));
         panel.put(53, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    private static Panel playerDetail(ServerPlayer p, ServerPlayer t) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &b" + t.getName().getString(), 5);
+        panel.fill(Icons.filler());
+        final java.util.UUID tid = t.getUUID();
+        panel.put(10, Icons.playerHead(t, "&f" + t.getName().getString(),
+                "&7Ping: &f" + t.connection.latency() + "ms",
+                "&7HP: &f" + (int) t.getHealth() + "/" + (int) t.getMaxHealth(),
+                "&7World: &f" + t.level().dimension().identifier(),
+                "&7Pos: &f" + (int) t.getX() + ", " + (int) t.getY() + ", " + (int) t.getZ()));
+        panel.put(12, Icons.of(Items.ENDER_PEARL, "&a&lTeleport to", "&7Go to this player"), p2 -> {
+            ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
+            if (target == null) { p2.sendSystemMessage(Msg.c("&cPlayer offline.")); UiService.open(p2, players(p2)); return; }
+            p2.teleportTo(target.level(), target.getX(), target.getY(), target.getZ(), java.util.Set.of(), target.getYRot(), target.getXRot(), false);
+            Audit.log(p2.getName().getString(), "teleport", "to " + target.getName().getString());
+            p2.sendSystemMessage(Msg.c("&aTeleported to &f" + target.getName().getString() + "&a."));
+            UiService.close(p2);
+        });
+        panel.put(13, Icons.of(Items.CHORUS_FRUIT, "&a&lBring here", "&7Teleport player to you"), p2 -> {
+            ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
+            if (target == null) { p2.sendSystemMessage(Msg.c("&cPlayer offline.")); UiService.open(p2, players(p2)); return; }
+            target.teleportTo(p2.level(), p2.getX(), p2.getY(), p2.getZ(), java.util.Set.of(), p2.getYRot(), p2.getXRot(), false);
+            Audit.log(p2.getName().getString(), "teleport", "brought " + target.getName().getString());
+            p2.sendSystemMessage(Msg.c("&aBrought &f" + target.getName().getString() + "&a."));
+            UiService.open(p2, playerDetail(p2, target));
+        });
+        panel.put(14, Icons.of(Items.GOLDEN_APPLE, "&e&lHeal", "&7Restore health"), p2 -> {
+            ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
+            if (target == null) { p2.sendSystemMessage(Msg.c("&cPlayer offline.")); UiService.open(p2, players(p2)); return; }
+            target.setHealth(target.getMaxHealth());
+            target.getFoodData().setFoodLevel(20);
+            target.getFoodData().setSaturation(20f);
+            Audit.log(p2.getName().getString(), "heal", target.getName().getString());
+            p2.sendSystemMessage(Msg.c("&aHealed &f" + target.getName().getString() + "&a."));
+            UiService.open(p2, playerDetail(p2, target));
+        });
+        panel.put(15, Icons.of(Items.COOKED_BEEF, "&e&lFeed", "&7Restore hunger"), p2 -> {
+            ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
+            if (target == null) { p2.sendSystemMessage(Msg.c("&cPlayer offline.")); UiService.open(p2, players(p2)); return; }
+            target.getFoodData().setFoodLevel(20);
+            target.getFoodData().setSaturation(20f);
+            p2.sendSystemMessage(Msg.c("&aFed &f" + target.getName().getString() + "&a."));
+            UiService.open(p2, playerDetail(p2, target));
+        });
+        panel.put(16, Icons.of(Items.DIAMOND_SWORD, "&b&lToggle Gamemode", "&7Survival <-> Creative"), p2 -> {
+            ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
+            if (target == null) { p2.sendSystemMessage(Msg.c("&cPlayer offline.")); UiService.open(p2, players(p2)); return; }
+            boolean creative = target.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.CREATIVE;
+            target.setGameMode(creative ? net.minecraft.world.level.GameType.SURVIVAL : net.minecraft.world.level.GameType.CREATIVE);
+            Audit.log(p2.getName().getString(), "gamemode", target.getName().getString() + "=" + (!creative ? "creative" : "survival"));
+            p2.sendSystemMessage(Msg.c("&aGamemode toggled for &f" + target.getName().getString() + "&a."));
+            UiService.open(p2, playerDetail(p2, target));
+        });
+        panel.put(20, Icons.of(Items.CHEST, "&b&lOpen Ender Chest", "&7View your ender chest (self)"), p2 -> {
+            p2.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) ->
+                    net.minecraft.world.inventory.ChestMenu.threeRows(id, inv, pl.getEnderChestInventory()),
+                    net.minecraft.network.chat.Component.literal("Ender Chest")));
+        });
+        panel.put(21, Icons.of(Items.HOPPER, "&c&lClear Inventory", "&7Clear player's inventory"), p2 -> {
+            ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
+            if (target == null) { p2.sendSystemMessage(Msg.c("&cPlayer offline.")); UiService.open(p2, players(p2)); return; }
+            target.getInventory().clearContent();
+            Audit.log(p2.getName().getString(), "clear_inv", target.getName().getString());
+            p2.sendSystemMessage(Msg.c("&cCleared inventory of &f" + target.getName().getString() + "&c."));
+            UiService.open(p2, playerDetail(p2, target));
+        });
+        panel.put(22, Icons.of(Items.BARRIER, "&c&lKick", "&7Kick player from server"), p2 -> {
+            ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
+            if (target == null) { p2.sendSystemMessage(Msg.c("&cPlayer offline.")); UiService.open(p2, players(p2)); return; }
+            Audit.log(p2.getName().getString(), "kick", target.getName().getString());
+            target.connection.disconnect(net.minecraft.network.chat.Component.literal("Kicked by admin."));
+            p2.sendSystemMessage(Msg.c("&cKicked &f" + target.getName().getString() + "&c."));
+            UiService.open(p2, players(p2));
+        });
+        panel.put(23, Icons.of(Items.TNT, "&4&lBan (temp cmd)", "&7Use /ban for permanent; this kicks"), p2 -> {
+            ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
+            if (target == null) { p2.sendSystemMessage(Msg.c("&cPlayer offline.")); UiService.open(p2, players(p2)); return; }
+            p2.sendSystemMessage(Msg.c("&eUse command: &f/ban " + target.getName().getString() + " <reason>"));
+            UiService.open(p2, playerDetail(p2, target));
+        });
+        panel.put(36, Icons.back(), p2 -> UiService.open(p2, players(p2)));
+        panel.put(44, Icons.close(), UiService::close);
         return panel;
     }
 
