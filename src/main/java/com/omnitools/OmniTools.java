@@ -23,7 +23,7 @@ import java.util.UUID;
  */
 public final class OmniTools implements ModInitializer {
     public static final String ID = "omnitools";
-    public static final String VERSION = "3.2.1";
+    public static final String VERSION = "3.3.0";
 
     private static MinecraftServer server;
     private static Path dataDir;
