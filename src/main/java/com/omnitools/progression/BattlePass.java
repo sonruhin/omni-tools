@@ -133,6 +133,7 @@ public final class BattlePass {
         int slot = 10;
         List<Integer> claimed = new ArrayList<>(d.bpClaimed);
         for (int lv = start + 1; lv <= Math.min(Cfg.get().progression.battlePassLevels, start + perPage); lv++) {
+            final int lvNo = lv;
             boolean unlocked = level >= lv;
             boolean done = claimed.contains(lv);
             panel.put(slot, Icons.of(done ? Items.LIME_DYE : unlocked ? Items.CHEST : Items.GRAY_DYE,
@@ -140,7 +141,7 @@ public final class BattlePass {
                     "&7Coins: &6" + freeRewardCoins(lv),
                     "&7Premium shards: &b" + premiumRewardShards(lv),
                     done ? "&aClaimed" : unlocked ? "&eClick to claim" : "&cLocked"),
-                    p2 -> claim(p2, lv));
+                    p2 -> claim(p2, lvNo));
             slot++;
             if ((slot - 10) % 7 == 0) slot += 2;
         }
