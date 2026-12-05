@@ -766,7 +766,7 @@ public final class AdminUi {
         panel.put(38, Icons.of(Items.COMMAND_BLOCK_MINECART, "&c&lAntiCheat (full)", "&7All AC checks"), p2 -> UiService.open(p2, anticheat(p2)));
         panel.put(39, Icons.of(Items.GRASS_BLOCK, "&2&lWorlds/Reset", "&7World manager"), p2 -> UiService.open(p2, worlds(p2)));
         panel.put(40, Icons.of(Items.BOOKSHELF, "&f&lReload All", "&7Reload config & modules"), p2 -> {
-            Cfg.load();
+            Cfg.reload();
             try { com.omnitools.resources.PackBuilder.build(com.omnitools.OmniTools.data()); } catch (Throwable ignored) {}
             Cfg.save();
             Audit.log(p2.getName().getString(), "reload", "all");
