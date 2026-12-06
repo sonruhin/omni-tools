@@ -22,8 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Admin dashboard: the whole config, live, from chest menus. Every click mutates {@link Cfg},
- * saves it, records an audit entry and repaints the panel without closing the GUI.
+ * Admin dashboard: the whole config, live, from client-rendered OmniTools panels. Every click
+ * mutates {@link Cfg}, saves it, records an audit entry and repaints the panel.
  */
 public final class AdminUi {
     private static final String[] THEMES = {"crystal", "minimal", "synthwave", "wooden", "festive", "silent"};
@@ -380,10 +380,10 @@ public final class AdminUi {
             p2.sendSystemMessage(Msg.c("&aGamemode toggled for &f" + target.getName().getString() + "&a."));
             UiService.open(p2, playerDetail(p2, target));
         });
-        panel.put(20, Icons.of(Items.CHEST, "&b&lOpen Ender Chest", "&7View your ender chest (self)"), p2 -> {
-            p2.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) ->
-                    net.minecraft.world.inventory.ChestMenu.threeRows(id, inv, pl.getEnderChestInventory()),
-                    net.minecraft.network.chat.Component.literal("Ender Chest")));
+        panel.put(20, Icons.of(Items.ENDER_CHEST, "&b&lEnder Chest", "&7Saved items, no container window"), p2 -> {
+            ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
+            if (target == null) { p2.sendSystemMessage(Msg.c("&cPlayer offline.")); UiService.open(p2, players(p2)); return; }
+            UiService.open(p2, enderChest(p2, target));
         });
         panel.put(21, Icons.of(Items.HOPPER, "&c&lClear Inventory", "&7Clear player's inventory"), p2 -> {
             ServerPlayer target = p2.level().getServer().getPlayerList().getPlayer(tid);
@@ -409,6 +409,30 @@ public final class AdminUi {
         });
         panel.put(36, Icons.back(), p2 -> UiService.open(p2, players(p2)));
         panel.put(44, Icons.close(), UiService::close);
+        return panel;
+    }
+
+    /** Ender chest as a client panel: click an item to move it into your inventory. */
+    private static Panel enderChest(ServerPlayer viewer, ServerPlayer target) {
+        Panel panel = Panel.of("&f&lOMNITOOLS &8» &bEnder Chest", 6);
+        panel.fill(Icons.filler());
+        var inv = target.getEnderChestInventory();
+        for (int i = 0; i < inv.getContainerSize() && i < 27; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.isEmpty()) continue;
+            int idx = i;
+            panel.put(i, stack.copy(), p2 -> {
+                ItemStack current = inv.getItem(idx);
+                if (current.isEmpty()) { UiService.open(p2, enderChest(p2, target)); return; }
+                ItemStack take = current.copy();
+                inv.setItem(idx, ItemStack.EMPTY);
+                if (!p2.getInventory().add(take)) p2.drop(take, false);
+                Audit.log(p2.getName().getString(), "ender_withdraw", target.getName().getString() + ":" + take.getCount());
+                UiService.open(p2, enderChest(p2, target));
+            });
+        }
+        panel.put(45, Icons.back(), p2 -> UiService.open(p2, playerDetail(p2, target)));
+        panel.put(53, Icons.close(), UiService::close);
         return panel;
     }
 

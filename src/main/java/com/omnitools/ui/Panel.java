@@ -8,8 +8,8 @@ import java.util.function.Consumer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Declarative chest-GUI panel: rows plus a sparse map of slots. Icons are real ItemStacks so
- * vanilla clients render everything with zero resource pack.
+ * Declarative OmniTools panel: a sparse map of slots with real ItemStacks. The server never opens
+ * a container; the client companion turns this description into its own screen.
  */
 public final class Panel {
     public record Btn(ItemStack icon, Consumer<ServerPlayer> action) {}

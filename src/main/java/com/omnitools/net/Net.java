@@ -23,7 +23,7 @@ import java.util.List;
  *
  * <p>The server describes a panel as plain slot data (item id, name, lore, model, glint) and the
  * client companion draws it as its own screen: no chest container, no inventory slots, no vanilla
- * window at all. Clients without the companion keep the chest fallback.</p>
+ * window at all. Clients without the companion are asked to install it.</p>
  */
 public final class Net {
 

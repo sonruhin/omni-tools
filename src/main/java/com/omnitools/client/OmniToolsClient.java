@@ -8,8 +8,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 /**
  * Client companion: draws the real OmniTools screen and answers its clicks.
  *
- * <p>Players without it keep working through the chest fallback, so the mod stays optional on the
- * client side.</p>
+ * <p>The server never opens a container; every menu arrives here as a panel description.</p>
  */
 public final class OmniToolsClient implements ClientModInitializer {
     public static final int VERSION = 4;
