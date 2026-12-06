@@ -397,7 +397,7 @@ public final class OmniScreen extends Screen {
             case 0 -> {
                 g.fill(panelX + 16, panelY + 14, panelX + 20, panelY + 30, pal.accent());
                 drawBold(g, name, panelX + 26, panelY + 14, pal.text());
-                if (!brand.isEmpty()) drawDim(g, brand.toUpperCase(Locale.ROOT), panelX + 26, panelY + 26, panel.dim());
+                if (!brand.isEmpty()) drawDim(g, brand.toUpperCase(Locale.ROOT), panelX + 26, panelY + 26, pal.dim());
                 if (!inlineNav) drawChip(g, right - 78, panelY + 13, 78, 16, content.size() + " items", pal.accent());
             }
             case 1 -> {
